@@ -5,8 +5,11 @@ import json
 import re
 import sqlite3
 from datetime import date, datetime, timezone
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
+
+import requests
 
 from scraper import civic, civic_backup
 from scraper.main import SOURCE_CITIES, _meeting_key
@@ -173,8 +176,12 @@ def matches_minutes(city, day, session, text):
     return marker in title.lower() and civic.kind(city, title) == session
 
 
-def motions(text):
+def motions(text, city=None):
     """Only quote explicit motion results. A vote on an amendment is not final passage."""
+    # Large packets sometimes append Planning Commission minutes. Stop at
+    # council adjournment and independently require the city's voting format.
+    text = re.split(r"(?im)^\s*(?:[A-Z]\.\s*)?adjourn(?:ment)?\b|\badjourned the meeting\b",
+                    text, maxsplit=1)[0]
     flat = " ".join(text.split())
     last = 0
     for result in re.finditer(r"\bmotion (passed|failed|carried|defeated)\b(?: \d+ *- *\d+\b)?", flat, re.I):
@@ -184,10 +191,35 @@ def motions(text):
         if len(moves) != 1:
             continue
         excerpt = block[moves[0].start():] + result[0]
-        if len(excerpt) > 1200 or not re.search(r"roll call|voting yea|voting nay|seconded by", excerpt, re.I):
+        required = {"Pueblo": r"\broll call\b", "Salida": r"voting yea|voting nay|seconded by council"}.get(
+            city, r"roll call|voting yea|voting nay")
+        if len(excerpt) > 1200 or not re.search(required, excerpt, re.I):
             continue
         pages = re.findall(r"\[PAGE (\d+)\]", flat[:result.start()])
         yield int(pages[-1]) if pages else None, result[1].lower(), excerpt
+
+
+def fetch_minutes(url):
+    """Keep page numbering intact and bound the work on large attachments."""
+    from pdfminer.high_level import extract_text
+    try:
+        with requests.get(url, stream=True, headers=civic.UA, timeout=25, allow_redirects=False) as r:
+            if r.status_code != 200:
+                return None, "document unavailable"
+            data = BytesIO()
+            for chunk in r.iter_content(131072):
+                data.write(chunk)
+                if data.tell() > 16_000_000:
+                    return None, "large packet"
+        data.seek(0)
+        if not data.read(5) == b"%PDF-":
+            return None, "unexpected document"
+        data.seek(0)
+        pages = extract_text(data, maxpages=40).split("\f")
+        return "\n\n".join(f"[PAGE {i}]\n{page.strip()}" for i, page in enumerate(pages, 1)
+                            if page.strip()), ""
+    except Exception as exc:
+        return None, type(exc).__name__
 
 
 def collect_minutes(db, limit, fetch):
@@ -208,7 +240,7 @@ def collect_minutes(db, limit, fetch):
         digest = hashlib.sha256(text.encode()).hexdigest()
         doc = db.execute("INSERT INTO minutes VALUES(NULL,?,?,?,?,?)",
                          (key, day, url, digest, datetime.now(timezone.utc).isoformat())).lastrowid
-        for n, (page, result, excerpt) in enumerate(motions(text), 1):
+        for n, (page, result, excerpt) in enumerate(motions(text, city), 1):
             db.execute("INSERT INTO motion_excerpts VALUES(?,?,?,?,?)", (doc, n, page, result, excerpt))
 
 
@@ -234,8 +266,7 @@ def main():
             raise ValueError("Empty persistent database")
         ingest(db, args.data)
         if args.minutes:
-            from scraper.summarize import _fetch_pdf_url
-            collect_minutes(db, args.minutes, _fetch_pdf_url)
+            collect_minutes(db, args.minutes, fetch_minutes)
         check(db)
     db.close()
 

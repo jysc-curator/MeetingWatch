@@ -21,7 +21,7 @@ Councilor A moved to postpone the zoning hearing.
 [PAGE 2]
 Roll Call - Ayes: All. Motion Passed 7-
 0.
-Councilor B moved to approve. Voting Yea: None. MOTION FAILED.
+ Councilor B moved to approve. Roll Call - Ayes: None. MOTION FAILED.
 """
 
 
@@ -90,3 +90,28 @@ def test_same_day_sessions_and_legacy_placeholders(db):
     for stamp, i in (("2", 44), ("3", 45)):
         history.capture(db, dict(m, source=f"https://city.example/?id={i}"), stamp)
     assert db.execute("SELECT count(*) FROM meetings").fetchone() == (2,)
+
+
+def test_appended_commission_minutes_do_not_become_council_results():
+    appendix = "Board member moved to recommend a rezone, seconded by B. Motion Passed."
+    assert list(history.motions(appendix, "Pueblo")) == []
+    for heading in ("T. ADJOURN", "Adjournment", "President A adjourned the meeting"):
+        packet = TEXT + heading + "\n[PAGE 19]\nPlanning Commission\n" + TEXT
+        assert list(history.motions(packet, "Pueblo")) == list(history.motions(TEXT, "Pueblo"))
+    assert len(list(history.motions("A moved to approve, seconded by Council Member B. Motion Passed.",
+                                    "Salida"))) == 1
+
+
+def test_minutes_reader_preserves_blank_page_numbers_and_limits_packets(monkeypatch):
+    response = Mock()
+    response.__enter__ = Mock(return_value=response)
+    response.__exit__ = Mock(return_value=False)
+    response.status_code = 200
+    response.iter_content.return_value = [b"%PDF-1.7"]
+    monkeypatch.setattr(history.requests, "get", Mock(return_value=response))
+    extract = Mock(return_value="First\f\fThird\f")
+    monkeypatch.setattr("pdfminer.high_level.extract_text", extract)
+    assert history.fetch_minutes(URL)[0] == "[PAGE 1]\nFirst\n\n[PAGE 3]\nThird"
+    assert extract.call_args.kwargs["maxpages"] == 40
+    response.iter_content.return_value = [b"%PDF-", b"a"*16_000_000]
+    assert history.fetch_minutes(URL)[0] is None
