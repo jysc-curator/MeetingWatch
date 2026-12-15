@@ -312,7 +312,9 @@ def _calendar_html_pages(today_date, end_date) -> List[str]:
                 for body in CALENDAR_BODIES:
                     # Telerik attaches its RadComboBox handlers after DOMContentLoaded;
                     # wait for network idle so clicking the arrow opens the live menu.
-                    page.goto(CALENDAR_URL, wait_until="networkidle", timeout=45_000)
+                    response = page.goto(CALENDAR_URL, wait_until="networkidle", timeout=45_000)
+                    if response and not response.ok:
+                        raise RuntimeError(f"Calendar returned HTTP {response.status}")
                     _select_legistar_filter(page, control="lstYears", value=str(year))
                     _select_legistar_filter(page, control="lstBodies", value=body)
                     page.locator("#ctl00_ContentPlaceHolder1_gridCalendar_ctl00").wait_for(
@@ -381,7 +383,7 @@ def _parse_calendar_html(html: str, *, today_date, end_date) -> List[Dict]:
     return out
 
 
-def _parse_calendar_fallback(today_date, end_date=None, *, html_pages=None) -> List[Dict]:
+def _parse_calendar_fallback(today_date, end_date=None, *, html_pages=None, coverage=None) -> List[Dict]:
     """
     Fallback scraper for Calendar.aspx rows, used when upcoming council events are not
     exposed by the Legistar Web API (common when agendas are not yet published).
@@ -390,6 +392,8 @@ def _parse_calendar_fallback(today_date, end_date=None, *, html_pages=None) -> L
     if html_pages is None:
         try:
             html_pages = _calendar_html_pages(today_date, end_date)
+            if coverage is not None:
+                coverage["expanded"] = bool(html_pages)
         except Exception as exc:
             _LOG.warning("Expanded Calendar.aspx sweep failed: %s", exc)
             html_pages = []
@@ -457,14 +461,11 @@ def _merge_duplicate_meetings(meetings: List[Dict]) -> List[Dict]:
     return list(merged.values())
 
 
-def parse_legistar() -> List[Dict]:
+def _api_meetings(today, in_120) -> List[Dict]:
     """
     Fetch events from Legistar, enrich with derived time and agenda summary.
     Returns a list of dicts created by utils.make_meeting.
     """
-    today = datetime.now(MT).date()
-    in_120 = today + timedelta(days=SCHEDULE_HORIZON_DAYS)
-    
     # Collect from *today* at 00:00 forward (no past days)
     start = today.strftime("%Y-%m-%dT00:00:00")
     end = in_120.strftime("%Y-%m-%dT23:59:59")
@@ -550,9 +551,43 @@ def parse_legistar() -> List[Dict]:
             )
         )
 
-    # Fallback: include Calendar.aspx-only upcoming council events (often no agenda yet)
-    fallback_meetings = _parse_calendar_fallback(today, in_120)
-    meetings.extend(fallback_meetings)
+    return meetings
+
+
+def parse_legistar(*, coverage=None) -> List[Dict]:
+    """Try sources independently. Only a successful expanded calendar covers future dates."""
+    from .springs_archive import archived_meetings
+
+    today = datetime.now(MT).date()
+    end = today + timedelta(days=SCHEDULE_HORIZON_DAYS)
+    state = {}
+    meetings = []
+    try:
+        meetings = _api_meetings(today, end)
+    except Exception as exc:
+        _LOG.warning("Legistar events unavailable: %s", exc)
+    try:
+        calendar = _parse_calendar_fallback(today, end, coverage=state)
+        meetings.extend(calendar)
+    except Exception as exc:
+        _LOG.warning("Legistar calendar unreadable: %s", exc)
+        calendar = []
+
+    complete = bool(calendar and state.get("expanded"))
+    if not complete:
+        try:
+            # Do not let an archive replace a live record or reinstate a cancellation.
+            def identity(m):
+                return m["date"], m["meeting_type"], m["start_time_local"]
+
+            seen = {identity(m) for m in meetings}
+            meetings.extend(m for m in archived_meetings(today, end) if identity(m) not in seen)
+        except Exception as exc:
+            _LOG.warning("MyTown lookup unavailable (%s)", type(exc).__name__)
+    if not meetings:
+        raise RuntimeError("No Colorado Springs council records could be refreshed")
+    if coverage is not None:
+        coverage["status"] = "ok" if complete else "partial"
 
     merged = _merge_duplicate_meetings(meetings)
     return sorted(merged, key=lambda x: (x.get("date") or "", x.get("start_time_local") or ""))

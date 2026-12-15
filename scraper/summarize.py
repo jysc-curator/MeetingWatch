@@ -958,6 +958,11 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
             used_url, used_kind = pdf_url, "pdf"
         elif error:
             errors.append(f"pdf: {error}")
+    if not source and meeting.get("city") == "Colorado Springs" and meeting.get("archive_revision"):
+        from .springs_archive import archived_text
+        source = archived_text(meeting)
+        if source:
+            used_url, used_kind = meeting["archive_url"], "mytown-agenda"
     if not source:
         return SummaryResult(
             False,

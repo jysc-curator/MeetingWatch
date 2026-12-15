@@ -24,20 +24,18 @@ jobs:
           pip install -r scraper/requirements.txt pytest
       - name: Run tests
         run: python -m pytest -q
-      - name: Check public source availability
+      - name: Exercise Colorado Springs recovery
+        env:
+          SUMMARIZER_DISABLE: "1"
         run: |
           python -m playwright install --with-deps chromium
           python - <<'PY'
           from scraper import coloradosprings_legistar as cs
-          import requests,datetime
-          from scraper.summarize import _fetch_pdf_url
-          today = datetime.datetime.now(cs.MT).date()
-          for url in [cs.CALENDAR_URL, 'https://rogata.app/upcoming/', 'https://coloradorecord.org/coloradosprings/meetings']:
-              r = requests.get(url,headers={'User-Agent':cs.UA},timeout=25)
-              print(url,r.status_code,len(r.content),'2917_A_City_Council' in r.text)
-          content, error = _fetch_pdf_url('https://legistar2.granicus.com/coloradosprings/meetings/2026/12/2917_A_City_Council_26-12-16_Special_Meeting.pdf')
-          print('Public PDF',len(content or ''),error)
-          if content:print(content[:2000])
-          meetings = cs._parse_calendar_fallback(today)
-          print('Calendar',len(meetings),meetings[:1])
+          from scraper.springs_archive import archived_text
+          coverage={}
+          rows=cs.parse_legistar(coverage=coverage)
+          print('Source coverage',coverage)
+          for row in rows[:2]:
+              print('Meeting',row)
+              print('Archive length',len(archived_text(row) or ''))
           PY
