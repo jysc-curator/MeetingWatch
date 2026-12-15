@@ -74,6 +74,7 @@ h3 button{color:var(--ink);text-align:left;font-weight:650;letter-spacing:inheri
 .story{margin:8px 0;color:#405354;line-height:1.6}
 .story strong,.excerpt strong{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--teal);margin-right:.6em}
 .story.minutes strong,.excerpt.minutes strong{color:#8b521b}
+.story.minutes strong{display:block;margin-bottom:4px}
 .bottom{margin-top:14px}
 .bottom button,.source-links,.pages,dialog .bar{font-size:14px}
 .source-links{flex-wrap:wrap;gap:8px 18px}
@@ -183,4 +184,55 @@ th:first-child,td:first-child{text-align:left}
  .badge{display:none}
  .dialog-head{gap:6px;font-size:13px}
  .dialog-head b{max-width:120px}
+}
+#period,#state,#watch-name{width:100%;padding:9px 10px;border-radius:6px;border:1px solid #cbd6d0;background:white;font-size:14px}
+#watch-name{font-size:16px;margin:3px 0 12px}
+#unread{border-radius:16px;background:#9e4b15;color:white;padding:1px 7px;font-size:12px}
+#save,.primary{background:var(--teal);color:white;border-color:var(--teal)}
+.primary{border-radius:6px;padding:10px 17px}
+#alert-banner button{width:100%;justify-content:flex-start;color:var(--teal)}
+#alert-banner button svg:last-child,.watch .actions button:last-child{margin-left:auto}
+.person-card{margin-bottom:20px;border:1px solid #bad6ce;background:#edf5f1;border-radius:10px;padding:18px 21px}
+.person-card p,.watch p{font-size:14px;color:#405354;margin:4px 0}
+.person-card .switch{width:max-content;margin:14px 0}
+.person-card .bar{flex-wrap:wrap;gap:5px}
+.person{padding:13px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.person span{margin-left:auto;color:var(--quiet);font-weight:400}
+.actions{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:14px}
+.watch{border-top:1px solid var(--line);margin-top:22px}
+.watch h3 button{color:var(--teal);overflow-wrap:anywhere;max-width:100%}
+.watch .actions{margin-top:14px}
+.notice{display:block;text-align:left;width:100%;background:#edf5f1;padding:10px 15px;border-radius:6px;margin-top:8px;font-size:14px}
+.notice span{display:block;font-weight:400;color:var(--ink);margin-top:3px}
+#content .tags{margin:8px 0 15px}
+@media(max-width:990px){
+ nav{gap:14px}
+ .toolbar{gap:6px}
+ .switch button,.share{padding-inline:8px}
+ .toolbar .copy span{display:none}
+}
+@media(max-width:900px){
+ header .bar{flex-wrap:wrap;gap:6px 12px;padding:10px 0}
+ nav{width:100%;justify-content:space-between;min-height:32px}
+ .toolbar .switch svg{display:none}
+}
+@media(max-width:780px){
+ #save{right:51px}
+ .toolbar .copy{padding:9px 11px}
+ nav a{font-size:13px;gap:5px}
+ nav{gap:6px}
+ nav button{gap:4px}
+ .product{display:inline}
+}
+@media(max-width:475px){
+ nav a{font-size:0;gap:0}
+ .person-card{padding:13px}
+}
+@media(max-width:370px){
+ nav svg{display:none}
+ nav a{font-size:12px}
+ nav,nav button{font-size:12px}
+ .switch button{font-size:12px}
+ .toolbar h2{font-size:16px}
+ #save{right:46px}
 }

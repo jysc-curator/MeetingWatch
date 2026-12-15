@@ -1,0 +1,138 @@
+"""Offline checks for the Research preview. No provider calls."""
+from datetime import datetime, timezone
+import json
+import sqlite3
+
+import pytest
+
+from scripts import archive_history, regions, research, rollcalls
+from scripts.regions import Area, CHAFFEE, MANITOU
+
+NOW = datetime(2026, 12, 15, 19, tzinfo=timezone.utc)
+EVENT = dict(id=123, isPublished="Published", eventName="City Council Regular Meeting",
+             startDateTime="2026-12-15T18:00:00Z", categoryName="City Council", categoryId=26,
+             publishedFiles=[dict(type="Agenda", fileId=147, name="Draft agenda"),
+                             dict(type="Minutes", fileId=148, name="Draft Minutes")])
+TEXT = """Manitou Springs City Council Regular Meeting Agenda
+December 15, 2026 6:00 PM
+A. Opening
+1. Pledge of Allegiance
+2. Authorize a lease
+for the recreation center
+3. Contact help@example.com before the meeting
+B. Adjourn
+4. Another board business"""
+
+
+@pytest.fixture
+def db():
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(archive_history.SCHEMA + regions.SCHEMA + research.SCHEMA)
+    yield conn
+    conn.close()
+
+
+def test_state_authority_and_local_dates():
+    county = Area("TX", "county", "El Paso County", "America/Denver")
+    assert county.key != regions.CORE["El Paso County"].key
+    assert county.key != Area("TX", "city", "El Paso County", "America/Denver").key
+    instant = datetime(2026, 12, 16, 6, 15, tzinfo=timezone.utc)
+    assert county.local_day(instant).day == 15
+    assert Area("TX", "city", "Austin", "America/Chicago").local_day(instant).day == 16
+
+
+def test_public_calendar_and_exact_body():
+    row = regions.event_record(MANITOU, EVENT)
+    assert row["time"] == "6:00 PM"
+    assert row["draft"] and not row["minutes"]
+    assert row["agenda"] == regions.document_url(MANITOU, 147)
+    assert regions.event_record(CHAFFEE, EVENT) is None
+    county = dict(EVENT, categoryName="Board of County Commissioners", eventName="BOCC Special Meeting")
+    assert regions.event_record(CHAFFEE, county)["id"] != row["id"]
+    assert regions.event_record(MANITOU, county) is None
+    for change in (dict(categoryId=42), dict(categoryName="Planning"), dict(eventName="Other"),
+                   dict(isDeleted=True), dict(isPublished="Unpublished")):
+        assert regions.event_record(MANITOU, {**EVENT, **change}) is None
+    canceled = regions.event_record(MANITOU, dict(EVENT, eventName="City Council Meeting - CANCELLED"))
+    assert canceled["status"] == "Canceled" and canceled["agenda"] is None
+
+
+def test_checked_covers_and_selected_passages():
+    row = regions.event_record(MANITOU, EVENT)
+    assert regions.cover_ok(MANITOU, row, TEXT, "agenda")
+    for wrong in (TEXT.replace("15,", "16,"), TEXT.replace("6:00", "6:05"),
+                  TEXT.replace("Council", "Board"), "Canceled "+TEXT):
+        assert not regions.cover_ok(MANITOU, row, wrong, "agenda")
+    assert not regions.cover_ok(CHAFFEE, row, TEXT, "agenda")
+    assert regions.agenda_items(TEXT) == ["2. Authorize a lease for the recreation center"]
+    header = "Chaffee County Commissioners Meeting December 15, 2026 Minutes"
+    assert regions.cover_ok(CHAFFEE, row, header, "minutes")
+    assert not regions.cover_ok(MANITOU, row, header, "minutes")
+    motion = ("Commissioner Brown moved to approve the agenda. "
+              "Commissioner Jones seconded the motion. The motion carried unanimously.")
+    assert regions.motion_items(header+" "+motion) == [[None, motion]]
+    assert not regions.motion_items(motion.replace("seconded", "discussed"))
+    assert not regions.motion_items(motion.replace("carried", "might pass"))
+    assert not regions.motion_items("Adjournment\n"+motion)
+
+
+def test_keep_outages_separate_and_recheck_document_revisions(db, monkeypatch):
+    events = [EVENT]
+    monkeypatch.setattr(regions, "calendar", lambda *_: events)
+    monkeypatch.setattr(regions, "read_file", lambda *_: TEXT)
+    regions.refresh(db, MANITOU, NOW)
+    data = {"meetings": []}
+    regions.attach(db, data, now=NOW, unavailable={MANITOU.key})
+    row, = data["upcoming"]
+    assert not data["meetings"] and row["unconfirmed"] and row["agendaItems"]
+    monkeypatch.setattr(regions, "read_file", lambda *_: "")
+    events[0] = dict(EVENT, publishedFiles=[dict(type="Agenda", fileId=172, name="Final")])
+    regions.refresh(db, MANITOU, NOW)
+    regions.attach(db, data, now=NOW.replace(day=16))
+    changed, = data["meetings"]
+    assert not data["upcoming"] and changed["id"] == row["id"]
+    assert changed["agendaItems"] == [] and "draft" not in changed
+    assert not changed.get("unconfirmed")
+    events.clear()
+    with pytest.raises(ValueError):
+        regions.refresh(db, MANITOU, NOW)
+    assert db.execute("SELECT COUNT(*) FROM regional_records").fetchone()[0] == 1
+
+
+def test_existing_ids_survive_calendar_replacement_and_day_boundary(db):
+    event = dict(city="Alamosa", meeting_type="Council", date="2026-12-15",
+                 status="Scheduled", source="https://example.org/#nolink-123")
+    archive_history.capture(db, event, "1")
+    payload = {"meetings": []}
+    regions.attach(db, payload, dict(generated_at_utc=NOW.isoformat(), meetings=[event]), NOW)
+    original = payload["upcoming"][0]
+    archive_history.capture(db, dict(event, source="https://example.org/?id=34"), "2")
+    historical = research.export(db, NOW.replace(day=16).date())
+    assert historical["meetings"][0]["id"] == original["id"]
+    assert json.dumps(original).find("record_json") == -1
+
+
+PUEBLO = ("Roll Call - Ayes: President Aliff, Councilor Gomez, Councilor Danti. "
+          "Nays: Councilor Ruiz-Gomez. Motion Passed 3-1")
+SALIDA = ("Voting Yea: Council Member Pappenfort, Council Member Stephens, Council Member Martin, "
+          "Council Member Schreiner, Council Member Rovinsky Voting Nay: Council Member Fontana Motion Passed")
+
+
+def test_only_explicit_votes_in_correct_term_and_jurisdiction():
+    day = "2026-11-09"
+    assert rollcalls.parse("co-city-pueblo", day, PUEBLO)["Selena Ruiz-Gomez"] == "No"
+    assert rollcalls.parse("co-city-pueblo", day, PUEBLO)["Roger Gomez"] == "Yes"
+    assert rollcalls.parse("co-city-salida", day, SALIDA)["Suzanne Fontana"] == "No"
+    assert not rollcalls.parse("co-city-salida", day, PUEBLO)
+    assert not rollcalls.parse("co-city-pueblo", "2027-01-01", PUEBLO)
+    assert not rollcalls.parse("co-city-salida", day, SALIDA.replace("Council Member Martin, ", ""))
+    for bad in (PUEBLO.replace("3-1", "5-2"), PUEBLO.replace("Passed", "Failed"),
+                PUEBLO.replace("Danti", "Gomez"), PUEBLO.replace("Danti", "Other"),
+                "Abstained. "+PUEBLO, PUEBLO+" "+PUEBLO, "Motion passed unanimously"):
+        assert not rollcalls.parse("co-city-pueblo", day, bad)
+    item = dict(area="co-city-pueblo", date=day, motions=[[1, "No count"], [2, PUEBLO]])
+    data = dict(meetings=[item])
+    rollcalls.attach(data)
+    assert item["votes"]["co-city-pueblo-mark-aliff"] == [[1, "Yes"]]
+    assert len(data["people"]) == 4

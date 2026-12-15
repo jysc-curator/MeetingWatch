@@ -8,6 +8,7 @@ const stamp = date => shortDate.format(new Date(date+'T00:00:00Z'));
 const plural = (count, word) => count.toLocaleString()+' '+word+(count===1?'':'s');
 const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : '';
 const perPage = 10;
+let areas={}, people={}, states=[], indexedAt=0;
 let meetings = [], cities = [], asOf = '', loaded = false, current, matches;
 
 function link(name, url, symbol='external') {
@@ -63,62 +64,99 @@ function excerpt(text, tokens, max) {
   if (end<text.length) end=Math.max(start+max-30,text.lastIndexOf(' ',end));
   return (start?'… ':'')+marked(text.slice(start,end),tokens)+(end<text.length?'…':'');
 }
-function title(m) {
-  if (m.city==='El Paso County') return 'El Paso County Commissioners';
-  return m.city+' City Council'+(/work session/i.test(m.session)?' · Work session':/special/i.test(m.session)?' · Special meeting':'');
+function areaName(id) {
+  const a=areas[id];
+  return a ? a.city+(states.length>1?', '+a.state:'') : '';
 }
-function makeIndex(m) {
+function legacyCity(city) {
+  return cities.find(id=>areas[id].state==='CO' && areas[id].city===city)||'';
+}
+function title(m) {
+  return areaName(m.area)+(areas[m.area].kind==='county'?' Commissioners':' City Council')+
+    (/work session/i.test(m.session)?' · Work session':/special/i.test(m.session)?' · Special meeting':'');
+}
+function when(m) {
+  const zone=areas[m.area].zone;
+  const suffix=zone==='America/Denver'?'MT':zone==='America/Chicago'?'CT':'local';
+  return stamp(m.date)+(m.upcoming && m.time?' · '+m.time+' '+suffix:'');
+}
+function makeIndex(m,upcoming) {
   const entries=m.agendaItems.map(text=>({type:'agenda',text}));
-  for (const [page,text] of m.motions) entries.push({type:'minutes',page,text});
+  m.motions.forEach(([page,text],index)=>entries.push({type:'minutes',page,text,index}));
   for (const entry of entries) entry.search=plain(entry.text);
-  return {...m, entries, meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
+  return {...m, upcoming, entries, meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
+}
+function defaultSort(s) {
+  return s.mode==='timeline'||s.period==='upcoming'?'asc':'desc';
 }
 function read() {
   const p=new URL(location.href).searchParams;
   const mode=p.get('view')==='timeline'?'timeline':'list';
-  return {q:(p.get('q')||'').trim().slice(0,160),city:cities.includes(p.get('city'))?p.get('city'):'',
-    from:day(p.get('from')),to:day(p.get('to')),mode,
+  const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
+  const state=states.includes(p.get('state'))?p.get('state'):'';
+  const area=cities.includes(p.get('area'))?p.get('area'):legacyCity(p.get('city'));
+  const member=Object.hasOwn(people,p.get('member'))?p.get('member'):'';
+  return {q:(p.get('q')||'').trim().slice(0,160),area:!state||areas[area]?.state===state?area:'',
+    from:day(p.get('from')),to:day(p.get('to')),mode,period,state,member,
+    choice:member && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
     agendas:p.get('agendas')==='1',minutes:p.get('minutes')==='1',motions:p.get('motions')==='1',
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
-    sort:['asc','desc'].includes(p.get('sort'))?p.get('sort'):mode==='timeline'?'asc':'desc'};
+    sort:['asc','desc'].includes(p.get('sort'))?p.get('sort'):defaultSort({mode,period})};
 }
 function update(change, push=true) {
   if (!loaded) return;
   const state={...current,record:'',page:1,...change};
   const url=new URL(location.href);
   url.search='';
-  for (const key of ['q','city','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
+  for (const key of ['q','area','state','member','choice','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
   for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
+  if (state.period!=='history') url.searchParams.set('period',state.period);
   if (state.mode==='timeline') url.searchParams.set('view','timeline');
-  if (state.sort!==(state.mode==='timeline'?'asc':'desc')) url.searchParams.set('sort',state.sort);
+  if (state.sort!==defaultSort(state)) url.searchParams.set('sort',state.sort);
   if (state.page>1) url.searchParams.set('page',state.page);
   history[push?'pushState':'replaceState']({},'',url);
   render();
 }
 function reset(extra={}) {
-  update({q:'',city:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,...extra});
+  update({q:'',area:'',state:'',period:'history',member:'',choice:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,...extra});
 }
-function search(m, tokens) {
-  const s=current;
-  if ((s.from && m.date<s.from) || (s.to && m.date>s.to) ||
+function search(m, tokens, s=current) {
+  if ((s.period!=='all' && m.upcoming!==(s.period==='upcoming')) ||
+      (s.state && areas[m.area].state!==s.state) || (s.area && m.area!==s.area) ||
+      (s.from && m.date<s.from) || (s.to && m.date>s.to) ||
       (s.agendas && !m.agendaItems.length) || (s.minutes && !m.minutes) ||
       (s.motions && !m.motions.length)) return null;
-  const needed=tokens.filter(t=>!m.meta.includes(t));
-  const hits=needed.length?m.entries.filter(e=>needed.every(t=>includesTerm(e.search,t))):m.entries;
-  if (needed.length && !hits.length) return null;
+  const needed=tokens.filter(t=>!includesTerm(m.meta,t));
+  let hits=m.entries;
+  if (s.member) {
+    const votes=new Map(m.votes?.[s.member]);
+    hits=hits.filter(e=>votes.has(e.index) && (!s.choice || s.choice===votes.get(e.index)));
+    if (!hits.length) return null;
+  }
+  if (needed.length) {
+    hits=hits.filter(e=>needed.every(t=>includesTerm(e.search,t)));
+    if (!hits.length) return null;
+  }
   return {m,hits,needed};
+}
+function voteLabel(m,entry) {
+  const id=current.member;
+  const vote=m.votes?.[id]?.find(([i])=>i===entry.index);
+  return vote?' · '+esc(people[id].name)+' voted '+vote[1]:'';
 }
 function badges(m) {
   let tags='';
   if (m.status==='Canceled') tags='<span class="tag muted">Canceled</span>';
   else if (m.unconfirmed) tags='<span class="tag muted">Schedule unconfirmed</span>';
+  if (m.draft) tags+='<span class="tag motion">Draft agenda</span>';
+  if (m.upcoming && m.status!=='Canceled' && !m.unconfirmed) tags+='<span class="tag muted">Scheduled</span>';
   if (m.agendaItems.length) tags+='<span class="tag">Agenda text</span>';
   if (m.motions.length) tags+='<span class="tag motion">Motion excerpts</span>';
   if (!m.entries.length && m.status!=='Canceled') tags+='<span class="tag muted">'+(m.agenda||m.minutes?'Links only':'Schedule only')+'</span>';
   return '<div class="tags">'+tags+'</div>';
 }
-function story(item, tokens, length) {
-  return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:''):'Agenda')+
+function story(m,item, tokens, length) {
+  return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item):'Agenda')+
     '</strong>'+excerpt(item.text,tokens,length)+'</p>';
 }
 function card({m,hits,needed},tokens) {
@@ -130,40 +168,71 @@ function card({m,hits,needed},tokens) {
     const stage=timeline && needed.length && primary.type==='agenda' &&
       primary.text.match(/\b(first reading|second reading|final reading|public hearing)\b/i);
     if (stage) sample='<span class="stage">Agenda mentions '+esc(stage[0].toLowerCase())+'</span>';
-    sample+=story(primary,needed,timeline?490:205);
+    sample+=story(m,primary,needed,timeline?490:205);
     const motion=hits.find(e=>e.type==='minutes');
-    if (primary!==motion && motion && needed.length) sample+=story(motion,needed,timeline?390:160);
+    if (primary!==motion && motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
   } else {
-    sample='<p class="story">'+(m.status==='Canceled'?'The city marked this meeting canceled.':
+    sample='<p class="story">'+(m.status==='Canceled'?'The jurisdiction marked this meeting canceled.':
       m.agenda||m.minutes?'Searchable excerpts are unavailable. Check the linked documents.':'Only the calendar listing is available for this date.')+'</p>';
   }
-  return '<article><div class="meta"><time datetime="'+m.date+'">'+stamp(m.date)+'</time>'+badges(m)+'</div>'+
+  return '<article><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
     '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+sample+
     '<div class="bar bottom">'+sources(m)+'<button class="more" '+button+'>'+
     (needed.length && hits.length>1 ? 'View '+hits.length+' matches' : 'View record')+
     icon('arrow')+'</button></div></article>';
 }
 function cityOptions(found) {
-  const options=['',...cities];
-  if (!$('cities').children.length) {
-    $('cities').innerHTML=options.map(c=>'<label><input type="radio" name="city" value="'+esc(c)+'">'+
-      esc(c||'All jurisdictions')+'<span></span></label>').join('');
+  const options=['',...cities.filter(id=>!current.state||areas[id].state===current.state)];
+  const html=options.map(c=>'<label><input type="radio" name="city" value="'+esc(c)+'">'+
+      esc(areaName(c)||'All jurisdictions')+'<span></span></label>').join('');
+  if ($('cities').dataset.options!==html) {
+    $('cities').innerHTML=html;
+    $('cities').dataset.options=html;
   }
   for (const input of all('input[name=city]')) {
-    input.checked=input.value===current.city;
-    input.parentElement.querySelector('span').textContent=input.value?found.filter(x=>x.m.city===input.value).length:found.length;
+    input.checked=input.value===current.area;
+    input.parentElement.querySelector('span').textContent=input.value?found.filter(x=>x.m.area===input.value).length:found.length;
   }
+}
+function officials() {
+  let html='<h2 id="heading">Council voting records</h2><p>Explore individual votes from selected 2026 minutes in Pueblo and Salida. Choose a name to search their motions and open the original minutes.</p>';
+  for (const area of cities) {
+    const ids=Object.keys(people).filter(id=>people[id].area===area)
+      .sort((a,b)=>people[a].name.localeCompare(people[b].name));
+    if (!ids.length) continue;
+    html+='<h3>'+esc(areaName(area))+' City Council</h3>';
+    for (const id of ids) {
+      const count=meetings.reduce((n,m)=>n+(m.votes?.[id]?.length||0),0);
+      html+='<button class="person" data-member="'+esc(id)+'">'+esc(people[id].name)+'<span>'+plural(count,'vote')+'</span>'+icon('arrow')+'</button>';
+    }
+  }
+  dialog(html+'<p class="note">Only named yes and no votes with clear roll calls appear here. Missing votes do not indicate absence or abstention. Always verify the full motion and outcome in the minutes.</p>');
+}
+function profile() {
+  const {member,choice}=current;
+  if (!member) { $('profile').innerHTML=''; return; }
+  const person=people[member];
+  const rows=meetings.filter(m=>m.votes?.[member]);
+  const votes=rows.flatMap(m=>m.votes[member]);
+  const buttons=['','Yes','No'].map(value=>'<button data-choice="'+value+'" aria-pressed="'+(choice===value)+'">'+
+    (value||'All')+' · '+votes.filter(([,v])=>!value||v===value).length+'</button>').join('');
+  $('profile').innerHTML='<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
+    '<p>'+esc(areaName(person.area))+' City Council · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
+    '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>'+
+    '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p></div>';
 }
 function render() {
   current=read();
   const s=current, tokens=terms(s.q);
   $('query').value=s.q;
-  for (const key of ['from','to','sort']) $(key).value=s[key];
+  for (const key of ['from','to','sort','period','state']) $(key).value=s[key];
   for (const key of ['agendas','minutes','motions']) $(key).checked=s[key];
   for (const btn of all('[data-mode]')) btn.setAttribute('aria-pressed',String(btn.dataset.mode===s.mode));
-  const found=meetings.map(m=>search(m,tokens)).filter(Boolean);
+  const scope={...s,area:''};
+  const found=meetings.map(m=>search(m,tokens,scope)).filter(Boolean);
   cityOptions(found);
-  matches=found.filter(x=>!s.city||x.m.city===s.city);
+  matches=found.filter(x=>!s.area||x.m.area===s.area);
+  profile();
   if (s.sort==='asc') matches.reverse();
   const n=matches.length, total=Math.max(1,Math.ceil(n/perPage)), timeline=s.mode==='timeline';
   s.page=Math.min(s.page,total);
@@ -186,16 +255,17 @@ function render() {
   if (record) showRecord(record,tokens);
   else if ($('detail').open) $('detail').close();
 }
-function dialog(html) {
+function dialog(html,canCopy=false) {
+  $('copy-record').hidden=!canCopy;
   $('content').innerHTML=html;
   if (!$('detail').open) $('detail').showModal();
   $('detail').scrollTop=0;
 }
 function showRecord(m,tokens) {
   const matched=search(m,tokens);
-  const active=matched?.needed.length?matched.hits:[];
+  const active=matched && (matched.needed.length||current.member)?matched.hits:[];
   const entries=active.concat(m.entries.filter(e=>!active.includes(e)));
-  let html='<time>'+stamp(m.date)+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+sources(m);
+  let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+badges(m)+sources(m);
   if (m.agenda && m.source && !m.unconfirmed) html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
   if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
   if (m.archived) html+='<p>Selected evidence comes from an archived MyTown agenda.</p>';
@@ -206,22 +276,23 @@ function showRecord(m,tokens) {
   entries.forEach((e,i)=>{
     if (active.length && i===active.length) html+='<h3>Other excerpts from this meeting</h3>';
     const vote=e.type==='minutes';
-    const ref=e.text.match(/\b(?:ordinance|resolution)\s+(?:no\.?\s*)?\d{4}-\d{1,5}\b/i);
-    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion':'Agenda · proposal')+'</strong>'+
+    const ref=e.text.match(/\b(?:ordinance|resolution)\s+(?:no\.?\s*)?\d{4}-\d{1,5}\b/i) ||
+      (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
+    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal')+'</strong>'+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+
       marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+'</div>';
   });
-  dialog(html);
+  dialog(html,true);
 }
 function coverage() {
   const rows=cities.map(c=>{
-    const group=meetings.filter(m=>m.city===c);
-    return '<tr><td>'+esc(c)+'</td><td>'+group.length+'</td><td>'+group.filter(m=>m.agendaItems.length).length+
+    const group=meetings.filter(m=>m.area===c && !m.upcoming);
+    return '<tr><td>'+esc(areaName(c))+'</td><td>'+group.length+'</td><td>'+group.filter(m=>m.agendaItems.length).length+
            '</td><td>'+group.filter(m=>m.motions.length).length+'</td></tr>';
   });
-  dialog('<h2 id="heading">Archive coverage</h2><p>Through '+stamp(meetings[0].date)+'. Counts represent past meetings in each collection. Availability varies by date and jurisdiction.</p>'+
+  dialog('<h2 id="heading">Archive coverage</h2><p>Through '+stamp(meetings.find(m=>!m.upcoming).date)+'. Counts cover past meetings. The date filter also includes '+meetings.filter(m=>m.upcoming).length+' calendar entries for today or later when you choose “All dates”. Times are local to each jurisdiction.</p>'+
     '<table><thead><tr><th>Jurisdiction</th><th>Records</th><th>Agenda text</th><th>Motions</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
-    '<p>Search covers selected agenda text, evidence from checked briefings and motion excerpts. A link alone does not make an entire document searchable. Colorado Springs coverage is partial.</p>'+
+    '<p>Search covers selected agenda text, evidence from checked briefings and motion excerpts. A link alone does not make an entire document searchable. Colorado Springs coverage is partial. Chaffee County and Manitou Springs coverage starts in 2026. Some upcoming records include only a calendar listing.</p>'+
     '<p>Use quotation marks for an exact phrase. Unquoted terms must appear in the same excerpt or the meeting details. Filters describe which documents a meeting has.</p>'+
     '<p>Timelines show mentions. Read the official documents before connecting events or reporting a decision. A blank result can mean that a file was unavailable or unreadable.</p>'+
     '<p>This public preview runs in your browser. Search terms appear in the shareable URL. Anyone with the link can open it.</p>'+
@@ -248,7 +319,9 @@ function bind() {
   $('filters').onchange=e=>{
     const el=e.target;
     const q=$('query').value.trim();
-    if (el.name==='city') update({city:el.value,q});
+    if (el.name==='city') update({area:el.value,q,member:'',choice:''});
+    else if (el.id==='state') update({state:el.value,area:'',q,member:'',choice:''});
+    else if (el.id==='period') update({period:el.value,sort:defaultSort({...current,period:el.value}),q});
     else update({[el.id]:el.type==='checkbox'?el.checked:el.value,q});
   };
   $('sort').onchange=()=>update({sort:$('sort').value});
@@ -256,6 +329,7 @@ function bind() {
   $('apply').onclick=()=>{toggleFilters(false);jump();};
   $('reset').onclick=()=>reset();
   $('coverage').onclick=coverage;
+  $('officials').onclick=officials;
   $('next').onclick=()=>{update({page:current.page+1});jump();};
   $('prev').onclick=()=>{update({page:current.page-1});jump();};
   $('close').onclick=dismiss;
@@ -265,13 +339,19 @@ function bind() {
     const btn=e.target.closest('button');
     if (!btn) return;
     const d=btn.dataset;
-    if (d.mode && d.mode!==current.mode) update({mode:d.mode,sort:d.mode==='timeline'?'asc':'desc',q:$('query').value.trim()});
-    if (d.term) reset({q:d.term,city:d.city||'',mode:'timeline',sort:'asc'});
+    if (d.mode && d.mode!==current.mode) update({mode:d.mode,sort:defaultSort({...current,mode:d.mode}),q:$('query').value.trim()});
+    if ('member' in d) {
+      if (d.member) reset({member:d.member,area:people[d.member].area});
+      else update({member:'',choice:''});
+      jump();
+    }
+    if ('choice' in d) update({choice:d.choice});
+    if (d.term) reset({q:d.term,area:legacyCity(d.city),mode:'timeline',sort:'asc'});
     if ('reset' in d) reset();
     if (d.open) update({record:d.open,page:current.page});
     if (d.trace) {
       const m=meetings.find(x=>x.id===current.record);
-      reset({q:d.trace,city:m.city,mode:'timeline',sort:'asc'});
+      reset({q:d.trace,area:m.area,period:m.upcoming?'all':'history',mode:'timeline',sort:'asc'});
       window.scrollTo(0,0);
     }
     if (btn.classList.contains('copy')) {
@@ -288,28 +368,45 @@ function bind() {
   window.addEventListener('popstate',render);
 }
 
-async function init() {
-  for (const path of ['records.json','https://raw.githubusercontent.com/jysc-curator/MeetingWatch/codex/meetingwatch-archive/research.json']) {
+const archiveURL='https://raw.githubusercontent.com/jysc-curator/MeetingWatch/codex/meetingwatch-archive/research.json';
+async function loadIndex(refresh=false) {
+  for (const path of refresh?[archiveURL,'records.json']:['records.json',archiveURL]) {
     try {
-      const response=await fetch(path,{cache:'no-cache',referrerPolicy:'no-referrer'});
+      const response=await fetch(path,{cache:'no-cache',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
       if (!response.ok) continue;
       const payload=await response.json();
-      if (payload.schema!==1 || !payload.meetings?.length) continue;
-      meetings=payload.meetings.map(makeIndex);
-      if (!meetings.every(m=>day(m.date) && /^[0-9a-f]{16}$/.test(m.id))) continue;
+      if (payload.schema!==1 || !payload.meetings?.length || !payload.areas || !day(payload.asOf)) continue;
+      const version=Date.parse(payload.indexedAt||payload.asOf);
+      if (!Number.isFinite(version)) continue;
+      if (loaded && version<indexedAt) continue;
+      if (loaded && version===indexedAt && asOf===payload.asOf) return true;
+      const rows=[...payload.upcoming,...payload.meetings];
+      if (!rows.every(m=>day(m.date) && /^[0-9a-f]{16}$/.test(m.id) &&
+          Object.hasOwn(payload.areas,m.area) && Array.isArray(m.agendaItems) && Array.isArray(m.motions))) continue;
+      areas=payload.areas;
+      cities=Object.keys(areas).sort((a,b)=>areas[a].city.localeCompare(areas[b].city));
+      states=[...new Set(cities.map(id=>areas[id].state))].sort();
+      people=payload.people||{};
+      meetings=rows.map((m,i)=>makeIndex(m,i<payload.upcoming.length)).sort((a,b)=>b.date.localeCompare(a.date));
+      indexedAt=version;
       asOf=payload.asOf;
+      $('state-filter').hidden=states.length<2;
+      $('state').innerHTML='<option value="">All states</option>'+states.map(st=>'<option>'+esc(st)+'</option>').join('');
+      $('asof').textContent='· Indexed '+stamp(asOf);
       loaded=true;
-      break;
-    } catch { /* Try the separate archive branch if the bundled copy is unavailable. */ }
+      return true;
+    } catch { /* The published bundle can be one archive update behind. */ }
   }
-  if (!loaded) {
+  return false;
+}
+async function init() {
+  if (!await loadIndex(hasWatches())) {
     $('count').textContent='Archive unavailable';
     $('results').innerHTML='<p class="note">The archive could not load. <a href="">Retry</a> or <a href="../">visit live meetings</a>.</p>';
     return;
   }
-  cities=[...new Set(meetings.map(m=>m.city))].sort();
-  $('asof').textContent='· Indexed '+stamp(asOf);
   bind();
   render();
+  bindWatches();
 }
 init();

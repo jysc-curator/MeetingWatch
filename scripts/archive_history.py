@@ -61,8 +61,8 @@ FIELDS = ("city", "meeting_type", "date", "start_time_local", "time_source", "st
           "minutes_url", "archive_url", "agenda_briefing_status", "location", "timing_note")
 
 
-def capture(db, meeting, observed, origin="MeetingWatch"):
-    """Append meaningful revisions, including reversals, without duplicating cache hits."""
+def archive_key(db, meeting):
+    """Use the same identity for current watchlist matches and historical records."""
     city = meeting["city"]
     if city not in SOURCE_CITIES:
         raise ValueError("Unexpected source")
@@ -81,6 +81,13 @@ def capture(db, meeting, observed, origin="MeetingWatch"):
                                "ORDER BY version DESC LIMIT 1", (placeholder,)).fetchone()
             if first and ("#nolink-" in first[0] or first[0].lower() == source.lower()):
                 key = placeholder
+    return key
+
+
+def capture(db, meeting, observed, origin="MeetingWatch"):
+    """Append meaningful revisions, including reversals, without duplicating cache hits."""
+    key = archive_key(db, meeting)
+    city, day = meeting["city"], date.fromisoformat(meeting["date"]).isoformat()
     old = db.execute("SELECT observed_utc,record_json FROM versions WHERE meeting_key=? "
                      "ORDER BY version DESC LIMIT 1", (key,)).fetchone()
     record = {k: meeting[k] for k in FIELDS if meeting.get(k) is not None}

@@ -15,6 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
+from scripts import regions, rollcalls
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -265,18 +266,39 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cache", type=Path)
     parser.add_argument("--fetch", type=int, default=0)
+    parser.add_argument("--regions", action="store_true", help="Check public regional calendars")
+    parser.add_argument("--regional-cache", type=Path, help="Use local event and document fixtures")
+    parser.add_argument("--active", type=Path, help="Current published meetings.json for watchlists")
     args = parser.parse_args()
     if not args.db.is_file():
         raise ValueError("A populated archive is required")
     today = now_mt().date()
     with sqlite3.connect(args.db) as db:
         db.row_factory = sqlite3.Row
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA + regions.SCHEMA)
         if args.cache:
             print("Imported agendas", update(db, today, lambda row: cached_text(args.cache, row)))
         if args.fetch:
             print("New agendas", update(db, today, download, min(8, args.fetch)))
+        unavailable = set()
+        now = datetime.now(timezone.utc)
+        if args.regions or args.regional_cache:
+            for area in regions.ADDITIONAL:
+                db.execute("SAVEPOINT refresh")
+                try:
+                    count = regions.refresh(db, area, now, args.regional_cache)
+                    print(area.name, count, "records checked")
+                except Exception as exc:
+                    db.execute("ROLLBACK TO refresh")
+                    unavailable.add(area.key)
+                    print(f"::warning::{area.name} refresh incomplete ({type(exc).__name__})")
+                finally:
+                    db.execute("RELEASE refresh")
         result = export(db, today)
+        active = json.loads(args.active.read_bytes()) if args.active else None
+        regions.attach(db, result, active, now, unavailable)
+        rollcalls.attach(result)
+        print("Upcoming", len(result["upcoming"]), "roll call profiles", len(result["people"]))
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Archive integrity check failed")
     db.close()

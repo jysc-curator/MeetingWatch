@@ -66,7 +66,7 @@ jobs:
           fi
       - name: Update the public research index without editorial providers
         run: |
-          python -m scripts.research --db archive-store/meetingwatch.sqlite --output archive-store/research.json --fetch 5
+          python -m scripts.research --db archive-store/meetingwatch.sqlite --output archive-store/research.json --fetch 5 --active data/meetings.json --regions
           cd archive-store
           git add -- meetingwatch.sqlite research.json
           if ! git diff --cached --quiet; then
