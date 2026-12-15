@@ -495,19 +495,19 @@ def _reverses_transfer(text: str, evidence: str) -> bool:
     if not sides:
         return False
     origin, destination = map(_editorial_words, sides.groups())
-    for direction, wrong_side in (("to", origin - destination), ("from", destination - origin)):
-        for match in re.finditer(rf"\b{direction}\s+(.+?)(?=\s+(?:from|to)\s+|[.;]|$)", text, re.I):
+    for direction, wrong_side in (("(?:to|into)", origin - destination), ("from", destination - origin)):
+        for match in re.finditer(rf"\b{direction}\s+(.+?)(?=\s+(?:from|to|into)\s+|[.;]|$)", text, re.I):
             overlap = _editorial_words(match.group(1)) & wrong_side
             if len(overlap) >= 2 or any(re.search(r"\d", word) for word in overlap):
                 return True
     return False
 
 
-def _unsupported_overview_count(overview: str, items: List[Dict[str, Any]]) -> bool:
-    # A claim such as “two Sheriff's Office contracts” needs two matching passages.
-    counts = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
-    for count, office in re.findall(r"\b(\w+)\s+([a-z]+)['’]s\s+office\b", overview.lower()):
-        if count in counts and sum(office in _editorial_words(i["evidence"]) for i in items) < counts[count]:
+def _unsupported_overview_count(overview: str, evidence: str) -> bool:
+    # Don't infer counts of actions involving a named entity from unrelated
+    # mentions of its name. Require the counted phrase in the source itself.
+    for match in re.finditer(r"\b(?i:two|three|four|five|six|seven|eight|[2-8])\s+[A-Z][\w’']+(?:\s+\w+){0,2}", overview):
+        if _evidence_key(match.group()) not in _evidence_key(evidence):
             return True
     return False
 
@@ -604,7 +604,7 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     if not items:
         errors.append("briefing contains no source-validated editorial items")
     evidence = " ".join(item["evidence"] for item in items)
-    if items and (_asserts_outcome(overview, evidence) or _unsupported_overview_count(overview, items) or any(
+    if items and (_asserts_outcome(overview, evidence) or _unsupported_overview_count(overview, evidence) or any(
         not _numeric_token_supported(m.group(), evidence) for m in _MONEY_RE.finditer(overview)
     )):
         errors.append("overview contains an unsupported outcome, count or amount")
@@ -775,7 +775,8 @@ def _request_text(
     return (
         "Create the editorial briefing from the agenda below.\n"
         "Use 'will consider' for proposals. Do not predict approval, even in headlines. "
-        "Separate utility actions. Use exact amounts in the overview or omit them.\n"
+        "Separate utility actions. Omit counts of actions from the overview. "
+        "Preserve transfer direction in every field, especially the headline.\n"
         + (f"A prior draft failed validation. Correct these issues: {correction}\n" if correction else "")
         + (
             "This agenda contains at least one clearly consequential action. Return at least one "

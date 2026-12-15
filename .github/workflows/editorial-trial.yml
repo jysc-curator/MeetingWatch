@@ -16,10 +16,8 @@ jobs:
   trial:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        provider: ${{ github.event_name == 'push' && fromJSON('["openai","cloudflare"]') || fromJSON(format('["{0}"]', inputs.provider)) }}
+    env:
+      PROVIDER: ${{ inputs.provider || 'cloudflare' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,10 +31,9 @@ jobs:
       - run: python -m pytest tests -q
       - name: Generate test briefings without publishing
         env:
-          PROVIDER: ${{ matrix.provider }}
-          OPENAI_API_KEY: ${{ matrix.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
-          CLOUDFLARE_API_TOKEN: ${{ matrix.provider == 'cloudflare' && secrets.CLOUDFLARE_API_TOKEN || '' }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ matrix.provider == 'cloudflare' && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
+          OPENAI_API_KEY: ${{ env.PROVIDER == 'openai' && secrets.OPENAI_API_KEY || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ env.PROVIDER == 'cloudflare' && secrets.CLOUDFLARE_API_TOKEN || '' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.PROVIDER == 'cloudflare' && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
           ENABLE_OPENAI_FALLBACK: ${{ vars.ENABLE_OPENAI_FALLBACK }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == push && "$PROVIDER" == cloudflare && ( -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CLOUDFLARE_API_TOKEN" ) ]]; then
@@ -47,7 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: trial-${{ matrix.provider }}
+          name: trial-${{ env.PROVIDER }}
           path: trial.json
           retention-days: 1
           if-no-files-found: ignore

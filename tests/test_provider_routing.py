@@ -126,27 +126,29 @@ def test_overview_and_item_amounts_and_proposal_status():
     assert not s._validate_briefing(raw, SOURCE)[0]["items"]
 
 
-def test_transfer_headline_cannot_reverse_the_source_and_destination():
+@pytest.mark.parametrize("preposition", ["to", "into"])
+def test_transfer_headline_cannot_reverse_the_source_and_destination(preposition):
     raw = draft()
     source = ("A resolution transferring $125,000.01 from Project Account HUAN01, "
               "Street Resurfacing to Project Account HUAN06")
     item = raw["items"][0]
-    item.update(evidence=source, headline="Transfer to the street-resurfacing account",
+    item.update(evidence=source, headline=f"Transfer {preposition} the street-resurfacing account",
                 action="Consider transferring $125,000.01 from HUAN01 to HUAN06.")
     assert not s._validate_briefing(raw, source)[0]["items"]
     item["headline"] = "Transfer from the street-resurfacing account"
     assert s._validate_briefing(raw, source)[1] == []
 
 
-def test_overview_cannot_invent_an_extra_department_contract():
+@pytest.mark.parametrize("counted", ["two Sheriff’s Office contracts", "three South Ark transfers"])
+def test_overview_cannot_invent_an_extra_department_contract(counted):
     raw = draft()
     source = SOURCE + " The Sheriff's Office would administer the project."
     raw["items"][0]["evidence"] = source.splitlines()[1]
     raw["items"][0]["why_it_matters"] = "The grant would fund repairs if approved."
-    raw["overview"] = "The board will consider two Sheriff’s Office contracts."
+    raw["overview"] = f"The board will consider {counted}."
     result, errors = s._validate_briefing(raw, source)
     assert errors and len(result["items"]) == 1
-    assert "two" not in result["overview"]
+    assert counted not in result["overview"]
 
 
 def test_disabled_fallback_and_missing_credentials_use_extraction(monkeypatch, tmp_path):
