@@ -116,15 +116,31 @@ jobs:
       - name: Report editorial coverage
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          metas=(data/cache/editorial_briefings/*.meta.json)
-          if [ ${#metas[@]} -eq 0 ]; then
-            echo "No editorial metadata was produced."
-            exit 1
-          fi
-          jq -s '{verified: map(select(.status == "verified")) | length,
-                  withheld: map(select(.status == "quality-gate-failed" or .status == "generation-unavailable")) | length,
-                  awaiting_agenda: map(select(.status == "not-published")) | length}' "${metas[@]}"
+          # Report just this run, excluding old audit files restored with the cache.
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          from collections import Counter
+          from pathlib import Path
+
+          for name in ("meetings", "history"):
+              data = json.loads(Path(f"data/{name}.json").read_text())
+              report = data["editorial_briefing"]
+              print(f"### {name.title()} — {report['briefings_verified']} of {report['agendas_found']} agendas verified")
+              counts = Counter()
+              for meeting in data["meetings"]:
+                  source = meeting["agenda_briefing_provenance"]
+                  if source["status"] != "verified":
+                      counts[source["status"]] += 1
+                  elif source.get("freshness") == "carried-forward":
+                      counts["carried forward"] += 1
+                  elif source.get("method") == "cache":
+                      counts["validated cache"] += 1
+                  else:
+                      counts[source.get("model") or "source extraction"] += 1
+              for label, count in sorted(counts.items()):
+                  print(f"- {label} — {count}")
+              print()
+          PY
 
       - name: Upload data artifact
         uses: actions/upload-artifact@v7

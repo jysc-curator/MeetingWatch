@@ -207,3 +207,19 @@ def test_no_routine_padding_or_invented_count_of_transfers():
     assert errors and "two separate" not in result["overview"]
     raw["items"][0]["headline"] = "Council will consider approving the minutes"
     assert not s._validate_briefing(raw, SOURCE)[0]["items"]
+
+
+@pytest.mark.parametrize("headline", [
+    "The council will authorize a grant", "The council will vote to approve a grant",
+    "The board discussed a grant", "The board reviewed a grant",
+])
+def test_no_predicted_outcomes_or_retrospective_claims(headline):
+    raw = draft()
+    raw["items"][0]["headline"] = headline
+    assert not s._validate_briefing(raw, SOURCE)[0]["items"]
+
+
+def test_contract_award_is_not_the_destination_of_a_separate_transfer():
+    evidence = ("Transferring insurance funds into the roof repair project, setting aside funds "
+                "from City Owned Buildings and awarding a $113,825 contract to Monument Roofing")
+    assert not s._reverses_transfer("Transfer into the roof repair project and award $113,825 to Monument Roofing", evidence)

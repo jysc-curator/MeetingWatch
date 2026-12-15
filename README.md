@@ -59,12 +59,13 @@ If only partial drafts pass, the best validated subset is kept. Check the run
 log for warnings, model names and attempt counts. The individual card's
 `agenda_briefing_provenance` records which model actually produced it.
 
-The **Editorial provider trial** workflow tests one provider on eight fixed
-public agendas using an isolated job without deploying or writing the production
-cache. Review its one-day `trial.json` artifact for editorial accuracy. A trial
-checks for changed source hashes and empty results. The local equivalent is
-`python -m scripts.trial_editorial cloudflare`, substituting `openai` or
-`extract` to isolate other tiers. Model trials consume that provider's quota.
+The manual **Editorial provider trial** workflow tests eight fixed public
+agendas without deploying or writing the production cache. Choose `combined`
+for Cloudflare with OpenAI backup, or `cloudflare`, `openai` or `extract`
+to isolate a tier. The local equivalent is `python -m scripts.trial_editorial
+combined`. The trial fails for changed sources or empty results. Review its
+one-day `trial.json` artifact for editorial accuracy and warnings even when it
+succeeds. Model trials consume the selected providers' quota.
 
 ## Editorial trust contract
 

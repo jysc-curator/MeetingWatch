@@ -6,8 +6,6 @@ on:
         type: choice
         required: true
         options: [cloudflare, openai, extract, combined]
-  push:
-    branches: [codex/meetingwatch-provider-trial]
 
 permissions:
   contents: read
@@ -17,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      PROVIDER: ${{ inputs.provider || 'combined' }}
+      PROVIDER: ${{ inputs.provider }}
     steps:
       - uses: actions/checkout@v6
         with:

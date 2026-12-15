@@ -473,7 +473,9 @@ def _page_for_excerpt(source: str, excerpt: str) -> Optional[int]:
 _OUTCOME = re.compile(
     r"\b(?:council|board|commission(?:ers)?|county|city|bocc)\s+"
     r"(?:(?:has|have|will)\s+)?(?:approv(?:e|ed|es)|adopt(?:ed|s)?|"
-    r"pass(?:ed|es)?|den(?:y|ied|ies)|ratif(?:y|ied|ies)|award(?:ed|s)?|voted)\b"
+    r"pass(?:ed|es)?|den(?:y|ied|ies)|ratif(?:y|ied|ies)|award(?:ed|s)?|voted|"
+    r"discussed|reviewed|held|authoriz(?:e|ed|es))\b"
+    r"|\bwill (?:authorize|vote to|approve|adopt|ratify|award)\b"
     r"|\b(?:was|were|has been|have been) (?:approved|adopted|passed|denied|awarded)\b"
     r"|(?<!if )(?<!once )(?<!unless )\b(?:approved|adopted|passed|denied|awarded)\s*[.!]?\s*$",
     re.I,
@@ -491,8 +493,11 @@ def _reverses_transfer(text: str, evidence: str) -> bool:
     """Flag transfer descriptions that put a named account on the opposite side."""
     if "transfer" not in evidence.lower():
         return False
-    sides = re.search(r"\bfrom\s+(.+?)\s+to\s+(.+?)(?:[.;]|$)", evidence, re.I)
+    # Do not pair the funding source of one clause with a contractor in another.
+    sides = re.search(r"\bfrom\s+([^.;]+?)\s+to\s+(.+?)(?:[.;]|$)", evidence, re.I)
     if not sides:
+        return False
+    if re.search(r"\b(?:awarding|approving|contract|purchase order)\b", sides.group(1), re.I):
         return False
     origin, destination = map(_editorial_words, sides.groups())
     for direction, wrong_side in (("(?:to|into)", origin - destination), ("from", destination - origin)):
@@ -571,6 +576,9 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
             item["source_page"] = None
         fields = [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
         generated_claims = " ".join(fields)
+        if len(item["action"].split()) < 3 and _evidence_key(item["action"]) not in source_evidence_key:
+            errors.append(f"item {index + 1} needs a specific action, not a generic label")
+            continue
         if discussion_only and not re.search(r"\b(?:discuss|review|informal|non.action)", item["action"], re.I):
             errors.append(f"item {index + 1} must describe discussion only, with no decision")
             continue
