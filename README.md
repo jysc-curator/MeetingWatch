@@ -6,6 +6,11 @@ Download [meetingwatch.sqlite](https://raw.githubusercontent.com/jysc-curator/Me
 
 Open the [Research preview](https://jysc-curator.github.io/MeetingWatch/research/) to search the historical collection without installing SQLite. The preview is public. Share a search, a timeline or a specific record with its URL.
 
+**Save search** keeps a watchlist in your current browser. It checks on visits and periodically while Research is open. Use **Meeting dates** to view upcoming listings. **Officials** covers selected named yes and no votes from Pueblo and Salida council minutes in 2026. Missing votes have no implied meaning. Verify each motion and its context in the linked minutes before reporting.
+
+- `regional_records` holds the last observed [Chaffee County commissioners](https://chaffeecoco.portal.civicclerk.com/) and [Manitou Springs City Council](https://www.manitouspringsco.gov/129/Agendas-Minutes-Packets) listings and matched excerpts. These Research collections start in 2026 and are separate from the six public feeds. Their times are local to the jurisdiction.
+- In `research.json`, `meetings` contains past dates and `upcoming` covers today and later dates as of indexing. Look up each record's `area` in `areas` for state, authority and time zone. The `people` dictionary identifies officials. Each entry in a record's `votes` maps an official ID to pairs of a zero-based motion index and an explicit Yes or No vote. The corresponding motion gives the source excerpt and PDF page when available. The index contains no reader watchlists.
+
 - `research_agendas` contains selected text from municipal agendas matched to the meeting, session, date and document URL. The hash identifies the extracted source text. A file revision must be checked again before its excerpts appear.
 - `research.json` contains the public search index. It prioritizes dated agenda excerpts and falls back to source evidence from existing verified briefings. It includes selected motion evidence separately. A record may have links only. The main site and the public archive keep their original coverage rules.
 
