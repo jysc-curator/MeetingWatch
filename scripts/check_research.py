@@ -45,7 +45,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "watchlist.js", "research.css", "range.svg", "index.html"}:
+        if name not in {"research.js", "watchlist.js", "issues.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
@@ -115,9 +115,114 @@ def check(browser, width):
     assert page.inner_text("#count") == "1 meeting"
     assert "El Paso County, TX" in page.inner_text("article h3")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check_issues(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_issues(page, payload):
+    """Repeat a reader's visit across revisions using offline, synthetic documents."""
+    city = "co-city-salida"
+    payload["areas"][city] = dict(state="CO", city="Salida", kind="city", zone="America/Denver")
+    base = dict(city="Salida", area=city, status="Scheduled", session="City Council Meeting",
+                agenda="https://example.org/agenda", minutes="https://example.org/minutes", motions=[])
+    title = "Ordinance 2026-23 Approve the riverwalk grant on first reading"
+    old = dict(base, id="1"*16, date="2026-12-07", agendaItems=[
+        title+" and set a public hearing for December 17, 2026",
+        "Resolution 2026-23 Appointments to the library board",
+        "Ordinance 2026-230 Sidewalk project",
+        "Resolution 2026-12 Appoint library trustees",
+    ], motions=[[3, "moved to approve Ordinance 2026-23 on first reading. Motion passed"]])
+    changed = dict(base, id="2"*16, date="2026-12-17", time="7:00 PM",
+                   agendaItems=["Ordinance 2026-23 Second reading of riverwalk grant for $10,000",
+                                "Resolution 2026-12 Adopt wastewater contract"])
+    payload["meetings"] = [old]
+    payload["upcoming"] = [changed]
+    payload["indexedAt"] = "2026-12-16T00:00:00Z"
+    click = page.click
+
+    def refresh(tick, alerts):
+        payload["indexedAt"] = f"2026-12-16T00:{tick:02}:00Z"
+        click("#check-now")
+        page.wait_for_selector("#check-now:enabled")
+        assert page.text_content("#unread") == str(alerts or "")
+
+    page.goto(SITE)
+    page.wait_for_selector("article")
+    click("#browse-issues")
+    assert page.inner_text("#issue-total") == "1 issue"
+    click("#recurring")
+    assert page.inner_text("#issue-total") == "3 issues"
+    click('.directory-row[data-issue="ordinance-2026-23"]')
+    assert "issue=ordinance-2026-23" in page.url
+    assert page.locator(".event").count() == 2
+    assert "Appointments" not in page.inner_text("#issue-view")
+    assert "Sidewalk" not in page.inner_text("#issue-view")
+    assert "Motion passed" in page.inner_text(".issue-history")
+    assert page.locator('.evidence a[href$="#page=3"]').count() == 1
+    assert "$10,000" in page.inner_text(".comparison")
+    page.select_option("#earlier", "1")
+    assert "compare=" in page.url
+    page.reload()
+    page.wait_for_selector(".comparison")
+    assert page.input_value("#earlier") == "1"
+    click(".event button")
+    assert "Matching excerpts (2)" in page.inner_text("#content")
+    click("#close")
+    click("#follow")
+    assert page.is_hidden("#unread") and page.locator(".watch").count() == 1
+    assert page.evaluate("localStorage.getItem('meetingwatch.research.watches.v1')") is None
+    assert page.evaluate("JSON.parse(localStorage.getItem('meetingwatch.research.issues.v1')).length") == 1
+    changed["agendaItems"].append("Resolution 2026-35 Unrelated item")
+    refresh(1, 0)
+    changed["date"] = "2026-12-18"
+    changed["agendaItems"][0] = "Ordinance 2026-23 Second reading of riverwalk grant for $15,000"
+    refresh(2, 1)
+    changed["agendaItems"][0] = "Ordinance 2026-23 Second reading of riverwalk grant for $21,000 <img src=x>"
+    refresh(3, 1)
+    page.reload()
+    page.wait_for_selector("#unread")
+    click("#issue-alert button")
+    assert "Amounts differ" in page.inner_text("[data-review]")
+    assert "Meeting date or time changed" in page.inner_text("[data-review]")
+    click("[data-review]")
+    assert "$10,000" in page.inner_text("#content .side:first-child")
+    assert "$21,000" in page.inner_text("#content .side:last-child")
+    assert "$15,000" not in page.inner_text("#content")
+    assert page.locator("#content img").count() == 0
+    assert page.locator("#detail").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    click("#reviewed")
+    refresh(4, 0)
+    changed["motions"] = [[2, "moved to approve Ordinance 2026-23. Motion failed"]]
+    refresh(5, 1)
+    assert "Motion added" in page.inner_text("[data-review]")
+    click("[data-review]")
+    assert "Motion failed" in page.inner_text("#content")
+    click("#reviewed")
+    payload["upcoming"] = []
+    refresh(6, 1)
+    assert "missing from latest index" in page.inner_text("[data-review]")
+    assert "canceled" not in page.inner_text("[data-review]").lower()
+    click("[data-seen]")
+    payload["upcoming"] = [changed]
+    refresh(7, 1)
+    assert "New matching meeting" in page.inner_text("[data-review]")
+    click("[data-seen]")
+    click("[data-pause]")
+    changed["time"] = "5:30 PM"
+    refresh(8, 0)
+    click("[data-pause]")
+    refresh(9, 0)
+    changed["status"] = "Canceled"
+    changed["agendaItems"] = []
+    changed["motions"] = []
+    refresh(10, 1)
+    assert "marked canceled" in page.inner_text("[data-review]")
+    click("[data-remove]")
+    assert page.is_hidden("#unread")
+    click("#close")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 if __name__ == "__main__":

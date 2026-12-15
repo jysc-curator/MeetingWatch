@@ -6,9 +6,10 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>MeetingWatch Research · Public meetings</title>
-<link rel="stylesheet" href="research.css">
-<script defer src="watchlist.js"></script>
-<script defer src="research.js"></script>
+<link rel="stylesheet" href="research.css?v=4">
+<script defer src="issues.js?v=4"></script>
+<script defer src="watchlist.js?v=4"></script>
+<script defer src="research.js?v=4"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -32,11 +33,12 @@
     <span>MeetingWatch</span><span class="product">Research</span>
   </a>
   <span class="badge">Preview</span>
-  <nav><button id="watchlist"><svg><use href="#bell"/></svg>Watchlist <span id="unread" hidden></span></button>
+  <nav><button id="browse-issues"><svg><use href="#timeline"/></svg>Issues</button>
+    <button id="watchlist"><svg><use href="#bell"/></svg>Watchlist <span id="unread" hidden></span></button>
     <button id="officials"><svg><use href="#users"/></svg>Officials</button>
     <button id="coverage"><svg><use href="#info"/></svg>Coverage</button><a href="../">Live meetings <svg><use href="#external"/></svg></a></nav>
 </div></header>
-<main>
+<main id="explorer">
   <div class="hero"><div class="wrap">
     <h1>Explore public meetings</h1>
     <p id="intro">Search agendas, follow local issues and check recorded votes.</p>
@@ -49,6 +51,11 @@
       <button data-term="Ordinance 2026-19" data-city="Salida">Salida data centers</button>
       <button data-term="Chaffee Housing Authority">Chaffee Housing Authority</button>
       <button data-term="Ordinance No. 0926" data-city="Manitou Springs">Manitou Springs budget</button>
+    </div>
+    <div class="examples compare-examples"><span>Compare records</span>
+      <button data-area="co-city-salida" data-issue="ordinance-2026-23">Salida energy code</button>
+      <button data-area="co-city-pueblo" data-issue="project-26-020">Pueblo sewer project</button>
+      <button data-browse>Browse all issues <svg><use href="#arrow"/></svg></button>
     </div>
   </div></div>
   <div class="wrap layout">
@@ -96,6 +103,7 @@
     </section>
   </div>
 </main>
+<main id="issue-view" hidden></main>
 <footer><div class="wrap">MeetingWatch Research · Preview <span id="asof"></span><br>Check original records before citing a decision. Selected agenda text adapted from <a href="https://mytown.theboringparts.com/">MyTown by Jacob Greene</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></footer>
 <dialog id="detail" aria-labelledby="heading">
   <div class="bar dialog-head"><b>MeetingWatch Research</b><button class="copy" id="copy-record"><svg><use href="#link"/></svg> Copy link</button><button aria-label="Close" id="close"><svg><use href="#x-icon"/></svg></button></div>

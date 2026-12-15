@@ -24,3 +24,5 @@ jobs:
           pip install -r scraper/requirements.txt pytest
       - name: Run tests
         run: python -m pytest -q
+      - name: Check Research issue matching and change detection
+        run: node --test tests/issues.test.js

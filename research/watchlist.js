@@ -1,10 +1,16 @@
 'use strict';
 // This file is loaded before research.js. No saved watch is sent to a server.
 const watchKey='meetingwatch.research.watches.v1';
+// Older previews must never interpret an exact-reference watch as a city-wide search.
+const issueWatchKey='meetingwatch.research.issues.v1';
 let watches=[], watchError='', checking=false, lastCheck=0;
 function readWatches() {
   try {
-    const list=JSON.parse(localStorage.getItem(watchKey)||'[]');
+    const searches=JSON.parse(localStorage.getItem(watchKey)||'[]');
+    const issues=JSON.parse(localStorage.getItem(issueWatchKey)||'[]');
+    if (!Array.isArray(searches) || !Array.isArray(issues) ||
+        !issues.every(w=>w?.scope?.issue && w.saved)) throw Error();
+    const list=[...issues,...searches];
     if (!Array.isArray(list) || !list.every(w=>w && typeof w.name==='string' &&
         typeof w.scope?.q==='string' && w.seen && Array.isArray(w.pending))) throw Error();
     watches=list;
@@ -17,7 +23,13 @@ function hasWatches() {
 }
 function persist() {
   try {
-    localStorage.setItem(watchKey,JSON.stringify(watches));
+    const issues=watches.filter(w=>w.scope.issue);
+    const searches=watches.filter(w=>!w.scope.issue);
+    for (const [key,list] of [[issueWatchKey,issues],[watchKey,searches]]) {
+      const data=JSON.stringify(list);
+      if (!list.length) localStorage.removeItem(key);
+      else if (localStorage.getItem(key)!==data) localStorage.setItem(key,data);
+    }
     watchError='';
     updateBadge();
     return true;
@@ -32,6 +44,7 @@ function matchScope(w) {
   return w.includeFuture?{...w.scope,period:'all'}:w.scope;
 }
 function watchTitle(s) {
+  if (s.issue) return issueName(s.issue)+' · '+areaName(s.area);
   return [s.q,people[s.member]?.name,s.choice,areaName(s.area)||s.state].filter(Boolean).join(' · ')||'All jurisdictions';
 }
 function scopeText(s) {
@@ -44,12 +57,16 @@ function scopeText(s) {
 function fingerprint({m,hits},s) {
   const data=JSON.stringify([m.date,m.status,!!m.unconfirmed,!!m.draft,
     !s.q && !s.member ? [m.agenda,m.minutes] : null,hits.map(e=>e.text)]);
+  return textHash(data);
+}
+function textHash(data) {
   let code=2166136261;
   for (let i=0;i<data.length;i++) code=Math.imul(code^data.charCodeAt(i),16777619);
   return (code>>>0).toString(36);
 }
 function compareWatch(w,baseline=false) {
   if (w.version>indexedAt) return 0;
+  if (w.scope.issue) return compareIssueWatch(w,baseline);
   const scope=matchScope(w), tokens=terms(scope.q);
   let added=0;
   for (const m of meetings) {
@@ -66,6 +83,7 @@ function compareWatch(w,baseline=false) {
   return added;
 }
 function updateBadge() {
+  issueWatchStatus();
   const total=watches.reduce((n,w)=>n+w.pending.length,0);
   $('unread').hidden=!total;
   $('unread').textContent=total||'';
@@ -110,7 +128,7 @@ function saveDialog() {
   };
 }
 function watchRow(w,i) {
-  const notices=w.pending.map(id=>{
+  const notices=w.scope.issue?issueNotices(w,i):w.pending.map(id=>{
     const m=meetings.find(r=>r.id===id);
     if (!m) return '<p>A previous match is unavailable in this index.</p>';
     const hit=search(m,terms(w.scope.q),matchScope(w));
@@ -120,7 +138,7 @@ function watchRow(w,i) {
       (first?excerpt(first.text,hit.needed,135):esc(hit?m.status:'The record has changed since this match.'))+'</span></button>';
   }).join('');
   return '<section class="watch"><h3><button data-view="'+i+'">'+esc(w.name)+icon('arrow')+'</button></h3>'+
-    '<p>'+esc(scopeText(w.scope))+(w.includeFuture?' · Also watching upcoming':'')+'</p>'+notices+
+    '<p>'+(w.scope.issue?'Tracking the exact reference across all dates':esc(scopeText(w.scope)))+(w.includeFuture?' · Also watching upcoming':'')+'</p>'+notices+
     '<div class="actions">'+(w.pending.length?'<button data-seen="'+i+'">Mark all seen</button>':'')+
     '<button data-pause="'+i+'">'+(w.paused?'Resume alerts':'Pause alerts')+'</button>'+
     '<button data-remove="'+i+'">Remove</button></div></section>';
@@ -148,6 +166,9 @@ async function refreshWatches(manual=false) {
   lastCheck=Date.now();
   if (ok) {
     checkWatches();
+    if (before!==indexedAt && $('detail').open) {
+      $('detail').addEventListener('close',()=>{if (!$('detail').open) render();},{once:true});
+    }
     if (before!==indexedAt && !$('detail').open) {
       const draft=$('query').value;
       render();
@@ -186,7 +207,14 @@ function bindWatches() {
       persist();
       reset({...matchScope(w),record:d.notice});
     }
-    if ('seen' in d) { watches[d.seen].pending=[]; persist(); showWatches(); }
+    if ('review' in d) reviewIssue(watches[d.review],d.id);
+    if ('seen' in d) {
+      const w=watches[d.seen];
+      if (w.scope.issue) compareWatch(w,true);
+      else w.pending=[];
+      persist();
+      showWatches();
+    }
     if ('pause' in d) {
       const w=watches[d.pause];
       w.paused=!w.paused;
@@ -203,9 +231,122 @@ function bindWatches() {
   setInterval(()=>refreshWatches(),15*60*1000);
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshWatches();});
   window.addEventListener('storage',e=>{
-    if (e.key!==watchKey && e.key!==null) return;
+    if (e.key!==watchKey && e.key!==issueWatchKey && e.key!==null) return;
     readWatches();
     updateBadge();
     if ($('detail').open && $('check-now')) showWatches();
   });
+}
+
+// Keep the last reviewed source passages only for explicitly followed issues.
+// This preserves a real before-and-after even across multiple background checks.
+function snapshotIssue(scope) {
+  const item=issueIndex.get(scope.area+'/'+scope.issue);
+  const saved={};
+  for (const {m,hits} of item?.events||[]) {
+    const row={};
+    for (const k of ['id','date','area','city','status','agenda','minutes','source','archive','archived','draft','unconfirmed']) {
+      if (m[k]) row[k]=m[k];
+    }
+    if (m.upcoming) { row.upcoming=true; row.time=m.time; }
+    saved[m.id]={m:row,hits:hits.map(({type,text,page})=>({type,text,page}))};
+  }
+  return saved;
+}
+function compareIssueWatch(w,baseline) {
+  const now=snapshotIssue(w.scope);
+  if (baseline || !w.saved) {
+    w.saved=now;
+    w.pending=[];
+  }
+  const previous=new Set(w.pending);
+  const ids=new Set([...Object.keys(now),...Object.keys(w.saved)]);
+  w.pending=[...ids].filter(id=>JSON.stringify(w.saved[id])!==JSON.stringify(now[id]));
+  w.version=indexedAt;
+  return w.pending.filter(id=>!previous.has(id)).length;
+}
+function followIssue(item) {
+  readWatches();
+  if (watchError || watches.some(w=>w.scope.area===item.area && w.scope.issue===item.slug)) {
+    showWatches();
+    return;
+  }
+  const scope=issueScope(item.area,item.slug);
+  const w={scope,name:item.name+' · '+areaName(item.area),seen:{},pending:[]};
+  compareWatch(w,true);
+  watches.unshift(w);
+  showWatches(persist()?'Following this issue. Future changes will be compared with the excerpts saved today.':'');
+}
+function describeChange(before,after,id) {
+  if (!before) return 'New matching meeting';
+  if (!after) {
+    const m=meetings.find(m=>m.id===id);
+    if (m?.status==='Canceled') return 'Meeting marked canceled';
+    return m?'Reference no longer matched':'Meeting missing from latest index';
+  }
+  const changes=[];
+  if (before.m.date!==after.m.date || (before.m.upcoming && after.m.upcoming && before.m.time!==after.m.time)) changes.push('Meeting date or time changed');
+  if (before.m.upcoming && !after.m.upcoming) changes.push('Now in history');
+  if (before.m.status!==after.m.status || before.m.unconfirmed!==after.m.unconfirmed) changes.push('Schedule status changed');
+  if (before.m.draft!==after.m.draft) changes.push('Draft status changed');
+  const passages=row=>row.hits.map(e=>e.text).join(' ');
+  const values=(row,fn)=>[...new Set(fn(passages(row)))].sort().join('|');
+  if (values(before,money)!==values(after,money)) changes.push('Amounts differ');
+  if (values(before,mentionedDates)!==values(after,mentionedDates)) changes.push('Dates in text differ');
+  if (before.hits.some(e=>e.type==='minutes')!==after.hits.some(e=>e.type==='minutes')) {
+    changes.push(after.hits.some(e=>e.type==='minutes')?'Motion added':'Motion no longer matched');
+  }
+  if (!changes.length) changes.push(passages(before)!==passages(after)?'Wording changed':'Source or record details changed');
+  return changes.join(' · ');
+}
+function issueNotices(w,i) {
+  if (w.version>indexedAt) return '<p>Waiting for the latest archive before comparing changes.</p>';
+  const latest=snapshotIssue(w.scope);
+  return w.pending.map(id=>{
+    const before=w.saved[id], after=latest[id];
+    const row=after||before;
+    if (!row) return '';
+    return '<button class="notice" data-review="'+i+'" data-id="'+esc(id)+'"><strong>'+esc(when(row.m))+
+      ' · '+esc(describeChange(before,after,id))+'</strong><span>Review evidence '+icon('arrow')+'</span></button>';
+  }).join('');
+}
+function reviewIssue(w,id) {
+  const before=w.saved[id], after=snapshotIssue(w.scope)[id];
+  const currentMeeting=meetings.find(m=>m.id===id);
+  const summary=describeChange(before,after,id);
+  const show=(row,e)=>row?{m:row.m,e}:null;
+  let content='';
+  if (!after) {
+    content='<p class="note">The reference is missing from the latest results. Check the official source before drawing conclusions.</p>';
+    if (currentMeeting) content+=issueBadges(currentMeeting)+sources(currentMeeting);
+  }
+  for (const type of ['agenda','minutes']) {
+    const prev=before?.hits.filter(e=>e.type===type)||[];
+    const next=after?.hits.filter(e=>e.type===type)||[];
+    // Match identical excerpts first so inserting a new item does not shift every comparison.
+    const removed=prev.filter(e=>{
+      const j=next.findIndex(n=>n.text===e.text);
+      if (j===-1) return true;
+      next.splice(j,1);
+      return false;
+    });
+    if (removed.length===1 && next.length===1) {
+      content+=comparePanels(show(before,removed[0]),show(after,next[0]),true);
+    } else {
+      for (const e of removed) content+=comparePanels(show(before,e),null,true);
+      for (const e of next) content+=comparePanels(null,show(after,e),true);
+    }
+  }
+  if (!content && before && after) content=comparePanels(show(before,before.hits[0]),show(after,after.hits[0]),true);
+  dialog('<button data-watches>← Watchlist</button><h2 id="heading">'+esc(w.name)+'</h2><h3>'+esc(summary)+'</h3>'+
+    '<p>Compared with your last review in this browser. Changes in available excerpts can also reflect indexing or source availability.</p>'+
+    content+'<div class="actions"><button class="primary" id="reviewed">Mark seen</button>'+
+    issueLink(w.scope.area,w.scope.issue,'Open issue')+'</div>');
+  $('reviewed').onclick=()=>{
+    if (!watches.includes(w)) {showWatches('The watchlist changed in another tab.');return;}
+    if (after) w.saved[id]=after; else delete w.saved[id];
+    compareWatch(w);
+    persist();
+    showWatches();
+  };
 }

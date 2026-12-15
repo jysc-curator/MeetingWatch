@@ -91,6 +91,9 @@ function defaultSort(s) {
 }
 function read() {
   const p=new URL(location.href).searchParams;
+  if (p.has('issue')) {
+    return {...issueScope(p.get('area')||'',p.get('issue')||'unknown'),page:1,record:p.get('record')||'',compare:p.get('compare')||''};
+  }
   const mode=p.get('view')==='timeline'?'timeline':'list';
   const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
   const state=states.includes(p.get('state'))?p.get('state'):'';
@@ -108,17 +111,18 @@ function update(change, push=true) {
   const state={...current,record:'',page:1,...change};
   const url=new URL(location.href);
   url.search='';
-  for (const key of ['q','area','state','member','choice','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
+  for (const key of ['q','area','issue','state','member','choice','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
+  if (state.issue && state.compare) url.searchParams.set('compare',state.compare);
   for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
-  if (state.period!=='history') url.searchParams.set('period',state.period);
-  if (state.mode==='timeline') url.searchParams.set('view','timeline');
+  if (!state.issue && state.period!=='history') url.searchParams.set('period',state.period);
+  if (!state.issue && state.mode==='timeline') url.searchParams.set('view','timeline');
   if (state.sort!==defaultSort(state)) url.searchParams.set('sort',state.sort);
   if (state.page>1) url.searchParams.set('page',state.page);
   history[push?'pushState':'replaceState']({},'',url);
   render();
 }
 function reset(extra={}) {
-  update({q:'',area:'',state:'',period:'history',member:'',choice:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,...extra});
+  update({q:'',area:'',issue:'',compare:'',state:'',period:'history',member:'',choice:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,...extra});
 }
 function search(m, tokens, s=current) {
   if ((s.period!=='all' && m.upcoming!==(s.period==='upcoming')) ||
@@ -128,6 +132,10 @@ function search(m, tokens, s=current) {
       (s.motions && !m.motions.length)) return null;
   const needed=tokens.filter(t=>!includesTerm(m.meta,t));
   let hits=m.entries;
+  if (s.issue) {
+    hits=hits.filter(e=>e.issue===s.issue);
+    if (!hits.length) return null;
+  }
   if (s.member) {
     const votes=new Map(m.votes?.[s.member]);
     hits=hits.filter(e=>votes.has(e.index) && (!s.choice || s.choice===votes.get(e.index)));
@@ -177,6 +185,7 @@ function card({m,hits,needed},tokens) {
   }
   return '<article><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
     '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+sample+
+    (primary?.issue?issueLink(m.area,primary.issue):'')+
     '<div class="bar bottom">'+sources(m)+'<button class="more" '+button+'>'+
     (needed.length && hits.length>1 ? 'View '+hits.length+' matches' : 'View record')+
     icon('arrow')+'</button></div></article>';
@@ -224,6 +233,19 @@ function profile() {
 function render() {
   current=read();
   const s=current, tokens=terms(s.q);
+  $('explorer').hidden=!!s.issue;
+  $('issue-view').hidden=!s.issue;
+  const warning=$('freshness');
+  $('main-results').prepend(warning);
+  if (s.issue) {
+    renderIssue(s);
+    ($('issue-warning')||$('issue-view')).prepend(warning);
+    const record=meetings.find(m=>m.id===s.record && m.area===s.area);
+    if (record) showRecord(record,[]);
+    else if ($('detail').open) $('detail').close();
+    return;
+  }
+  $('issue-view').replaceChildren();
   $('query').value=s.q;
   for (const key of ['from','to','sort','period','state']) $(key).value=s[key];
   for (const key of ['agendas','minutes','motions']) $(key).checked=s[key];
@@ -263,7 +285,7 @@ function dialog(html,canCopy=false) {
 }
 function showRecord(m,tokens) {
   const matched=search(m,tokens);
-  const active=matched && (matched.needed.length||current.member)?matched.hits:[];
+  const active=matched && (matched.needed.length||current.member||current.issue)?matched.hits:[];
   const entries=active.concat(m.entries.filter(e=>!active.includes(e)));
   let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+badges(m)+sources(m);
   if (m.agenda && m.source && !m.unconfirmed) html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
@@ -280,7 +302,8 @@ function showRecord(m,tokens) {
       (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
     html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal')+'</strong>'+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+
-      marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+'</div>';
+      marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
+      (e.issue && e.issue!==current.issue?'<div>'+issueLink(m.area,e.issue)+'</div>':'')+'</div>';
   });
   dialog(html,true);
 }
@@ -300,6 +323,7 @@ function coverage() {
 }
 
 function jump() {
+  if (current.issue) {window.scrollTo(0,0);return;}
   $('main-results').scrollIntoView({block:'start'});
 }
 function toggleFilters(open) {
@@ -401,6 +425,7 @@ async function loadIndex() {
       states=[...new Set(cities.map(id=>areas[id].state))].sort();
       people=payload.people||{};
       meetings=rows.map((m,i)=>makeIndex(m,i<payload.upcoming.length)).sort((a,b)=>b.date.localeCompare(a.date));
+      issueIndex=buildIssues(meetings);
       indexedAt=version;
       asOf=payload.asOf;
       $('state-filter').hidden=states.length<2;
@@ -420,6 +445,7 @@ async function init() {
     return;
   }
   bind();
+  bindIssues();
   render();
   bindWatches();
 }

@@ -1,0 +1,96 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+
+// Load the same deferred scripts as the static page, blocking network access.
+function setup() {
+  const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal});
+  for (const file of ['issues','watchlist','research']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
+  }
+  return env;
+}
+const salida='co-city-salida';
+const chaffee='co-county-chaffee-county';
+const pueblo='co-city-pueblo';
+const ref=setup().issueReference;
+
+test('scope each number to its document type and local format',()=>{
+  assert.equal(ref(salida,'2. Ordinance No. 2026–23 A grant'),'ordinance-2026-23');
+  assert.equal(ref(salida,'Resolution 2026-23 Appointments'),'resolution-2026-23');
+  assert.equal(ref(salida,'Ordinance 2026-230 Grant'),'ordinance-2026-230');
+  assert.equal(ref('co-city-manitou-springs','Second Reading and Public Hearing of Ordinance No. 0926'),'ordinance-0926');
+  assert.equal(ref('tx-city-salida','Ordinance 2026-23'),'');
+  assert.equal(ref(chaffee,'Resolution 2026-23'),'');
+  assert.equal(ref(chaffee,'Board of Health Resolution 2026-23'),'');
+});
+test('skip incidental mentions, conflicting labels, grouped subjects and partial IDs',()=>{
+  for (const text of ['Repeal of Ordinance 2026-23','Ordinance 2026-23A','Ordinance 2026-23-10',
+    'Ordinance 2026-23.4','Ordinance 2026-23 and Ordinance 2026-24',
+    'Ordinance 2026-23 A Resolution adopting fees','Ordinance 2026-23 or Resolution 2026-23']) {
+    assert.equal(ref(salida,text),'',text);
+  }
+  assert.equal(ref(pueblo,'Project No. 26-020 (WW2608)'),'project-26-020');
+  assert.equal(ref(pueblo,'Project No. 26-020 and Project No. 26-021'),'');
+});
+test('link supporting texts only within one government and exclude conflicting headings',()=>{
+  const e=setup();
+  const record=(area,date,body)=>({area,date,agenda:'https://example.org/agenda',entries:[
+    {text:body,search:body.toLowerCase(),type:'agenda'}]});
+  const items=e.buildIssues([
+    record(salida,'2026-04-17','Ordinance 2026-01 Adoption of building code'),
+    record(salida,'2026-02-01','Ordinance 2026-01 Update the building code'),
+    record(chaffee,'2026-02-01','Ordinance 2026-01 County permits'),
+    record(salida,'2026-03-01','Resolution 2026-01 Airport board appointments'),
+    record(salida,'2026-05-01','Resolution 2026-01 Council handbook'),
+    {...record(salida,'2026-05-01','Resolution 2026-02 Permit'),agenda:null}
+  ]);
+  assert.equal(items.size,2);
+  assert.equal(items.get(salida+'/ordinance-2026-01').events[0].m.date,'2026-02-01');
+  assert.equal(items.get(chaffee+'/ordinance-2026-01').events.length,1);
+});
+test('a proposed hearing, a failed motion and a listed hearing remain distinct',()=>{
+  const e=setup();
+  const stage=(type,text)=>e.issueStage({type,text}).join(' ');
+  const proposal='Approve on first reading and set second reading and public hearing for September 15, 2026';
+  assert.match(stage('agenda',proposal),/First reading Hearing date proposed/);
+  assert.doesNotMatch(stage('agenda',proposal),/Motion passed|Second reading/);
+  assert.match(stage('minutes',proposal+'. Motion failed'),/Motion failed/);
+  assert.match(stage('agenda','Second Reading and Public Hearing of Ordinance No. 0926'),/Second reading Public hearing listed/);
+});
+test('highlight changed figures without rewriting numbers or interpreting source markup',()=>{
+  const e=setup();
+  const [a,b]=e.changedWords('Pay $5,000.00 to ABC','Pay $9,000.50 to <img>');
+  assert.match(a,/<del>\$5,000\.00<\/del>/);
+  assert.match(b,/<ins>\$9,000\.50<\/ins>/);
+  assert.doesNotMatch(b,/<img>/);
+  assert.equal(e.money('Up to $1.2 million or $123,456.78').join('|'),'$1.2 million|$123,456.78');
+  assert.equal(e.mentionedDates('September 15, 2026 or 12/01/2026').length,2);
+});
+test('watch baselines survive an older archive and several revisions until review',()=>{
+  const e=setup();
+  const w={scope:e.issueScope(salida,'ordinance-2026-23'),pending:[],seen:{}};
+  const set=(amount,tick)=>{
+    const source={area:salida,id:'1234567890abcdef',city:'Salida',date:'2026-12-15',agenda:'https://example.org',
+      entries:[{text:'Ordinance 2026-23 Grant $'+amount,type:'agenda'}]};
+    e.source=source;
+    vm.runInContext('issueIndex=buildIssues([source]); indexedAt='+tick,e);
+  };
+  set(100,1);
+  e.compareWatch(w,true);
+  set(200,2);
+  assert.equal(e.compareWatch(w),1);
+  set(300,3);
+  assert.equal(e.compareWatch(w),0);
+  assert.equal(w.pending.length,1);
+  assert.match(w.saved[w.pending[0]].hits[0].text,/\$100/);
+  set(100,1);
+  e.compareWatch(w);
+  assert.equal(w.pending.length,1);
+  set(300,3);
+  e.compareWatch(w,true);
+  assert.equal(w.pending.length,0);
+});
