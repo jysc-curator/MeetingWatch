@@ -200,3 +200,13 @@ Page 1 of 1
 City of Colorado Springs City Council Work Session"""
     assert archive._document(meeting, doc)
     assert not archive._document(dict(ROW), doc)
+
+
+def test_citation_prefers_printed_number_to_attachment_and_drops_speculation():
+    passage = "Ordinance approving the dissolution of the Example Business Improvement District."
+    item = {"agenda_item": "Dissolution_Ordinance", "evidence": passage,
+            "why_it_matters": "All dedicated revenue ends."}
+    summarize._springs_citation(item, ["2.A.\n" + passage])
+    assert item["agenda_item"] == "2.A"
+    assert "dedicated revenue" not in item["why_it_matters"]
+    assert "does not specify" in item["why_it_matters"]

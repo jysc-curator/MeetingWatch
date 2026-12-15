@@ -523,6 +523,27 @@ def _springs_agenda(source: str) -> bool:
                          source.removeprefix("[SOURCE TEXT]").strip(), re.I))
 
 
+def _springs_citation(item: Dict[str, Any], blocks: List[str]) -> None:
+    """Prefer the printed item number over a file ID or attachment filename."""
+    excerpt = _evidence_key(item["evidence"])
+    matches = [b for b in blocks if len(excerpt) >= 35 and
+               (excerpt in _evidence_key(b) or _evidence_key(b) in excerpt)]
+    if len(matches) == 1:
+        block = _normalize_ws(matches[0])
+        number = _deterministic_agenda_item(block)
+        if number:
+            item["agenda_item"] = number
+            if _evidence_key(block) in excerpt:
+                item["evidence"] = block
+    if re.search(r"\bapproving the dissolution of the .+? business improvement district\b", excerpt):
+        item["why_it_matters"] = (
+            "The district would cease to exist if the ordinance takes effect. The quoted "
+            "passage does not specify how that would affect local services or funding."
+            if not re.search(r"\b(?:services|funding)\b", excerpt)
+            else "The proposal would end the business improvement district’s existence."
+        )
+
+
 def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any], List[str]]:
     errors: List[str] = []
     if not isinstance(raw, dict):
@@ -532,6 +553,7 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
         errors.append("briefing overview is empty")
     source_evidence_key = _evidence_key(source)
     springs = _springs_agenda(source)
+    blocks = _action_paragraphs(source) if springs else []
     discussion_only = "no decisions will be made" in source_evidence_key
     items: List[Dict[str, Any]] = []
     seen = set()
@@ -580,6 +602,8 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
             item["source_page"] = actual_page
         elif "[PAGE " not in source:
             item["source_page"] = None
+        if springs:
+            _springs_citation(item, blocks)
         fields = [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
         generated_claims = " ".join(fields)
         if springs and (
@@ -644,7 +668,7 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     if not items:
         errors.append("briefing contains no source-validated editorial items")
     evidence = " ".join(item["evidence"] for item in items)
-    if springs and len(items) < MAX_BULLETS and len(_action_paragraphs(source)) <= MAX_BULLETS:
+    if springs and len(items) < MAX_BULLETS and len(blocks) <= MAX_BULLETS:
         selected = _evidence_key(evidence)
         for phrase, instruction in (
             ("determine whether it will hold a closed executive session",
