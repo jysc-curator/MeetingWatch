@@ -4,6 +4,11 @@ Download [meetingwatch.sqlite](https://raw.githubusercontent.com/jysc-curator/Me
 
 ## What the data can tell you
 
+Open the [Research preview](https://jysc-curator.github.io/MeetingWatch/research/) to search the historical collection without installing SQLite. The preview is public. Share a search, a timeline or a specific record with its URL.
+
+- `research_agendas` contains selected text from municipal agendas matched to the meeting, session, date and document URL. The hash identifies the extracted source text. A file revision must be checked again before its excerpts appear.
+- `research.json` contains the public search index. It prioritizes dated agenda excerpts and falls back to source evidence from existing verified briefings. It includes selected motion evidence separately. A record may have links only. The main site and the public archive keep their original coverage rules.
+
 - `meetings` gives the last observed schedule, links, briefing status and record for each tracked event. Times are scheduled Mountain times. A scheduled event may have been changed or canceled. Its presence here does not establish that it was held.
 - `versions` preserves changes, including superseded publication times in earlier Pueblo observations. Use `meetings` for the corrected values. The original observation time is distinct from the meeting date. Calendar metadata collected later has origin CivicClerk.
 - `current_items` contains source-checked agenda items on the latest cards. Use `agenda_items` joined to `versions` for older proposals. An agenda is evidence of intent only.
