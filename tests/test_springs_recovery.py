@@ -154,3 +154,40 @@ def test_static_card_does_not_claim_unchecked_agenda_is_unpublished():
     card = _static_card(dict(ROW, archive_url=archive.CITY + "#m42", location="Tejon <script>",
                              agenda_briefing_provenance={"source_kind": "mytown-agenda"}))
     assert "MyTown record" in card and "archived agenda text" in card and "&lt;script&gt;" in card
+
+
+def test_offline_extraction_separates_descriptions_from_legistar_attachments():
+    source = """[SOURCE TEXT]
+City of Colorado Springs
+City Council
+Special Meeting - Final
+4A.B.
+An ordinance amending the zoning map for a new residential development.
+ Presenter:
+City Planning Department
+Attachment 1_Staff Report.pdf
+3.A.
+The City Council is to determine whether it will hold a Closed
+Executive Session to discuss legal advice on airport development.
+Presenter
+City Attorney
+Est Time: 2 hours
+Closed Executive Session.pdf"""
+    briefing, errors = summarize._deterministic_briefing(source)
+    assert not errors
+    assert {i["agenda_item"] for i in briefing["items"]} == {"4A.B", "3.A"}
+    assert all("Presenter" not in i["evidence"] and ".pdf" not in i["evidence"]
+               for i in briefing["items"])
+
+
+def test_standard_work_session_cover_requires_the_matching_body():
+    meeting = dict(ROW, meeting_type="City Council Work Session")
+    doc = """COLORADO SPRINGS
+CITY COUNCIL
+WEDNESDAY, DECEMBER 16, 2026 | 3:00 PM
+City Council Chambers
+WORK SESSION MEETING
+Page 1 of 1
+City of Colorado Springs City Council Work Session"""
+    assert archive._document(meeting, doc)
+    assert not archive._document(dict(ROW), doc)

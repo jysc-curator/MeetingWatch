@@ -739,15 +739,29 @@ def _deterministic_why(category: str) -> str:
 
 
 def _deterministic_agenda_item(text: str) -> Optional[str]:
-    match = re.match(r"^((?:[A-Z]\d+|\d+(?:\.[A-Z])?|[a-z])\.?)\s+", text, re.I)
+    match = re.match(r"^((?:[A-Z]\d+|\d+(?:[A-Z]?\.[A-Z])?|[a-z])\.?)\s+", text, re.I)
     return match.group(1).rstrip(".") if match else None
+
+
+def _action_paragraphs(source: str) -> List[str]:
+    """Keep Colorado Springs descriptions separate from presenters and attachment lists."""
+    text = source.removeprefix("[SOURCE TEXT]").strip()
+    if re.match(r"^(?:City of )?Colorado Springs\s+City Council\b", text, re.I):
+        blocks = re.findall(
+            r"(?ms)^\d{1,2}[A-Z]?\.[A-Z]\.?[ \t]*\n"
+            r"(?:(?!^\d{1,2}[A-Z]?\.[A-Z]\.?\s|^Page \d+ of \d+).)+?"
+            r"(?=\n[ \t]*Presenter(?:s)?[ \t]*:?[ \t]*$)", text,
+        )
+        if blocks:
+            return blocks
+    return _source_paragraphs(text)
 
 
 def _deterministic_briefing(source: str) -> Tuple[Dict[str, Any], List[str]]:
     """Build a conservative source-extracted briefing when model access is down."""
     candidates: List[Tuple[int, int, str]] = []
     seen: set[str] = set()
-    for index, paragraph in enumerate(_source_paragraphs(source.removeprefix("[SOURCE TEXT]"))):
+    for index, paragraph in enumerate(_action_paragraphs(source)):
         evidence = _normalize_ws(paragraph)
         key = _evidence_key(evidence)
         if not 25 <= len(evidence) <= 1800 or key in seen:
@@ -755,6 +769,8 @@ def _deterministic_briefing(source: str) -> Tuple[Dict[str, Any], List[str]]:
         if _DETERMINISTIC_NOISE_RE.search(evidence):
             continue
         signals = sum(1 for pattern in _HIGH_SIGNAL_PATTERNS if pattern.search(evidence))
+        if re.search(r"determine whether it will hold a closed executive session", evidence, re.I):
+            signals += 1
         if not signals:
             continue
         seen.add(key)
