@@ -507,9 +507,9 @@ def test_model_migration_reuses_only_unchanged_validated_agendas(monkeypatch, tm
     source += "\nAdjournment"
     fresh = summarizer.summarize_meeting(meeting, tmp_path)
     assert fresh.ok and fresh.method == "responses-json-schema"
-    assert fresh.model == "gpt-6.1-terra"
+    assert fresh.model == "gpt-6-luna"
     assert summarizer.summarize_meeting(meeting, tmp_path).method == "cache"
-    assert calls == ["gpt-6.1-terra"]
+    assert calls == ["gpt-6-luna"]
 
 
 def test_missing_model_warns_even_when_extraction_succeeds(monkeypatch, tmp_path, capsys):

@@ -89,11 +89,17 @@ jobs:
 
       - name: Generate evidence-backed editorial briefings
         env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          # Leave unset to use the same default as local runs.
+          # Optional OpenAI backup model override.
           SUMMARIZER_MODEL: ${{ vars.SUMMARIZER_MODEL }}
+          ENABLE_OPENAI_FALLBACK: ${{ vars.ENABLE_OPENAI_FALLBACK }}
         run: |
-          set -euxo pipefail
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::warning::Workers AI credentials missing. Only fallback tiers are available."
+          fi
           mkdir -p data/cache/editorial_briefings
           python -m scraper.summarize \
             --input data/meetings.json \

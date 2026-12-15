@@ -1,0 +1,58 @@
+[
+  {
+    "city": "Alamosa",
+    "date": "2026-12-16",
+    "kind": "pdf",
+    "url": "https://cityofalamosa.community.diligentoneplatform.com/document/26504/?printPdf=true&lastModified=639326447508130000",
+    "sha256": "61fe6331e3f878d82c8d7a3a8d4633ac0051a63c41f26a57e2f68c35bef42d05"
+  },
+  {
+    "city": "Trinidad",
+    "date": "2026-12-15",
+    "kind": "pdf",
+    "url": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2026/12.15.26%20Special%20%26%20Regular%20Meeting.pdf?t=202612111817280",
+    "sha256": "7ef18fe64b8e9c918fae67390d64e922e31702e1743857d5e298d91124bdf0e7"
+  },
+  {
+    "city": "El Paso County",
+    "date": "2026-12-15",
+    "kind": "pdf",
+    "url": "https://www.agendasuite.org/iip/elpaso/file/getfile/57434",
+    "sha256": "45b9d76fd68e9974079dd699f5ba711d5c8ce6780e6170470afaec3d2d1290ec"
+  },
+  {
+    "city": "El Paso County",
+    "date": "2026-12-15",
+    "kind": "pdf",
+    "url": "https://www.agendasuite.org/iip/elpaso/file/getfile/57477",
+    "sha256": "8b31ba92dc7972a964342a7e929264ade6de65b62402b881608d5df84bc2addd"
+  },
+  {
+    "city": "Salida",
+    "date": "2026-12-14",
+    "kind": "text",
+    "url": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1483,plainText=true)",
+    "sha256": "4124698043a4874979139e035b10ef9c7f861c0fd36e7b626f4b2c8d1ecf1e36"
+  },
+  {
+    "city": "Salida",
+    "date": "2026-12-15",
+    "kind": "text",
+    "url": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=true)",
+    "sha256": "51e3e2bdcc003f834478bddaad303721015f87e7f93872c7c981fc65e4de180e"
+  },
+  {
+    "city": "Pueblo",
+    "date": "2026-12-14",
+    "kind": "text",
+    "url": "https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=7478,plainText=true)",
+    "sha256": "b4d75c64e71d8abcd2690fcf9bd4449b697c351592d7da929f5f14b1c137df73"
+  },
+  {
+    "city": "El Paso County",
+    "date": "2026-12-08",
+    "kind": "pdf",
+    "url": "https://www.agendasuite.org/iip/elpaso/file/getfile/57334",
+    "sha256": "8be70a901a7d450c728dbdaafbfb2b73fcec4576d5114418db26cf9f369a529a"
+  }
+]

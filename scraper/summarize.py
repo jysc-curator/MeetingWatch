@@ -16,17 +16,20 @@ import os
 import re
 import unicodedata
 from dataclasses import dataclass
+from decimal import Decimal
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
+from jsonschema import Draft202012Validator
 
 
 MAX_BULLETS = int(os.getenv("PDF_SUMMARY_MAX_BULLETS", "8"))
 DEFAULT_MAX_CHARS = int(os.getenv("PDF_SUMMARY_MAX_CHARS", "90000"))
-DEFAULT_MODEL = "gpt-6.1-terra"
+CF_MODEL = "@cf/openai/gpt-oss-120b"
+DEFAULT_MODEL = "gpt-6-luna"
 SUMMARIZER_MODEL = os.getenv("SUMMARIZER_MODEL", "").strip() or DEFAULT_MODEL
 DEBUG = os.getenv("PDF_SUMMARY_DEBUG", "0") == "1"
 PROMPT_VERSION = "editorial-briefing-v6"
@@ -280,27 +283,27 @@ Editorial rules:
 
 
 _NUMBER_RE = re.compile(
-    r"(?<![A-Za-z])(?:\$\s*)?\d[\d,]*(?:\.\d+)?(?:\s*%|\s*(?:million|billion|thousand|acres?))?(?:-\d+)?",
+    r"(?<![A-Za-z])(?:\$\s*)?\d[\d,]*(?:\.\d+)?(?:\s*%|\s*(?:million|billion|thousand|acres?|bn|m|k)\b)?(?:-\d+)?",
     re.I,
 )
 _MONEY_RE = re.compile(
-    r"\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(million|billion|thousand|m|bn|k)?",
+    r"\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?:\s*(million|billion|thousand|m|bn|k)\b)?",
     re.I,
 )
 
 
-def _parse_money(match: re.Match[str]) -> int:
-    value = float(match.group(1).replace(",", ""))
+def _parse_money(match: re.Match[str]) -> Decimal:
+    value = Decimal(match.group(1).replace(",", ""))
     multiplier = {
         "billion": 1_000_000_000, "bn": 1_000_000_000,
         "million": 1_000_000, "m": 1_000_000,
         "thousand": 1_000, "k": 1_000,
     }.get((match.group(2) or "").lower(), 1)
-    return int(value * multiplier)
+    return value * multiplier
 
 
 def _material_amounts(text: str) -> List[str]:
-    found: Dict[str, Tuple[str, int]] = {}
+    found: Dict[str, Tuple[str, Decimal]] = {}
     for match in _MONEY_RE.finditer(text):
         display = _normalize_ws(match.group(0))
         value = _parse_money(match)
@@ -467,6 +470,21 @@ def _page_for_excerpt(source: str, excerpt: str) -> Optional[int]:
     return None
 
 
+_OUTCOME = re.compile(
+    r"\b(?:council|board|commission(?:ers)?|county|city|bocc)\s+"
+    r"(?:(?:has|have|will)\s+)?(?:approv(?:e|ed|es)|adopt(?:ed|s)?|"
+    r"pass(?:ed|es)?|den(?:y|ied|ies)|ratif(?:y|ied|ies)|award(?:ed|s)?|voted)\b"
+    r"|\b(?:was|were|has been|have been) (?:approved|adopted|passed|denied|awarded)\b"
+    r"|\b(?:approved|adopted|passed|denied|awarded)\s*[.!]?\s*$",
+    re.I,
+)
+
+
+def _asserts_outcome(text: str, evidence: str) -> bool:
+    match = _OUTCOME.search(text)
+    return bool(match and _evidence_key(match.group()).rstrip(".!") not in _evidence_key(evidence))
+
+
 def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any], List[str]]:
     errors: List[str] = []
     if not isinstance(raw, dict):
@@ -474,7 +492,6 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     overview = _normalize_ws(raw.get("overview"))
     if not overview:
         errors.append("briefing overview is empty")
-    source_flat = _normalize_ws(source).lower()
     source_evidence_key = _evidence_key(source)
     items: List[Dict[str, Any]] = []
     seen = set()
@@ -526,6 +543,14 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
         generated_claims = " ".join(
             [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
         )
+        if any(_asserts_outcome(field, item["evidence"]) for field in
+               [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]):
+            errors.append(f"item {index + 1} reports an unsupported outcome; describe the proposal")
+            continue
+        utilities = set(re.findall(r"\b(?:gas|electric|sewer|water)\b", generated_claims.lower()))
+        if len(utilities) > 1 and not utilities <= _editorial_words(item["evidence"]):
+            errors.append(f"item {index + 1} combines utility actions outside its evidence")
+            continue
         unsupported = [
             token for token in _NUMBER_RE.findall(generated_claims)
             if not _numeric_token_supported(
@@ -550,6 +575,11 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     items = items[:MAX_BULLETS]
     if not items:
         errors.append("briefing contains no source-validated editorial items")
+    evidence = " ".join(item["evidence"] for item in items)
+    if items and (_asserts_outcome(overview, evidence) or any(
+        not _numeric_token_supported(m.group(), evidence) for m in _MONEY_RE.finditer(overview)
+    )):
+        errors.append("overview contains an unsupported outcome or amount")
     # If any draft content was rejected, do not retain a model-written overview
     # that may refer to it. Rebuild the overview exclusively from accepted items.
     if items and errors:
@@ -708,18 +738,16 @@ def _response_schema(require_item: bool = False) -> Dict[str, Any]:
     }
 
 
-def _call_openai(
+def _request_text(
     source: str,
-    model: str,
     correction: str = "",
     require_item: bool = False,
-) -> Tuple[Dict[str, Any], str]:
-    from openai import OpenAI  # type: ignore
-
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=150.0, max_retries=1)
+) -> str:
     coverage_amounts = _coverage_amounts(source)
-    request_text = (
+    return (
         "Create the editorial briefing from the agenda below.\n"
+        "Use 'will consider' for proposals. Do not predict approval, even in headlines. "
+        "Separate utility actions. Use exact amounts in the overview or omit them.\n"
         + (f"A prior draft failed validation. Correct these issues: {correction}\n" if correction else "")
         + (
             "This agenda contains at least one clearly consequential action. Return at least one "
@@ -739,10 +767,54 @@ def _call_openai(
         )
         + "\nAGENDA SOURCE BEGIN\n" + source[:DEFAULT_MAX_CHARS] + "\nAGENDA SOURCE END"
     )
+
+
+def _call_cloudflare(
+    source: str, model: str, correction: str = "", require_item: bool = False,
+) -> Tuple[Dict[str, Any], str]:
+    account = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{32}", account):
+        raise ValueError("invalid Cloudflare account ID")
+    response = requests.post(
+        f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}",
+        headers={"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"].strip()},
+        json={
+            "messages": [
+                {"role": "system", "content": EDITORIAL_INSTRUCTIONS},
+                {"role": "user", "content": _request_text(source, correction, require_item)},
+            ],
+            "response_format": {"type": "json_schema", "json_schema": _response_schema(require_item)["schema"]},
+            "max_tokens": 12000,
+            "temperature": 0,
+            "reasoning_effort": "low",
+        },
+        timeout=(10, 150), allow_redirects=False,
+    )
+    if response.status_code != 200:
+        raise RuntimeError(f"Workers AI HTTP {response.status_code}")
+    data = response.json()
+    if not data.get("success"):
+        raise RuntimeError("Workers AI request failed")
+    result = data["result"]
+    if "choices" in result:
+        result = result["choices"][0]["message"]["content"]
+    elif "response" in result:
+        result = result["response"]
+    if isinstance(result, str):
+        result = json.loads(result)
+    return result, "workers-ai-json-schema"
+
+
+def _call_openai(
+    source: str, model: str, correction: str = "", require_item: bool = False,
+) -> Tuple[Dict[str, Any], str]:
+    from openai import OpenAI  # type: ignore
+
+    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=150.0, max_retries=0)
     response = client.responses.create(
         model=model,
         instructions=EDITORIAL_INSTRUCTIONS,
-        input=request_text,
+        input=_request_text(source, correction, require_item),
         reasoning={"effort": "low"},
         text={"format": _response_schema(require_item=require_item), "verbosity": "low"},
         max_output_tokens=12000,
@@ -780,8 +852,10 @@ def _generation_issue(errors: List[str]) -> str:
         return "not-configured"
     if "ratelimit" in text or "rate limit" in text or "429" in text:
         return "rate-limited"
-    if "authentication" in text or "invalid_api_key" in text or "401" in text:
+    if "authentication" in text or "invalid_api_key" in text or "401" in text or "403" in text:
         return "authentication"
+    if "invalid cloudflare account id" in text:
+        return "invalid-account-id"
     return "model-unavailable"
 
 
@@ -820,189 +894,107 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
     source = source[:DEFAULT_MAX_CHARS]
     source_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()
     cache_dir = cache_dir or Path("data/cache/editorial_briefings")
-    # A model migration shouldn't regenerate the whole archive. Only reuse
-    # validated drafts for the identical source hash and prompt version.
-    cache_models = [SUMMARIZER_MODEL]
-    if SUMMARIZER_MODEL == DEFAULT_MODEL:
-        cache_models.append("gpt-5-mini")
-    for cache_model in cache_models:
-        candidate = _cache_path(cache_dir, source_hash, cache_model)
+    # Revalidate cache entries against today's source before either API runs.
+    cache_models = [CF_MODEL, SUMMARIZER_MODEL, "gpt-6.1-terra", "gpt-5-mini"]
+    for model in dict.fromkeys(cache_models):
+        candidate = _cache_path(cache_dir, source_hash, model)
         if not candidate.exists():
             continue
         try:
             cached = json.loads(candidate.read_text(encoding="utf-8"))
-            briefing, validation_errors = _validate_briefing(cached["briefing"], source)
-            if not validation_errors:
-                cached_warnings = [
-                    _normalize_ws(value)
-                    for value in cached.get("validation_warnings") or []
-                    if _normalize_ws(value)
-                ]
+            briefing, errors = _validate_briefing(cached["briefing"], source)
+            if not errors:
+                warnings = "; ".join(cached.get("validation_warnings") or [])
                 return SummaryResult(
-                    True, "verified", "; ".join(cached_warnings), briefing,
-                    used_url, used_kind, len(source),
-                    cached.get("model") or cache_model, "cache", source_hash, 0,
+                    True, "verified", warnings, briefing, used_url, used_kind,
+                    len(source), model, "cache", source_hash,
                 )
-        except Exception as exc:
-            if DEBUG:
-                _log(f"Ignoring invalid cache entry {candidate}: {exc!r}")
+        except (OSError, KeyError, ValueError, TypeError):
+            _log("Ignoring unreadable briefing cache entry")
 
-    if not os.getenv("OPENAI_API_KEY"):
-        fallback, fallback_errors = _deterministic_briefing(source)
-        if fallback.get("items"):
-            reason = "AI generation unavailable; published validated source-extracted coverage"
-            if fallback_errors:
-                reason += "; discarded source extracts: " + "; ".join(fallback_errors)
-            return SummaryResult(
-                True,
-                "verified",
-                reason,
-                fallback,
-                used_url,
-                used_kind,
-                len(source),
-                None,
-                "deterministic-source-extraction",
-                source_hash,
-                generation_issue="not-configured",
-            )
+    models = _configured_models()
+    briefing, model, method, attempts, warnings, issue = _generate(source, models)
+    if briefing:
+        _write_json(_cache_path(cache_dir, source_hash, model), {
+            "prompt_version": PROMPT_VERSION, "model": model,
+            "source_hash": source_hash, "briefing": briefing,
+            "validation_warnings": warnings,
+        })
+        reason = ("published source-validated subset; discarded draft content: "
+                  + "; ".join(warnings)) if warnings else ""
         return SummaryResult(
-            False, "generation-unavailable",
-            "OPENAI_API_KEY is not configured; source extraction found no consequential agenda actions",
-            {}, used_url, used_kind, len(source), SUMMARIZER_MODEL, None, source_hash,
-            generation_issue="not-configured",
+            True, "verified", reason, briefing, used_url, used_kind, len(source),
+            model, method, source_hash, attempts,
         )
 
-    cache_file = _cache_path(cache_dir, source_hash, SUMMARIZER_MODEL)
-    last_errors: List[str] = []
-    generation_issue = None
-    method: Optional[str] = None
-    best_briefing: Dict[str, Any] = {}
-    best_errors: List[str] = []
-    best_method: Optional[str] = None
-    best_score = (-1, -1, -1)
-    for attempt in (1, 2):
-        try:
-            require_item = bool(
-                attempt > 1
-                and _has_editorial_candidates(source)
-                and "briefing contains no source-validated editorial items" in last_errors
-            )
-            raw, method = _call_openai(
-                source,
-                SUMMARIZER_MODEL,
-                "" if generation_issue else "; ".join(last_errors),
-                require_item=require_item,
-            )
-            generation_issue = None
-            briefing, validation_errors = _validate_briefing(raw, source)
-            coverage_errors = _coverage_warnings(briefing, source)
-            last_errors = validation_errors + coverage_errors
-            item_count = len(briefing.get("items") or [])
-            covered_amounts = len(_coverage_amounts(source)) - len(
-                re.findall(r"\$[\d,.]+", " ".join(coverage_errors))
-            )
-            candidate_score = (covered_amounts, item_count, -len(validation_errors))
-            if item_count > 0 and candidate_score > best_score:
-                best_briefing = briefing
-                best_errors = list(last_errors)
-                best_method = method
-                best_score = candidate_score
-            if not last_errors:
-                cache_file.parent.mkdir(parents=True, exist_ok=True)
-                cache_file.write_text(
-                    json.dumps(
-                        {
-                            "prompt_version": PROMPT_VERSION,
-                            "model": SUMMARIZER_MODEL,
-                            "source_hash": source_hash,
-                            "briefing": briefing,
-                            "validation_warnings": [],
-                        },
-                        ensure_ascii=False,
-                        indent=2,
-                    ),
-                    encoding="utf-8",
-                )
-                return SummaryResult(
-                    True, "verified", "", briefing, used_url, used_kind, len(source),
-                    SUMMARIZER_MODEL, method, source_hash, attempt,
-                )
-            if DEBUG:
-                _log(f"Editorial validation attempt {attempt} failed: {'; '.join(last_errors)}")
-        except Exception as exc:
-            # Keep raw API errors out of public provenance and retry prompts.
-            generation_issue = _generation_issue([repr(exc), str(getattr(exc, "code", ""))])
-            last_errors = [f"model request failed: {generation_issue}"]
-            if DEBUG:
-                _log(last_errors[0])
-            if generation_issue == "model-not-found":
-                break
-
-    # Validation is item-scoped: rejected stories are never published, but one
-    # bad synthesis must not suppress the other source-grounded stories from the
-    # same meeting. The safe overview was rebuilt from this accepted subset.
-    if best_briefing.get("items"):
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(
-            json.dumps(
-                {
-                    "prompt_version": PROMPT_VERSION,
-                    "model": SUMMARIZER_MODEL,
-                    "source_hash": source_hash,
-                    "briefing": best_briefing,
-                    "validation_warnings": best_errors,
-                },
-                ensure_ascii=False,
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
-        reason = "published source-validated subset; discarded draft content: " + "; ".join(best_errors)
+    # Extractions are never cached. The next run should try the models again.
+    fallback, errors = _deterministic_briefing(source)
+    if fallback.get("items"):
+        reason = "AI generation unavailable; published validated source-extracted coverage"
+        if errors:
+            reason += "; discarded source extracts: " + "; ".join(errors)
         return SummaryResult(
-            True, "verified", reason, best_briefing, used_url, used_kind,
-            len(source), SUMMARIZER_MODEL, best_method, source_hash, 2,
+            True, "verified", reason, fallback, used_url, used_kind, len(source),
+            None, "deterministic-source-extraction", source_hash, attempts, issue,
         )
-
-    if generation_issue:
-        fallback, fallback_errors = _deterministic_briefing(source)
-        if fallback.get("items"):
-            reason = "AI generation unavailable; published validated source-extracted coverage"
-            if fallback_errors:
-                reason += "; discarded source extracts: " + "; ".join(fallback_errors)
-            return SummaryResult(
-                True,
-                "verified",
-                reason,
-                fallback,
-                used_url,
-                used_kind,
-                len(source),
-                None,
-                "deterministic-source-extraction",
-                source_hash,
-                attempts=attempt,
-                generation_issue=generation_issue,
-            )
-        return SummaryResult(
-            False,
-            "generation-unavailable",
-            "; ".join(last_errors + fallback_errors),
-            {},
-            used_url,
-            used_kind,
-            len(source),
-            SUMMARIZER_MODEL,
-            None,
-            source_hash,
-            attempts=attempt,
-            generation_issue=generation_issue,
-        )
-
     return SummaryResult(
-        False, "quality-gate-failed", "; ".join(last_errors), {}, used_url, used_kind,
-        len(source), SUMMARIZER_MODEL, method, source_hash, 2,
+        False, "generation-unavailable", "; ".join([issue, *errors]),
+        {}, used_url, used_kind, len(source), None, None, source_hash, attempts, issue,
     )
+
+
+def _configured_models() -> List[str]:
+    models = []
+    if all(os.getenv(k, "").strip() for k in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")):
+        models.append(CF_MODEL)
+    enabled = os.getenv("ENABLE_OPENAI_FALLBACK", "").strip().lower() not in {"0", "false", "off", "no"}
+    if enabled and os.getenv("OPENAI_API_KEY", "").strip():
+        models.append(SUMMARIZER_MODEL)
+    return models
+
+
+def _generate(source: str, models: List[str]) -> Tuple[dict, str, str, int, List[str], str]:
+    """Try each provider in order, retaining safe subsets only if no full draft succeeds."""
+    attempts = 0
+    best_score = (-1, -1, -1)
+    best = ({}, "", "", [])
+    issue = "not-configured"
+    targets = _coverage_amounts(source)
+    for model in models:
+        provider = _call_cloudflare if model == CF_MODEL else _call_openai
+        # Corrections stay within the provider that supplied the draft.
+        errors = []
+        for attempt in (1, 2):
+            attempts += 1
+            require_item = bool(errors and _has_editorial_candidates(source) and
+                                "briefing contains no source-validated editorial items" in errors)
+            try:
+                raw, method = provider(source, model, "; ".join(errors), require_item=require_item)
+            except Exception as exc:
+                # API errors may contain sensitive data. Log only the category.
+                issue = _generation_issue([repr(exc), str(getattr(exc, "code", ""))])
+                if issue == "model-unavailable" and attempt == 1:
+                    continue
+                break
+            issue = "quality-gate-failed"
+            if not Draft202012Validator(_response_schema(require_item)["schema"]).is_valid(raw):
+                errors = ["return a complete briefing matching the required JSON schema"]
+                continue
+            briefing, validation_errors = _validate_briefing(raw, source)
+            coverage = _coverage_warnings(briefing, source)
+            errors = validation_errors + coverage
+            if not errors:
+                return briefing, model, method, attempts, [], ""
+            count = len(briefing.get("items") or [])
+            covered = len(targets) - len(re.findall(r"\$[\d,.]+", " ".join(coverage)))
+            score = (covered, count, -len(validation_errors))
+            if count and score > best_score:
+                best_score = score
+                best = (briefing, model, method, errors)
+        prefix = "::warning::" if os.getenv("GITHUB_ACTIONS") == "true" else ""
+        print(f"{prefix}Editorial provider {model} did not return a complete briefing ({issue}).")
+    briefing, model, method, errors = best
+    return briefing, model, method, attempts, errors, issue
 
 
 def _write_json(path: Path, payload: Dict[str, Any]) -> None:
@@ -1054,8 +1046,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         result = summarize_meeting(meeting, cache_dir=output_dir)
         if result.generation_issue and os.getenv("GITHUB_ACTIONS") == "true":
             print(
-                f"::warning::Editorial generation failed for {slug} "
-                f"({SUMMARIZER_MODEL}, {result.generation_issue}). Check model access and SUMMARIZER_MODEL."
+                f"::warning::Editorial fallback for {slug} ({result.generation_issue})."
             )
         if result.status == "generation-unavailable":
             generation_unavailable += 1
@@ -1142,11 +1133,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             },
         )
         suffix = ", carried forward" if carried_forward else ""
-        _log(f"{slug}: {audit_status} ({audit_items} stories{suffix})")
+        _log(f"{slug}: {audit_status} ({audit_items} stories{suffix}, "
+             f"{provenance.get('model') or provenance.get('method') or 'none'}, "
+             f"{result.attempts} attempts)")
 
     payload["editorial_briefing"] = {
         "prompt_version": PROMPT_VERSION,
-        "model": SUMMARIZER_MODEL,
+        "model": next(iter(_configured_models()), None),
+        "configured_models": _configured_models(),
         "agendas_found": agendas,
         "briefings_verified": verified,
         "generated_at_utc": _utc_now(),

@@ -1,0 +1,48 @@
+name: Editorial provider trial
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        type: choice
+        required: true
+        options: [cloudflare, openai, extract]
+  push:
+    branches: [codex/meetingwatch-provider-trial]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: ${{ github.event_name == 'push' && fromJSON('["openai"]') || fromJSON(format('["{0}"]', inputs.provider)) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: scraper/requirements.txt
+      - run: python -m pip install -r scraper/requirements.txt pytest
+      - run: python -m pytest tests -q
+      - name: Generate test briefings without publishing
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          OPENAI_API_KEY: ${{ matrix.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ matrix.provider == 'cloudflare' && secrets.CLOUDFLARE_API_TOKEN || '' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ matrix.provider == 'cloudflare' && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
+          ENABLE_OPENAI_FALLBACK: ${{ vars.ENABLE_OPENAI_FALLBACK }}
+        run: python -m scripts.trial_editorial "$PROVIDER"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trial-${{ matrix.provider }}
+          path: trial.json
+          retention-days: 1
+          if-no-files-found: ignore
