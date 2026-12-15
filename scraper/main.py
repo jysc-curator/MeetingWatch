@@ -25,6 +25,9 @@ def _parse_date(date_str: str):
 
 
 def _meeting_key(meeting: dict) -> str:
+    from .civic import event_id
+    if key := event_id(meeting):
+        return f"civic:{meeting['city']}:{key}"
     mid = str(meeting.get("id") or "").strip()
     if mid:
         return f"id:{mid}"
@@ -182,6 +185,9 @@ def _dedupe_keep_latest(meetings: list[dict]) -> list[dict]:
 
 
 def _briefing_identity(meeting: dict) -> tuple[str, ...]:
+    from .civic import event_id
+    if key := event_id(meeting):
+        return ("civic", meeting["city"], key, meeting["date"])
     meeting_id = str(meeting.get("id") or "").strip()
     if meeting_id:
         return ("id", meeting_id)
@@ -218,6 +224,9 @@ def _attach_previous_verified_editorial(
         if "cancel" in str(meeting.get("status") or "").lower():
             continue
         prior = previous.get(_briefing_identity(meeting))
+        if (prior and meeting.get("city") in {"Pueblo", "Salida"}
+                and prior.get("agenda_url") != meeting.get("agenda_url")):
+            continue
         if prior:
             meeting["_previous_verified_editorial"] = {
                 field: copy.deepcopy(prior.get(field)) for field in fields
@@ -304,6 +313,14 @@ def _preserve_upcoming_on_scrape_errors(
             continue
         if _meeting_key(meeting) in new_keys:
             continue
+        if meeting.get("schedule_from_archive") and any(
+            m["city"] == meeting["city"] and m["date"] == meeting["date"]
+            and m["meeting_type"] == meeting["meeting_type"]
+            and (m.get("agenda_url") == meeting.get("agenda_url")
+                 or m.get("start_time_local") == meeting.get("start_time_local"))
+            for m in new_active
+        ):
+            continue
         preserved = dict(meeting)
         preserved["stale_from_previous_run"] = True
         partial = scrape_status.get(meeting.get("city"), {}).get("status") == "partial"
@@ -313,51 +330,83 @@ def _preserve_upcoming_on_scrape_errors(
     return new_active + carried
 
 
+def _civic_refresh(city, prior, history, today, status, warnings):
+    from . import civic, civic_backup
+    from datetime import timedelta
+    end = today + timedelta(days=SCHEDULE_HORIZON_DAYS)
+    try:
+        rows = civic.calendar(city, today - timedelta(days=RETENTION_DAYS), end)
+    except Exception as exc:
+        print(f"{city} CivicClerk unavailable ({type(exc).__name__})")
+        rows = []
+    civic.reconcile_history(city, history, rows)
+    fresh = [m for m in rows if m["date"] >= today.isoformat()]
+    index = civic_backup.current()
+    if not index:
+        warnings.append(f"{city} MyTown cross-check unavailable")
+    if not fresh:
+        status["status"] = "partial"
+        recovered = civic_backup.recover_schedule(city, prior, today, end, index)
+        if not recovered:
+            raise RuntimeError(f"{city} calendar and alternate sources unavailable")
+        return recovered
+    try:
+        warnings.extend(civic_backup.compare(city, fresh, index))
+    except (KeyError, TypeError, ValueError):
+        warnings.append(f"{city} MyTown cross-check could not read the index")
+    previous = [m for m in prior if m["city"] == city and today.isoformat() <= m["date"] <= end.isoformat()]
+    missing = {_meeting_key(m) for m in previous if not m.get("schedule_from_archive")} - {_meeting_key(m) for m in fresh}
+    if missing:
+        status["status"] = "partial"
+    return fresh
+
+
 def run():
     from .coloradosprings_legistar import parse_legistar
     from .epc_agendasuite import parse_bocc
-    from .pueblo_civicclerk import parse_pueblo
+    from .civic import HOSTS
     from .trinidad_regular import parse_trinidad
     from .alamosa_diligent import parse_alamosa
-    from .salida_civicclerk import parse_salida
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    out_path = data_dir / "meetings.json"
+    history_path = data_dir / "history.json"
+    previous_active = _load_meetings(out_path)
+    existing_history = _load_history(history_path)
+    checks = []
 
     meetings = []
     scrape_status: dict[str, dict] = {}
     scrapers = (
         ("Colorado Springs", "Legistar", parse_legistar),
         ("El Paso County", "BOCC", parse_bocc),
-        ("Pueblo", "Pueblo", parse_pueblo),
+        ("Pueblo", "Pueblo", _civic_refresh),
         ("Trinidad", "Trinidad", parse_trinidad),
         ("Alamosa", "Alamosa", parse_alamosa),
-        ("Salida", "Salida", parse_salida),
+        ("Salida", "Salida", _civic_refresh),
     )
     for city, label, scraper in scrapers:
         try:
             status = {"status": "ok"}
-            discovered = scraper(coverage=status) if scraper is parse_legistar else scraper()
+            if city in HOSTS:
+                discovered = scraper(city, previous_active, existing_history, now_mt().date(), status, checks)
+            else:
+                discovered = scraper(coverage=status) if scraper is parse_legistar else scraper()
             meetings.extend(discovered)
             scrape_status[city] = {**status, "discovered": len(discovered)}
         except Exception as exc:
             print(f"{label} error:", exc)
             scrape_status[city] = {"status": "error", "discovered": 0}
 
-    repo_root = Path(__file__).resolve().parents[1]
-    data_dir = repo_root / "data"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    out_path = data_dir / "meetings.json"
-    history_path = data_dir / "history.json"
-
     checked_mt = now_mt()
     generated_at_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     today_mt = checked_mt.date()
     cutoff_date = today_mt.fromordinal(today_mt.toordinal() - RETENTION_DAYS)
 
-    previous_active = _load_meetings(out_path)
     previous_sources = {}
     if previous_active:
         prior = json.loads(out_path.read_text(encoding="utf-8"))
         previous_sources = prior.get("source_coverage", {}).get("sources", {})
-    existing_history = _load_history(history_path)
 
     active_from_new, expired_from_new = _split_active_and_expired(meetings, today_mt)
     _, expired_from_previous = _split_active_and_expired(previous_active, today_mt)
@@ -368,6 +417,7 @@ def run():
         previous_active=previous_active,
         today=today_mt,
     )
+    coverage_warnings.extend(checks)
     for warning in coverage_warnings:
         print(f"Source coverage warning: {warning}")
 
@@ -394,8 +444,7 @@ def run():
         except Exception as exc:
             print(f"Colorado Springs history recovery unavailable ({type(exc).__name__})")
     # A later document outage must not erase an already checked archived card.
-    springs_history = [m for m in history_kept if m.get("city") == "Colorado Springs"]
-    _attach_previous_verified_editorial(springs_history, springs_history)
+    _attach_previous_verified_editorial(history_kept, history_kept)
     history_kept.sort(key=lambda m: (str(m.get("date") or ""), str(m.get("city") or ""), str(m.get("meeting_type") or "")), reverse=True)
 
     active_deduped = _dedupe_keep_latest(active_from_new)

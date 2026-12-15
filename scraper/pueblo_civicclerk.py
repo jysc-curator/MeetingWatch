@@ -93,6 +93,7 @@ def _parse_date(text: str) -> Optional[str]:
 def _extract_start_time(text: str) -> Optional[str]:
     if not text:
         return None
+    text = re.split(r"\b(?:agenda|packet|minutes)?\s*(?:posted|published|uploaded|updated)\b", text, maxsplit=1, flags=re.I)[0]
     m = re.search(r"\b(\d{1,2}:\d{2}\s*(?:AM|PM))\b", text, re.I)
     if not m:
         return None

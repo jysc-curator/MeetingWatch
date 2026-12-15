@@ -792,6 +792,14 @@ def _deterministic_agenda_item(text: str) -> Optional[str]:
 def _action_paragraphs(source: str) -> List[str]:
     """Keep Colorado Springs descriptions separate from presenters and attachment lists."""
     text = source.removeprefix("[SOURCE TEXT]").strip()
+    if "Salida, Colorado" in text[:650] and "City Council" in text[:650]:
+        # CivicClerk puts each Salida item number on a separate line.
+        blocks = re.findall(
+            r"(?ms)^\d{1,3}\.[ \t]*\n.+?(?=^\d{1,3}\.[ \t]*$|^Individuals with disabilities|"
+            r"^Citizen Comment|^Councilors, Mayor|^(?:New|Unfinished) Business|^Adjourn\b|\Z)", text
+        )
+        if blocks:
+            return blocks
     if _springs_agenda(source):
         blocks = re.findall(
             r"(?ms)^\d{1,2}[A-Z]?\.[A-Z]\.?[ \t]*\n"
@@ -815,6 +823,8 @@ def _deterministic_briefing(source: str) -> Tuple[Dict[str, Any], List[str]]:
         if _DETERMINISTIC_NOISE_RE.search(evidence):
             continue
         signals = sum(1 for pattern in _HIGH_SIGNAL_PATTERNS if pattern.search(evidence))
+        if re.match(r"^\d+\. Review of Council liaison appointments\b", evidence, re.I):
+            signals += 1
         if re.search(r"determine whether it will hold a closed executive session", evidence, re.I):
             signals += 1
         if not signals:
@@ -1030,6 +1040,11 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
             used_url, used_kind = pdf_url, "pdf"
         elif error:
             errors.append(f"pdf: {error}")
+    if not source and pdf_url and meeting.get("city") in {"Pueblo", "Salida"}:
+        from .civic_backup import fallback_text
+        source = fallback_text(meeting)
+        if source:
+            used_url, used_kind = meeting["archive_url"], "mytown-agenda"
     if not source and meeting.get("city") == "Colorado Springs" and meeting.get("archive_revision"):
         from .springs_archive import archived_text
         source = archived_text(meeting)
@@ -1064,7 +1079,11 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
         except (OSError, KeyError, ValueError, TypeError):
             _log("Ignoring unreadable briefing cache entry")
 
-    models = _configured_models()
+    # Newly recovered CivicClerk records must not create a paid model request.
+    backup = meeting.get("city") in {"Pueblo", "Salida"} and (
+        used_kind == "mytown-agenda" or meeting.get("schedule_from_archive")
+    )
+    models = [] if backup else _configured_models()
     briefing, model, method, attempts, warnings, issue = _generate(source, models)
     if briefing:
         _write_json(_cache_path(cache_dir, source_hash, model), {
@@ -1082,16 +1101,18 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
     # Extractions are never cached. The next run should try the models again.
     fallback, errors = _deterministic_briefing(source)
     if fallback.get("items"):
-        reason = "AI generation unavailable; published validated source-extracted coverage"
+        reason = ("Validated extracts from a recovered meeting" if backup else
+                  "AI generation unavailable; published validated source-extracted coverage")
         if errors:
             reason += "; discarded source extracts: " + "; ".join(errors)
         return SummaryResult(
             True, "verified", reason, fallback, used_url, used_kind, len(source),
-            None, "deterministic-source-extraction", source_hash, attempts, issue,
+            None, "archive-extraction" if backup else "deterministic-source-extraction",
+            source_hash, attempts, None if backup else issue,
         )
     return SummaryResult(
-        False, "generation-unavailable", "; ".join([issue, *errors]),
-        {}, used_url, used_kind, len(source), None, None, source_hash, attempts, issue,
+        False, "quality-gate-failed" if backup else "generation-unavailable", "; ".join([issue, *errors]),
+        {}, used_url, used_kind, len(source), None, None, source_hash, attempts, None if backup else issue,
     )
 
 

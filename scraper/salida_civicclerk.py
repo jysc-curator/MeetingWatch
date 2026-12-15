@@ -158,7 +158,7 @@ def _api_events_candidates(host: str) -> List[Dict]:
                 try:
                     dt = _dtparser.parse(str(dt_raw))
                     date_iso = dt.date().isoformat()
-                    start_time_local = dt.strftime("%-I:%M %p")
+                    start_time_local = dt.strftime("%I:%M %p").lstrip("0")
                 except Exception:
                     date_iso = _parse_date(str(dt_raw))
 

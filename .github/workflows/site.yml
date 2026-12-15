@@ -97,7 +97,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           # Optional OpenAI backup model override.
           SUMMARIZER_MODEL: ${{ vars.SUMMARIZER_MODEL }}
-          ENABLE_OPENAI_FALLBACK: ${{ vars.ENABLE_OPENAI_FALLBACK }}
+          ENABLE_OPENAI_FALLBACK: ${{ contains(github.event.head_commit.message, '[no-paid-ai]') && 'false' || vars.ENABLE_OPENAI_FALLBACK }}
         run: |
           set -euo pipefail
           if [[ -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CLOUDFLARE_API_TOKEN" ]]; then
@@ -149,7 +149,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: scrape-data
-          path: data/
+          retention-days: 3
+          path: |
+            data/meetings.json
+            data/history.json
 
   build:
     runs-on: ubuntu-latest

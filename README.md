@@ -146,3 +146,23 @@ The Legistar events API and expanded city calendar run independently. When the e
 The city's PDF has priority. If it is inaccessible, the reader can use the raw agenda from [Jacob Greene's MyTown open dataset](https://huggingface.co/datasets/jazzypajamas/mytown-local-gov-meetings) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The reader checks the city, body, date, time, official PDF link and numbered pages. It reads selected Parquet columns through bounded HTTP range requests and caches matched text by dataset revision and meeting ID. The same checks apply to unavailable agenda cards from the preceding 14 days. The site identifies archived documents and links to their sources.
 
 The Actions schedule report counts retained listings and consecutive incomplete runs. A second consecutive incomplete refresh creates a persistent outage error annotation while unaffected jurisdictions continue publishing. A successful expanded calendar resets the count.
+
+## Pueblo and Salida
+
+Both cities use the paginated public CivicClerk Events API. The scheduled Mountain time comes from the event start. The publication time only determines which file is newer. Event IDs distinguish sessions and let historical cards retain their evidence when times change. Published minutes links appear on the cards when available.
+
+MeetingWatch compares available times, dates and agenda versions with [MyTown](https://huggingface.co/datasets/jazzypajamas/mytown-local-gov-meetings). The system only uses a release from the past three days and checks the municipality's ID, slug, state and country. City data takes priority. A fallback must match the city, body, dated cover, time and official file link. During a calendar outage only a dated agenda can establish a new listing. Previously known cancellations and conflicting file revisions block recovery. MeetingWatch labels archive use and retains unmatched published dates as unconfirmed during an outage. Recovered cards use cached evidence or local extraction. They do not call paid inference.
+
+## Long-term public history
+
+[Archive meeting history](https://github.com/jysc-curator/MeetingWatch/actions/workflows/archive.yml) runs after a successful production deployment. It reads that run's paired feeds and updates [the SQLite archive and research guide](https://github.com/jysc-curator/MeetingWatch/tree/codex/meetingwatch-archive) on its own branch. Archive errors cannot block the public site. Manual retries on main use the current live feeds. The archive requires an existing, nonempty database and checks integrity before pushing. It never prunes records at 60 days. The separate public history filter still uses 60 days.
+
+The archive appends significant changes, keeps historical evidence and processes up to four previously uncollected public minutes files per run. Review motion excerpts in the original minutes before citing a decision. The separate MyTown index is a point-in-time research aid. Neither ingestion nor minutes extraction needs model credentials. Keep the archive branch when rolling back the site. The archive is public and must only contain public records.
+
+To replay a pair of feeds against a **copy** of the SQLite file, use `python -m scripts.archive_history --db copy.sqlite --require-existing --data data`. The optional `--minutes 4` reads official documents. A push with `[no-paid-ai]` in the head commit message disables the OpenAI fallback for that deployment only.
+
+## Phase 1 rollback
+
+1. For immediate restoration go to [Restore pre-Phase 1 site snapshot](https://github.com/jysc-curator/MeetingWatch/actions/workflows/restore-site.yml) and select **Run workflow** on main. This publishes the saved December 15, 2026 files at the same address without scraping or calling models. It also restores the old incorrect Pueblo times. The next regular site deployment will replace this snapshot. Disable **Scrape Build Deploy** temporarily if the snapshot must remain online.
+2. For a lasting code rollback, revert the Phase 1 commit on main with `git revert <commit>` and push the revert. Re-enable the normal workflow if paused and run it manually after re-enabling. The code baseline is tagged [pre-phase1-20261215](https://github.com/jysc-curator/MeetingWatch/tree/pre-phase1-20261215). A code revert leaves the separate archive and existing GitHub configuration intact. A fresh scrape may differ from the saved site.
+3. Check the homepage, both public JSON feeds, bookmarked filters and source evidence. The pre-release site files are pinned to [832ff52](https://github.com/jysc-curator/MeetingWatch/tree/832ff52949e7cae98822908a31da4e5a3c8dbb57/pre-phase1).
