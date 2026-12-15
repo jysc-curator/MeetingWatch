@@ -26,7 +26,8 @@ import requests
 
 MAX_BULLETS = int(os.getenv("PDF_SUMMARY_MAX_BULLETS", "8"))
 DEFAULT_MAX_CHARS = int(os.getenv("PDF_SUMMARY_MAX_CHARS", "90000"))
-SUMMARIZER_MODEL = os.getenv("SUMMARIZER_MODEL", "gpt-5-mini")
+DEFAULT_MODEL = "gpt-6.1-terra"
+SUMMARIZER_MODEL = os.getenv("SUMMARIZER_MODEL", "").strip() or DEFAULT_MODEL
 DEBUG = os.getenv("PDF_SUMMARY_DEBUG", "0") == "1"
 PROMPT_VERSION = "editorial-briefing-v6"
 MATERIAL_AMOUNT_THRESHOLD = int(os.getenv("EDITORIAL_MATERIAL_AMOUNT_USD", "100000"))
@@ -771,6 +772,8 @@ class SummaryResult:
 
 def _generation_issue(errors: List[str]) -> str:
     text = " ".join(errors).lower()
+    if "model_not_found" in text or "model_decommissioned" in text:
+        return "model-not-found"
     if "no credits remaining" in text or "billing" in text:
         return "out-of-credit"
     if "not configured" in text:
@@ -817,10 +820,17 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
     source = source[:DEFAULT_MAX_CHARS]
     source_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()
     cache_dir = cache_dir or Path("data/cache/editorial_briefings")
-    cache_file = _cache_path(cache_dir, source_hash, SUMMARIZER_MODEL)
-    if cache_file.exists():
+    # A model migration shouldn't regenerate the whole archive. Only reuse
+    # validated drafts for the identical source hash and prompt version.
+    cache_models = [SUMMARIZER_MODEL]
+    if SUMMARIZER_MODEL == DEFAULT_MODEL:
+        cache_models.append("gpt-5-mini")
+    for cache_model in cache_models:
+        candidate = _cache_path(cache_dir, source_hash, cache_model)
+        if not candidate.exists():
+            continue
         try:
-            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+            cached = json.loads(candidate.read_text(encoding="utf-8"))
             briefing, validation_errors = _validate_briefing(cached["briefing"], source)
             if not validation_errors:
                 cached_warnings = [
@@ -831,11 +841,11 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
                 return SummaryResult(
                     True, "verified", "; ".join(cached_warnings), briefing,
                     used_url, used_kind, len(source),
-                    cached.get("model") or SUMMARIZER_MODEL, "cache", source_hash, 0,
+                    cached.get("model") or cache_model, "cache", source_hash, 0,
                 )
         except Exception as exc:
             if DEBUG:
-                _log(f"Ignoring invalid cache entry {cache_file}: {exc!r}")
+                _log(f"Ignoring invalid cache entry {candidate}: {exc!r}")
 
     if not os.getenv("OPENAI_API_KEY"):
         fallback, fallback_errors = _deterministic_briefing(source)
@@ -863,7 +873,9 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
             generation_issue="not-configured",
         )
 
+    cache_file = _cache_path(cache_dir, source_hash, SUMMARIZER_MODEL)
     last_errors: List[str] = []
+    generation_issue = None
     method: Optional[str] = None
     best_briefing: Dict[str, Any] = {}
     best_errors: List[str] = []
@@ -879,9 +891,10 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
             raw, method = _call_openai(
                 source,
                 SUMMARIZER_MODEL,
-                "; ".join(last_errors),
+                "" if generation_issue else "; ".join(last_errors),
                 require_item=require_item,
             )
+            generation_issue = None
             briefing, validation_errors = _validate_briefing(raw, source)
             coverage_errors = _coverage_warnings(briefing, source)
             last_errors = validation_errors + coverage_errors
@@ -918,9 +931,13 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
             if DEBUG:
                 _log(f"Editorial validation attempt {attempt} failed: {'; '.join(last_errors)}")
         except Exception as exc:
-            last_errors = [f"model request failed: {exc!r}"]
+            # Keep raw API errors out of public provenance and retry prompts.
+            generation_issue = _generation_issue([repr(exc), str(getattr(exc, "code", ""))])
+            last_errors = [f"model request failed: {generation_issue}"]
             if DEBUG:
                 _log(last_errors[0])
+            if generation_issue == "model-not-found":
+                break
 
     # Validation is item-scoped: rejected stories are never published, but one
     # bad synthesis must not suppress the other source-grounded stories from the
@@ -947,7 +964,7 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
             len(source), SUMMARIZER_MODEL, best_method, source_hash, 2,
         )
 
-    if last_errors and all(error.startswith("model request failed:") for error in last_errors):
+    if generation_issue:
         fallback, fallback_errors = _deterministic_briefing(source)
         if fallback.get("items"):
             reason = "AI generation unavailable; published validated source-extracted coverage"
@@ -964,8 +981,8 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
                 None,
                 "deterministic-source-extraction",
                 source_hash,
-                attempts=2,
-                generation_issue=_generation_issue(last_errors),
+                attempts=attempt,
+                generation_issue=generation_issue,
             )
         return SummaryResult(
             False,
@@ -978,8 +995,8 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
             SUMMARIZER_MODEL,
             None,
             source_hash,
-            attempts=2,
-            generation_issue=_generation_issue(last_errors),
+            attempts=attempt,
+            generation_issue=generation_issue,
         )
 
     return SummaryResult(
@@ -1035,6 +1052,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         if meeting.get("agenda_url") or meeting.get("agenda_text_url"):
             agendas += 1
         result = summarize_meeting(meeting, cache_dir=output_dir)
+        if result.generation_issue and os.getenv("GITHUB_ACTIONS") == "true":
+            print(
+                f"::warning::Editorial generation failed for {slug} "
+                f"({SUMMARIZER_MODEL}, {result.generation_issue}). Check model access and SUMMARIZER_MODEL."
+            )
         if result.status == "generation-unavailable":
             generation_unavailable += 1
         provenance = _public_provenance(result)

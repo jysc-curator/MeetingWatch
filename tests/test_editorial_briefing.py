@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 import scraper.summarize as summarizer
 from scraper.summarize import (
     _coverage_warnings,
@@ -478,6 +481,56 @@ New Business / Action Items
 def test_response_schema_only_requires_items_for_high_signal_recovery():
     assert "minItems" not in _response_schema()["schema"]["properties"]["items"]
     assert _response_schema(require_item=True)["schema"]["properties"]["items"]["minItems"] == 1
+
+
+def test_model_migration_reuses_only_unchanged_validated_agendas(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setattr(summarizer, "SUMMARIZER_MODEL", summarizer.DEFAULT_MODEL)
+    meeting = {"agenda_url": "https://example.test/agenda.pdf"}
+    source = SOURCE.split("8.B.")[0]
+    monkeypatch.setattr(summarizer, "_fetch_pdf_url", lambda _url: (source, ""))
+    draft = {"overview": "Council considers utility bonds.", "items": [_item()], "routine_items": []}
+    digest = hashlib.sha256(source.encode()).hexdigest()
+    legacy = summarizer._cache_path(tmp_path, digest, "gpt-5-mini")
+    legacy.write_text(json.dumps({"model": "gpt-5-mini", "briefing": draft}), encoding="utf-8")
+    calls = []
+
+    def generate(_source, model, *_args, **_kwargs):
+        calls.append(model)
+        return draft, "responses-json-schema"
+
+    monkeypatch.setattr(summarizer, "_call_openai", generate)
+    cached = summarizer.summarize_meeting(meeting, tmp_path)
+    assert (cached.method, cached.model) == ("cache", "gpt-5-mini")
+    assert calls == []
+
+    source += "\nAdjournment"
+    fresh = summarizer.summarize_meeting(meeting, tmp_path)
+    assert fresh.ok and fresh.method == "responses-json-schema"
+    assert fresh.model == "gpt-6.1-terra"
+    assert summarizer.summarize_meeting(meeting, tmp_path).method == "cache"
+    assert calls == ["gpt-6.1-terra"]
+
+
+def test_missing_model_warns_even_when_extraction_succeeds(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setattr(summarizer, "_fetch_pdf_url", lambda _url: (SOURCE, ""))
+
+    def missing_model(*_args, **_kwargs):
+        raise RuntimeError("model_not_found: private details")
+
+    monkeypatch.setattr(summarizer, "_call_openai", missing_model)
+    path = tmp_path / "meetings.json"
+    meeting = {"agenda_url": "https://example.test/agenda.pdf"}
+    path.write_text(json.dumps({"meetings": [meeting]}), encoding="utf-8")
+    assert summarizer.main(["--input", str(path), "--out", str(tmp_path)]) == 0
+    output = capsys.readouterr().out
+    assert "::warning::" in output and "model-not-found" in output
+    assert "private details" not in output
+    card = json.loads(path.read_text(encoding="utf-8"))["meetings"][0]
+    assert card["agenda_briefing_provenance"]["method"] == "deterministic-source-extraction"
+    assert card["agenda_briefing_provenance"]["generation_issue"] == "model-not-found"
 
 
 def test_model_outage_publishes_validated_source_extraction(monkeypatch, tmp_path):
