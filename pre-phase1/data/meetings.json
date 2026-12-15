@@ -1,0 +1,1569 @@
+{
+  "generated_at_utc": "2026-12-15T15:56:30.241838Z",
+  "last_checked_mt": "2026-12-15 08:56 MST",
+  "source_coverage": {
+    "policy": {
+      "basis": "officially-published-dates-only",
+      "horizon_days": 120,
+      "inferred_recurring_dates": false
+    },
+    "warnings": [
+      "Colorado Springs: published schedule horizon contracted from 2027-03-23 to 2026-12-16"
+    ],
+    "sources": {
+      "Alamosa": {
+        "scrape_status": "ok",
+        "consecutive_incomplete_runs": 0,
+        "last_complete_utc": "2026-12-15T15:56:30.241838Z",
+        "retained_count": 0,
+        "archive_count": 0,
+        "fresh_records_discovered": 3,
+        "published_card_count": 3,
+        "agenda_published_count": 1,
+        "agenda_pending_count": 2,
+        "scheduled_from": "2026-12-16",
+        "scheduled_through": "2027-01-20"
+      },
+      "Colorado Springs": {
+        "scrape_status": "partial",
+        "consecutive_incomplete_runs": 5,
+        "last_complete_utc": null,
+        "retained_count": 12,
+        "archive_count": 1,
+        "fresh_records_discovered": 1,
+        "published_card_count": 13,
+        "agenda_published_count": 1,
+        "agenda_pending_count": 12,
+        "scheduled_from": "2026-12-16",
+        "scheduled_through": "2027-03-23"
+      },
+      "El Paso County": {
+        "scrape_status": "ok",
+        "consecutive_incomplete_runs": 0,
+        "last_complete_utc": "2026-12-15T15:56:30.241838Z",
+        "retained_count": 0,
+        "archive_count": 0,
+        "fresh_records_discovered": 5,
+        "published_card_count": 5,
+        "agenda_published_count": 2,
+        "agenda_pending_count": 3,
+        "scheduled_from": "2026-12-15",
+        "scheduled_through": "2027-01-19"
+      },
+      "Pueblo": {
+        "scrape_status": "ok",
+        "consecutive_incomplete_runs": 0,
+        "last_complete_utc": "2026-12-15T15:56:30.241838Z",
+        "retained_count": 0,
+        "archive_count": 0,
+        "fresh_records_discovered": 4,
+        "published_card_count": 4,
+        "agenda_published_count": 0,
+        "agenda_pending_count": 4,
+        "scheduled_from": "2026-12-28",
+        "scheduled_through": "2027-02-08"
+      },
+      "Salida": {
+        "scrape_status": "ok",
+        "consecutive_incomplete_runs": 0,
+        "last_complete_utc": "2026-12-15T15:56:30.241838Z",
+        "retained_count": 0,
+        "archive_count": 0,
+        "fresh_records_discovered": 7,
+        "published_card_count": 7,
+        "agenda_published_count": 1,
+        "agenda_pending_count": 6,
+        "scheduled_from": "2026-12-15",
+        "scheduled_through": "2027-02-02"
+      },
+      "Trinidad": {
+        "scrape_status": "ok",
+        "consecutive_incomplete_runs": 0,
+        "last_complete_utc": "2026-12-15T15:56:30.241838Z",
+        "retained_count": 0,
+        "archive_count": 0,
+        "fresh_records_discovered": 5,
+        "published_card_count": 1,
+        "agenda_published_count": 1,
+        "agenda_pending_count": 0,
+        "scheduled_from": "2026-12-15",
+        "scheduled_through": "2026-12-15"
+      }
+    }
+  },
+  "meetings": [
+    {
+      "city": "El Paso County",
+      "body": null,
+      "city_or_body": "El Paso County",
+      "meeting_type": "Board of County Commissioners",
+      "date": "2026-12-15",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Ce",
+      "agenda_url": "https://www.agendasuite.org/iip/elpaso/file/getfile/57434",
+      "agenda_summary": [
+        "Approve an Amendment and Purchase Order to Axon Enterprise, Inc. for the Taser 10 platform and consolidate multiple Board-approved public safety technology contracts into a single ten-year agreement valued at $17,935,848.00 distributed annually over the term of the contract (State of Colorado Price Agreement #NVP-PA-191032).",
+        "Adopt a resolution to recognize revenue in the amount of $4,259,993.00 and appropriate expenditures in the amount of $4,244,131.00 for various budgets that need to be revised for Fiscal Year 2026.",
+        "Approve Contract Amendment No. 5 and Change Order to Trinity Services Group, Inc. for the El Paso County Sheriff’s Office at a total not-to-exceed cost of $685,000.00 (Contract No. 21-048).",
+        "Approve the contract renewals, purchase orders, and cooperative contracts over $150,000.01 for various departments across El Paso County for the calendar year of 2027."
+      ],
+      "source": "https://www.agendasuite.org/iip/elpaso",
+      "provider": "AgendaSuite",
+      "url": "https://www.agendasuite.org/iip/elpaso/meeting/details/2674",
+      "tz": "America/Denver",
+      "agenda_briefing_status": "verified",
+      "agenda_briefing_provenance": {
+        "status": "verified",
+        "model": "gpt-5-mini",
+        "method": "cache",
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": "pdf",
+        "source_url": "https://www.agendasuite.org/iip/elpaso/file/getfile/57434",
+        "source_sha256": "45b9d76fd68e9974079dd699f5ba711d5c8ce6780e6170470afaec3d2d1290ec",
+        "generated_at_utc": null,
+        "validation": "source-grounded",
+        "coverage": "complete"
+      },
+      "agenda_briefing": {
+        "overview": "Key actions include a $17,935,848 proposed ten-year Axon public-safety contract, recognition and appropriation of $4,259,993 revenue and $4,244,131 expenditures for FY2026 budget revisions, and multiple procurement approvals over $150,000.01.",
+        "items": [
+          {
+            "headline": "County proposes ten-year consolidated Axon public-safety technology agreement valued at $17,935,848.00",
+            "action": "Approve an Amendment and Purchase Order to Axon Enterprise, Inc. for the Taser 10 platform and consolidate multiple Board-approved public safety technology contracts into a single ten-year agreement valued at $17,935,848.00 distributed annually over the term of the contract (State of Colorado Price Agreement #NVP-PA-191032).",
+            "why_it_matters": "If approved, the county would enter a single, $17,935,848 contract to standardize Tasers and other public-safety tech across agencies over ten years.",
+            "priority": "top",
+            "category": "public-safety",
+            "agenda_item": "Procurement and Contracts Consent Calendar: 5",
+            "source_page": 2,
+            "key_facts": [
+              "Amount: $17,935,848.00",
+              "State Price Agreement #NVP-PA-191032",
+              "Ten-year consolidated agreement"
+            ],
+            "evidence": "5. Approval of an Amendment and Purchase Order to Axon Enterprise, Inc. for the Taser 10 platform and consolidate multiple Board-approved public safety technology contracts into a single ten-year agreement valued at $17,935,848.00 distributed annually over the term of the contract (State of Colorado Price Agreement #NVP-PA-191032)."
+          },
+          {
+            "headline": "Resolution to recognize $4,259,993 revenue and appropriate $4,244,131 for FY2026 budget revisions",
+            "action": "Adopt a resolution to recognize revenue in the amount of $4,259,993.00 and appropriate expenditures in the amount of $4,244,131.00 for various budgets that need to be revised for Fiscal Year 2026.",
+            "why_it_matters": "Would add $4,259,993 in recognized revenue and authorize $4,244,131 in appropriations to adjust FY2026 budgets.",
+            "priority": "top",
+            "category": "money",
+            "agenda_item": "5.g",
+            "source_page": 2,
+            "key_facts": [
+              "Recognize revenue: $4,259,993.00",
+              "Appropriate expenditures: $4,244,131.00",
+              "Fiscal Year 2026 budget revisions"
+            ],
+            "evidence": "g. Resolution to recognize revenue in the amount of $4,259,993.00 and appropriate expenditures in the amount of $4,244,131.00 for various budgets that need to be revised for Fiscal Year 2026. (Nikki Simmons, Chief Financial Officer)"
+          },
+          {
+            "headline": "Approval of contract amendment and change order to Trinity Services Group, Inc. for Sheriff’s Office at $685,000.00",
+            "action": "Approve Contract Amendment No. 5 and Change Order to Trinity Services Group, Inc. for the El Paso County Sheriff’s Office at a total not-to-exceed cost of $685,000.00 (Contract No. 21-048).",
+            "why_it_matters": "Would authorize up to $685,000 in additional contract costs for services supporting the Sheriff’s Office under Contract No. 21-048.",
+            "priority": "notable",
+            "category": "public-safety",
+            "agenda_item": "Procurement and Contracts Consent Calendar: 6",
+            "source_page": 2,
+            "key_facts": [
+              "Not-to-exceed: $685,000.00",
+              "Contract No. 21-048",
+              "Contract Amendment No. 5 and Change Order"
+            ],
+            "evidence": "6. Approval of Contract Amendment No. 5 and Change Order to Trinity Services Group, Inc. for the El Paso County Sheriff’s Office at a total not-to-exceed cost of $685,000.00 (Contract No. 21-048)."
+          },
+          {
+            "headline": "Approval of contract renewals/purchase orders/cooperative contracts over $150,000.01 for 2027",
+            "action": "Approve the contract renewals, purchase orders, and cooperative contracts over $150,000.01 for various departments across El Paso County for the calendar year of 2027.",
+            "why_it_matters": "Would authorize multiple procurement commitments exceeding $150,000.01 across county departments for 2027 (specific contracts not itemized here).",
+            "priority": "top",
+            "category": "governance",
+            "agenda_item": "Procurement and Contracts Consent Calendar: 1",
+            "source_page": 2,
+            "key_facts": [
+              "Threshold: over $150,000.01",
+              "Scope: renewals, purchase orders, cooperative contracts",
+              "Effective: calendar year 2027"
+            ],
+            "evidence": "1. Approval of the contract renewals, purchase orders, and cooperative contracts over $150,000.01 for various departments across El Paso County for the calendar year of 2027."
+          }
+        ],
+        "routine_items": [
+          "Proclamations recognizing Commissioners Williams and Nelson",
+          "Consent calendar routine releases and licenses (checks, vehicle permit, grant agreement of $137,375.00)"
+        ]
+      },
+      "agenda_summary_routine": [
+        "Proclamations recognizing Commissioners Williams and Nelson",
+        "Consent calendar routine releases and licenses (checks, vehicle permit, grant agreement of $137,375.00)"
+      ],
+      "agenda_summary_source": "pdf",
+      "agenda_summary_chars": 5854
+    },
+    {
+      "city": "El Paso County",
+      "body": null,
+      "city_or_body": "El Paso County",
+      "meeting_type": "Board of County Commissioners",
+      "date": "2026-12-15",
+      "start_time_local": "9:35 AM",
+      "status": "Scheduled",
+      "location": "Pikes Peak Co",
+      "agenda_url": "https://www.agendasuite.org/iip/elpaso/file/getfile/57477",
+      "agenda_summary": [
+        "Informal discussion (Items discussed are Non-Action items and no decisions will be made).",
+        "Informal discussion (Items discussed are Non-Action items and no decisions will be made).",
+        "Informal discussion (Items discussed are Non-Action items and no decisions will be made)."
+      ],
+      "source": "https://www.agendasuite.org/iip/elpaso",
+      "provider": "AgendaSuite",
+      "url": "https://www.agendasuite.org/iip/elpaso/meeting/details/2695",
+      "tz": "America/Denver",
+      "agenda_briefing_status": "verified",
+      "agenda_briefing_provenance": {
+        "status": "verified",
+        "model": "gpt-5-mini",
+        "method": "cache",
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": "pdf",
+        "source_url": "https://www.agendasuite.org/iip/elpaso/file/getfile/57477",
+        "source_sha256": "8b31ba92dc7972a964342a7e929264ade6de65b62402b881608d5df84bc2addd",
+        "generated_at_utc": null,
+        "validation": "source-grounded",
+        "coverage": "complete"
+      },
+      "agenda_briefing": {
+        "overview": "An informal, non-action meeting to discuss a Comcast and Falcon Broadband cable franchise extension, an aviation fuel tax, and upcoming calendar/events items.",
+        "items": [
+          {
+            "headline": "Informal discussion of Comcast Cable Franchise Agreement and Falcon Broadband (d/b/a StratusIQ) cable franchise extension",
+            "action": "Informal discussion (Items discussed are Non-Action items and no decisions will be made).",
+            "why_it_matters": "Franchise agreements determine which companies deliver cable/broadband services under county authority and any extensions affect local service arrangements.",
+            "priority": "top",
+            "category": "policy",
+            "agenda_item": "1",
+            "source_page": 1,
+            "key_facts": [
+              "Agenda item 1: Comcast Cable Franchise Agreement and Falcon Broadband, LLC (d/b/a StratusIQ) Cable Franchise Extension",
+              "Presenters: Erika Keech, Senior County Attorney/Steve Klaffky, Chief Deputy County Attorney"
+            ],
+            "evidence": "1. Comcast Cable Franchise Agreement and Falcon Broadband, LLC (d/b/a StratusIQ) Cable Franchise Extension (Erika Keech, Senior County Attorney/Steve Klaffky, Chief Deputy County Attorney)"
+          },
+          {
+            "headline": "Informal discussion of Aviation Fuel Tax",
+            "action": "Informal discussion (Items discussed are Non-Action items and no decisions will be made).",
+            "why_it_matters": "Any discussion of an aviation fuel tax concerns potential changes to taxation on fuel used by aircraft operating in the county.",
+            "priority": "top",
+            "category": "money",
+            "agenda_item": "2",
+            "source_page": 1,
+            "key_facts": [
+              "Agenda item 2: Aviation Fuel Tax",
+              "Presenter: Amanda Grant, Deputy Chief Financial Officer"
+            ],
+            "evidence": "Informal Meeting Items discussed are Non-Action items and no decisions will be made."
+          },
+          {
+            "headline": "Informal review of upcoming calendar events, appointments, and proclamation requests",
+            "action": "Informal discussion (Items discussed are Non-Action items and no decisions will be made).",
+            "why_it_matters": "Covers scheduling, appointments, and requests for new proclamations that affect county events and official recognitions.",
+            "priority": "notable",
+            "category": "governance",
+            "agenda_item": "3",
+            "source_page": 1,
+            "key_facts": [
+              "Agenda item 3: Upcoming Calendar Events, Appointments, and New Proclamation Requests",
+              "Presenter: Ryan Parsell, Executive Director - Government Affairs"
+            ],
+            "evidence": "Informal Meeting Items discussed are Non-Action items and no decisions will be made."
+          }
+        ],
+        "routine_items": [
+          "4. Other",
+          "5. Commissioner’s remarks/questions"
+        ]
+      },
+      "agenda_summary_routine": [
+        "4. Other",
+        "5. Commissioner’s remarks/questions"
+      ],
+      "agenda_summary_source": "pdf",
+      "agenda_summary_chars": 1360
+    },
+    {
+      "city": "Salida",
+      "body": null,
+      "city_or_body": "Salida",
+      "meeting_type": "City Council Meeting",
+      "date": "2026-12-15",
+      "start_time_local": "6:00 PM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=false)",
+      "agenda_summary": [
+        "Second reading/public hearing on Ordinance 2026-26 approving transfer and conveyance of Lots 33-51 and Tracts D & K of the South Ark Subdivision and Replat Phase 1: 1ST Admt from the City to South Ark Homes, LLC and authorizing execution of agreements for the sale.",
+        "Second reading/public hearing on Ordinance 2026-27 approving transfer and conveyance of Lots 2-32, 52, 53, and Tracts C1 & E of the South Ark Subdivision and Replat Phase 1: 1ST Admt from the City to Ground Story SA I Ltd. and authorizing execution of agreements for the sale.",
+        "Second reading/public hearing on Ordinance 2026-28 approving transfer and conveyance of real property located at 233 E. First Street and 102 D Street from the City to the Chaffee Housing Authority and authorizing execution of agreements for the sale.",
+        "Consider Resolution 2026-39 adopting and approving the 2027 Fee Schedules.",
+        "Consider Resolution 2026-37 to opt into Senate Bill 25-310, the Peace Officer Training and Support Fund.",
+        "Authorize providing a Proposition 123 Affordable Homeownership Program (AHOP) grant letter of support to Rural Homes for South Ark Affordable Housing Homeownership Development (Consent Agenda item).",
+        "Approve a Memorandum of Understanding between the City of Salida and Chaffee County for the Co-response program (Consent Agenda item)."
+      ],
+      "source": "https://salidaco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://salidaco.portal.civicclerk.com/event/659/overview/files",
+      "agenda_text_url": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=true)",
+      "agenda_briefing_status": "verified",
+      "agenda_briefing_provenance": {
+        "status": "verified",
+        "model": "gpt-5-mini",
+        "method": "cache",
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": "text",
+        "source_url": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=true)",
+        "source_sha256": "51e3e2bdcc003f834478bddaad303721015f87e7f93872c7c981fc65e4de180e",
+        "generated_at_utc": null,
+        "validation": "source-grounded",
+        "coverage": "complete"
+      },
+      "agenda_briefing": {
+        "overview": "Council will consider three ordinances to transfer multiple South Ark properties to developers/housing authority, plus resolutions on 2027 fees and peace-officer training, several housing and co-response items, and an executive-session negotiation on South Ark incentives.",
+        "items": [
+          {
+            "headline": "Approve transfer of Lots 33–51 and Tracts D & K in South Ark to South Ark Homes, LLC (Rural Homes)",
+            "action": "Second reading/public hearing on Ordinance 2026-26 approving transfer and conveyance of Lots 33-51 and Tracts D & K of the South Ark Subdivision and Replat Phase 1: 1ST Admt from the City to South Ark Homes, LLC and authorizing execution of agreements for the sale.",
+            "why_it_matters": "Conveys multiple South Ark residential lots to a private developer, enabling specific homebuilding and contractual obligations tied to the sale.",
+            "priority": "top",
+            "category": "land-use",
+            "agenda_item": "7",
+            "source_page": null,
+            "key_facts": [
+              "Ordinance 2026-26",
+              "Lots 33-51 and Tracts D & K of the South Ark Subdivision and Replat Phase 1: 1ST Admt",
+              "Transfer from City of Salida to South Ark Homes, LLC (AKA “Rural Homes”)"
+            ],
+            "evidence": "7. Ordinance 2026-26 An Ordinance of the City Council of the City of Salida, Colorado Approving the Transfer and Conveyance of Real Property, specifically Lots 33- 51 and Tracts D & K of the South Ark Subdivision and Replat Phase 1: 1ST Admt, from the City of Salida to South Ark Homes, LLC (AKA “Rural Homes”), and Authorizing the Execution of Certain Agreements for Said Sale. Second Reading in Public Hearing"
+          },
+          {
+            "headline": "Approve transfer of Lots 2–32, 52, 53 and Tracts C1 & E in South Ark to Ground Story SA I Ltd. (By Chaffee For Chaffee)",
+            "action": "Second reading/public hearing on Ordinance 2026-27 approving transfer and conveyance of Lots 2-32, 52, 53, and Tracts C1 & E of the South Ark Subdivision and Replat Phase 1: 1ST Admt from the City to Ground Story SA I Ltd. and authorizing execution of agreements for the sale.",
+            "why_it_matters": "Moves a large bundle of South Ark lots to a developer (By Chaffee For Chaffee), affecting who will build/manage housing on those parcels and triggering sale agreements.",
+            "priority": "top",
+            "category": "land-use",
+            "agenda_item": "8",
+            "source_page": null,
+            "key_facts": [
+              "Ordinance 2026-27",
+              "Lots 2-32, 52, and 53, and Tracts C1 & E of the South Ark Subdivision and Replat Phase 1: 1ST Admt",
+              "Transfer to Ground Story SA I Ltd. (AKA “By Chaffee For Chaffee”)"
+            ],
+            "evidence": "Individuals with disabilities needing auxiliary aid(s) may request assistance by contacting the City Clerk at 448 E. 1st Street, Ste. 112, Salida, CO 81201, Ph.719-530-2626 at least 48 hours in advance. 8. Ordinance 2026-27 An Ordinance of the City Council of the City of Salida, Colorado Approving the Transfer and Conveyance of Real Property, specifically Lots 2- 32, 52, and 53, and Tracts C1 & E of the South Ark Subdivision and Replat Phase 1: 1ST Admt, from the City of Salida to Ground Story SA I Ltd. (AKA “By Chaffee For Chaffee”), and Authorizing the Execution of Certain Agreements for Said Sale. Second Reading and Public Hearing"
+          },
+          {
+            "headline": "Approve transfer of 233 E. First Street and 102 D Street to Chaffee Housing Authority",
+            "action": "Second reading/public hearing on Ordinance 2026-28 approving transfer and conveyance of real property located at 233 E. First Street and 102 D Street from the City to the Chaffee Housing Authority and authorizing execution of agreements for the sale.",
+            "why_it_matters": "Conveys two specific city-owned properties to the housing authority, enabling their use or redevelopment for housing purposes under sale agreements.",
+            "priority": "top",
+            "category": "land-use",
+            "agenda_item": "9",
+            "source_page": null,
+            "key_facts": [
+              "Ordinance 2026-28",
+              "Properties at 233 E. First Street and 102 D Street",
+              "Transfer to Chaffee Housing Authority"
+            ],
+            "evidence": "Ordinance 2026-28 An Ordinance of the City Council of the City Of Salida, Colorado, Approving the Transfer and Conveyance of Real Property, Located at 233 E. First Street and 102 D Street, from the City of Salida to the Chaffee Housing Authority, and Authorizing the Execution of Certain Agreements for Said Sale. Second Reading and Public Reading"
+          },
+          {
+            "headline": "Adopt 2027 fee schedules",
+            "action": "Consider Resolution 2026-39 adopting and approving the 2027 Fee Schedules.",
+            "why_it_matters": "Sets city fees for 2027 that will affect charges for services and permits across departments.",
+            "priority": "notable",
+            "category": "money",
+            "agenda_item": "12",
+            "source_page": null,
+            "key_facts": [
+              "Resolution 2026-39",
+              "Adopting and Approving the 2027 Fee Schedules"
+            ],
+            "evidence": "Resolution 2026-39 A Resolution of the City Council of the City of Salida, Colorado, Adopting and Approving the 2027 Fee Schedules."
+          },
+          {
+            "headline": "Opt into Peace Officer Training and Support Fund (SB 25-310)",
+            "action": "Consider Resolution 2026-37 to opt into Senate Bill 25-310, the Peace Officer Training and Support Fund.",
+            "why_it_matters": "Determines whether the city participates in the statewide peace-officer training and support program established by SB 25-310.",
+            "priority": "notable",
+            "category": "public-safety",
+            "agenda_item": "10",
+            "source_page": null,
+            "key_facts": [
+              "Resolution 2026-37",
+              "Opt into Senate Bill 25-310, the Peace Officer Training and Support Fund"
+            ],
+            "evidence": "Resolution 2026-37 Adopting a Resolution to opt into Senate Bill 25-310, the Peace Officer Training and Support Fund."
+          },
+          {
+            "headline": "Provide Proposition 123 AHOP grant letter of support to Rural Homes for South Ark homeownership",
+            "action": "Authorize providing a Proposition 123 Affordable Homeownership Program (AHOP) grant letter of support to Rural Homes for South Ark Affordable Housing Homeownership Development (Consent Agenda item).",
+            "why_it_matters": "A letter of support advances a developer’s application for AHOP funds tied to South Ark homeownership development.",
+            "priority": "notable",
+            "category": "money",
+            "agenda_item": "3",
+            "source_page": null,
+            "key_facts": [
+              "Consent Agenda item 3",
+              "Authorization to Provide a Proposition 123 AHOP Grant Letter of Support to Rural Homes for South Ark Affordable Housing Homeownership Development"
+            ],
+            "evidence": "Authorization to Provide a Proposition 123 Affordable Homeownership Program (AHOP) Grant Letter of Support to Rural Homes for South Ark Affordable Housing Homeownership Development"
+          },
+          {
+            "headline": "Approve MOU with Chaffee County for Co-response program",
+            "action": "Approve a Memorandum of Understanding between the City of Salida and Chaffee County for the Co-response program (Consent Agenda item).",
+            "why_it_matters": "Establishes intergovernmental agreement for co-response operations between city and county.",
+            "priority": "notable",
+            "category": "governance",
+            "agenda_item": "6",
+            "source_page": null,
+            "key_facts": [
+              "Consent Agenda item 6",
+              "Approve MOU between the City of Salida and Chaffee County for the Co-response program"
+            ],
+            "evidence": "Approve a Memorandum of Understanding (MOU) between the City of Salida and Chaffee County for the Co-response program."
+          }
+        ],
+        "routine_items": [
+          "Approve Agenda (Consent Agenda item 1)",
+          "Approve December 1, 2026 Minutes (Consent Agenda item 2)",
+          "Approve 2027 City Council Meeting Calendar and Observed Holidays (Consent Agenda item 4)",
+          "Approve Snowdrift Special Event Liquor License (Consent Agenda item 5)",
+          "Citizen Comment",
+          "Council, Mayor and Treasurer Reports",
+          "Department Updates",
+          "Adjourn",
+          "Executive Session: legal advice and negotiation strategy re development incentive requests from Ground Story SA I Ltd.; performance evaluations and goal-setting for City Clerk, Administrator and Attorney (Item 18)"
+        ]
+      },
+      "agenda_summary_routine": [
+        "Approve Agenda (Consent Agenda item 1)",
+        "Approve December 1, 2026 Minutes (Consent Agenda item 2)",
+        "Approve 2027 City Council Meeting Calendar and Observed Holidays (Consent Agenda item 4)",
+        "Approve Snowdrift Special Event Liquor License (Consent Agenda item 5)",
+        "Citizen Comment",
+        "Council, Mayor and Treasurer Reports",
+        "Department Updates",
+        "Adjourn",
+        "Executive Session: legal advice and negotiation strategy re development incentive requests from Ground Story SA I Ltd.; performance evaluations and goal-setting for City Clerk, Administrator and Attorney (Item 18)"
+      ],
+      "agenda_summary_source": "text",
+      "agenda_summary_chars": 5769
+    },
+    {
+      "city": "Trinidad",
+      "body": null,
+      "city_or_body": "Trinidad",
+      "meeting_type": "City Council Regular Meeting",
+      "date": "2026-12-15",
+      "start_time_local": "6:00 PM",
+      "status": "Scheduled",
+      "location": "City Council Chambers, City Hall (Trinidad, CO)",
+      "agenda_url": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2026/12.15.26%20Special%20%26%20Regular%20Meeting.pdf?t=202612111817280",
+      "agenda_summary": [
+        "Council will consider first reading of an ordinance authorizing a water utility enterprise bond of up to $1,000,000 and setting a hearing for 6 p.m. January 19, 2027.",
+        "Council will hold a public hearing and consider second reading of the 2027 annual appropriation bill.",
+        "Council will hold a public hearing and consider second reading of an amended ordinance increasing the gas delivery charge.",
+        "Council will hold a public hearing and consider second reading of an amended ordinance repealing and re-enacting city code §12-12 to adjust electric service, power and energy rates.",
+        "Council will hold a public hearing and consider second reading of an amended ordinance changing the city’s water rate schedule.",
+        "Council will hold a public hearing and consider second reading of an ordinance changing sewer service rates.",
+        "Council will consider second reading of an amended ordinance adjusting city landfill fees.",
+        "Council will consider ratifying a 2027–2029 collective bargaining agreement with AFSCME Local 1074."
+      ],
+      "source": "https://www.trinidad.co.gov/government/agendas___minutes/2026.php",
+      "agenda_briefing_status": "verified",
+      "agenda_briefing_provenance": {
+        "status": "verified",
+        "model": "gpt-6.1-terra",
+        "method": "cache",
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": "pdf",
+        "source_url": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2026/12.15.26%20Special%20%26%20Regular%20Meeting.pdf?t=202612111817280",
+        "source_sha256": "7ef18fe64b8e9c918fae67390d64e922e31702e1743857d5e298d91124bdf0e7",
+        "generated_at_utc": null,
+        "validation": "source-grounded",
+        "coverage": "complete"
+      },
+      "agenda_briefing": {
+        "overview": "Trinidad City Council will consider a water utility bond, the 2027 appropriation bill, utility and landfill rate changes, and a labor agreement.",
+        "items": [
+          {
+            "headline": "Water utility bond of up to $1 million",
+            "action": "Council will consider first reading of an ordinance authorizing a water utility enterprise bond of up to $1,000,000 and setting a hearing for 6 p.m. January 19, 2027.",
+            "why_it_matters": "Bond proceeds would pay project costs, and water utility system revenue would repay the bond.",
+            "priority": "top",
+            "category": "infrastructure",
+            "agenda_item": "9)(f)",
+            "source_page": 4,
+            "key_facts": [
+              "The ordinance would approve water utility enterprise Resolution No. 1706.",
+              "The agenda does not identify the project in this item."
+            ],
+            "evidence": "First reading of an ordinance of the City of Trinidad, Colorado, authorizing the issuance of the governmental agency bond by the City of Trinidad water utility enterprise in the aggregate principal amount not to exceed $1,000,000; providing for the use of the bond proceeds to pay the costs of the project, providing for the payment of the bond from the revenue derived from the operation of the City of Trinidad water utility system; making certain covenants in connection therewith; approving Resolution No. 1706 of the City of Trinidad water utility enterprise providing for the form, payment, and other details in connection with the bond; and, authorizing the execution of certain agreements and documents in connection with the bond. and setting a hearing for consideration of said ordinance at 6:00 p.m. on January 19, 2027"
+          },
+          {
+            "headline": "2027 annual appropriation bill",
+            "action": "Council will hold a public hearing and consider second reading of the 2027 annual appropriation bill.",
+            "why_it_matters": "The ordinance would appropriate city revenues to meet liabilities for the 2027 fiscal year.",
+            "priority": "top",
+            "category": "money",
+            "agenda_item": "7)(f)",
+            "source_page": 3,
+            "key_facts": [
+              "The fiscal year runs January 1 through December 31, 2027.",
+              "The agenda does not state appropriation amounts."
+            ],
+            "evidence": "Second reading of an ordinance appropriating certain sums of money out of the revenues of the City of Trinidad, Colorado, to defray and meet the liabilities of the City of Trinidad for the fiscal year beginning January 1, 2027 and ending December 31, 2027; said ordinance being termed the annual appropriation bill for the 2027 fiscal year"
+          },
+          {
+            "headline": "Gas delivery charge increase",
+            "action": "Council will hold a public hearing and consider second reading of an amended ordinance increasing the gas delivery charge.",
+            "why_it_matters": "The increase would apply to all customer service classifications.",
+            "priority": "top",
+            "category": "money",
+            "agenda_item": "7)(a)",
+            "source_page": 2,
+            "key_facts": [
+              "The agenda does not state the size of the increase."
+            ],
+            "evidence": "Second reading of an ordinance of the City of Trinidad, Colorado, increasing the Gas Delivery Charge applicable to all customer service classifications, as amended"
+          },
+          {
+            "headline": "Electric rate adjustment",
+            "action": "Council will hold a public hearing and consider second reading of an amended ordinance repealing and re-enacting city code §12-12 to adjust electric service, power and energy rates.",
+            "why_it_matters": "The ordinance would change rates for electric service, power and energy.",
+            "priority": "notable",
+            "category": "money",
+            "agenda_item": "7)(b)",
+            "source_page": 2,
+            "key_facts": [
+              "The agenda does not specify the rate changes."
+            ],
+            "evidence": "Second reading of an ordinance repealing and re-enacting §12-12 of Article 2 of Chapter 12 of the code of the City of Trinidad, Colorado for the purpose of adjusting the rates for Electric Service, Power and Energy, as amended"
+          },
+          {
+            "headline": "Water rate schedule amendment",
+            "action": "Council will hold a public hearing and consider second reading of an amended ordinance changing the city’s water rate schedule.",
+            "why_it_matters": "The ordinance would change the schedule used for water rates.",
+            "priority": "notable",
+            "category": "money",
+            "agenda_item": "7)(c)",
+            "source_page": 2,
+            "key_facts": [
+              "The agenda does not specify the rate changes."
+            ],
+            "evidence": "Second reading of an ordinance amending the City’s Water Rate Schedule, as amended"
+          },
+          {
+            "headline": "Sewer rate amendment",
+            "action": "Council will hold a public hearing and consider second reading of an ordinance changing sewer service rates.",
+            "why_it_matters": "The ordinance would change the city’s sewer service rates.",
+            "priority": "notable",
+            "category": "money",
+            "agenda_item": "7)(d)",
+            "source_page": 3,
+            "key_facts": [
+              "The agenda does not specify the rate changes."
+            ],
+            "evidence": "Second reading of an ordinance amending the City’s Rates for Sewer Service"
+          },
+          {
+            "headline": "Landfill fee adjustment",
+            "action": "Council will consider second reading of an amended ordinance adjusting city landfill fees.",
+            "why_it_matters": "The ordinance would change fees at the city landfill.",
+            "priority": "notable",
+            "category": "money",
+            "agenda_item": "7)(e)",
+            "source_page": 3,
+            "key_facts": [
+              "The agenda does not specify the fee changes."
+            ],
+            "evidence": "Second reading of an ordinance adjusting the City of Trinidad Landfill Fees, as amended"
+          },
+          {
+            "headline": "City employee union agreement",
+            "action": "Council will consider ratifying a 2027–2029 collective bargaining agreement with AFSCME Local 1074.",
+            "why_it_matters": "The agreement would govern collective bargaining terms for the covered period.",
+            "priority": "notable",
+            "category": "governance",
+            "agenda_item": "9)(a)",
+            "source_page": 3,
+            "key_facts": [
+              "The agenda does not describe the agreement’s terms."
+            ],
+            "evidence": "Ratification of American Federation of State and County Municipal Employees Local 1074 (AFSCME) Collective Bargaining Agreement 2027- 2029"
+          }
+        ],
+        "routine_items": [
+          "Approval of bills and payroll."
+        ]
+      },
+      "agenda_summary_routine": [
+        "Approval of bills and payroll."
+      ],
+      "agenda_summary_source": "pdf",
+      "agenda_summary_chars": 8312
+    },
+    {
+      "city": "Alamosa",
+      "body": null,
+      "city_or_body": "Alamosa",
+      "meeting_type": "City Council Regular Meeting",
+      "date": "2026-12-16",
+      "start_time_local": "07:00 PM",
+      "status": "Scheduled",
+      "location": "Council Chambers, 300 Hunt Avenue, Alamosa, CO",
+      "agenda_url": "https://cityofalamosa.community.diligentoneplatform.com/document/26504/?printPdf=true&lastModified=639326447508130000",
+      "agenda_summary": [
+        "Consider Resolution No. 18-2026 authorizing the city to apply to DOLA for CDBG funding for the Reclaiming Safe Ground project."
+      ],
+      "source": "https://cityofalamosa.community.diligentoneplatform.com/Portal/MeetingInformation.aspx?Org=Cal&id=179",
+      "agenda_briefing_status": "verified",
+      "agenda_briefing_provenance": {
+        "status": "verified",
+        "model": "gpt-6.1-terra",
+        "method": "cache",
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": "pdf",
+        "source_url": "https://cityofalamosa.community.diligentoneplatform.com/document/26504/?printPdf=true&lastModified=639326447508130000",
+        "source_sha256": "61fe6331e3f878d82c8d7a3a8d4633ac0051a63c41f26a57e2f68c35bef42d05",
+        "generated_at_utc": null,
+        "validation": "source-grounded",
+        "coverage": "complete"
+      },
+      "agenda_briefing": {
+        "overview": "The council will consider authorizing an application for funding for the Century Mobile Home Park removal and affordable housing preservation project.",
+        "items": [
+          {
+            "headline": "Council to consider funding application for Century Mobile Home Park project",
+            "action": "Consider Resolution No. 18-2026 authorizing the city to apply to DOLA for CDBG funding for the Reclaiming Safe Ground project.",
+            "why_it_matters": "The proposed application concerns mobile home park removal and affordable housing preservation.",
+            "priority": "top",
+            "category": "land-use",
+            "agenda_item": "VII.C",
+            "source_page": 2,
+            "key_facts": [
+              "Resolution No. 18-2026",
+              "The agenda does not specify a funding amount."
+            ],
+            "evidence": "Resolution No. 18-2026 a Resolution Authorizing the City of Alamosa to Apply for CDBG Funding from DOLA for the Reclaiming Safe Ground: Century Mobile Home Park Removal and Affordable Housing Preservation Project."
+          }
+        ],
+        "routine_items": [
+          "Advisory board appointment.",
+          "Resolution No. 19-2026 canceling the February 17, 2027 regular council meeting."
+        ]
+      },
+      "agenda_summary_routine": [
+        "Advisory board appointment.",
+        "Resolution No. 19-2026 canceling the February 17, 2027 regular council meeting."
+      ],
+      "agenda_summary_source": "pdf",
+      "agenda_summary_chars": 2727
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Meeting",
+      "date": "2026-12-16",
+      "start_time_local": "3:00 PM",
+      "status": "Scheduled",
+      "location": "121 S. Tejon St, 5th floor",
+      "agenda_url": "https://legistar2.granicus.com/coloradosprings/meetings/2026/12/2917_A_City_Council_26-12-16_Special_Meeting.pdf",
+      "agenda_summary": [
+        "The council will consider Ordinance No. 26-72 approving the dissolution of the Barnes & Powers South Business Improvement District located in Council District 6.",
+        "The council will discuss whether to hold a Closed Executive Session to receive legal advice on Federal Aviation Administration requirements and grant‑assurance compliance for land‑development projects near the Colorado Springs Airport."
+      ],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "archive_url": "https://mytown.theboringparts.com/city/coloradosprings/#m138278038",
+      "archive_pdf_url": "https://archive.theboringparts.com/agenda/coloradosprings/138278038.pdf",
+      "title": "Special City Council Meeting",
+      "timing_note": "Special City Council Meeting to be held at the conclusion of the CSU Board Meeting",
+      "archive_revision": "3066d257934b49f113061d6f9e0997c1b23284c4",
+      "agenda_briefing_status": "verified",
+      "agenda_briefing_provenance": {
+        "status": "verified",
+        "model": "@cf/openai/gpt-oss-120b",
+        "method": "cache",
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": "mytown-agenda",
+        "source_url": "https://mytown.theboringparts.com/city/coloradosprings/#m138278038",
+        "source_sha256": "85399e02016f3d5bdc2e6fb736bffff42c223f8353309e887b48110756d915ca",
+        "generated_at_utc": null,
+        "validation": "source-grounded",
+        "coverage": "complete"
+      },
+      "agenda_briefing": {
+        "overview": "The council will consider the dissolution of the Barnes & Powers South Business Improvement District and will discuss whether to enter a closed executive session on FAA‑related land‑development matters.",
+        "items": [
+          {
+            "headline": "Council to consider dissolving Barnes & Powers South BID",
+            "action": "The council will consider Ordinance No. 26-72 approving the dissolution of the Barnes & Powers South Business Improvement District located in Council District 6.",
+            "why_it_matters": "The district would cease to exist if the ordinance takes effect. The quoted passage does not specify how that would affect local services or funding.",
+            "priority": "top",
+            "category": "policy",
+            "agenda_item": "2.A",
+            "source_page": null,
+            "key_facts": [
+              "Ordinance No. 26‑72",
+              "Barnes & Powers South Business Improvement District",
+              "Council District 6"
+            ],
+            "evidence": "Ordinance No. 26-72 approving the Dissolution of the Barnes & Powers South Business Improvement District. Located in Council District 6"
+          },
+          {
+            "headline": "Council to discuss entering a closed executive session on FAA land‑development issues",
+            "action": "The council will discuss whether to hold a Closed Executive Session to receive legal advice on Federal Aviation Administration requirements and grant‑assurance compliance for land‑development projects near the Colorado Springs Airport.",
+            "why_it_matters": "A closed session would allow the council to obtain confidential legal guidance and set negotiation positions for airport‑adjacent development.",
+            "priority": "top",
+            "category": "legal",
+            "agenda_item": "3.A",
+            "source_page": null,
+            "key_facts": [
+              "City Charter art. III, § 3‑60(d)",
+              "Colorado Open Meetings Act, C.R.S. § 24‑6‑402(4)(b) and (e)",
+              "Legal advice on FAA requirements and grant assurance"
+            ],
+            "evidence": "3.A. In accord with City Charter art. III, § 3-60(d) and its incorporated Colorado Open Meetings Act, C.R.S. § 24-6-402(4)(b) and (e), the City Council, in Open Session, is to determine whether it will hold a Closed Executive Session. The issue to be discussed involves consultation with the City Attorney for the purposes of (1) receiving legal advice regarding Federal Aviation Administration requirements and grant assurance compliance associated with land development projects near the Colorado Springs Airport; and (2) determining negotiation positions related to land development projects near the Colorado Springs Airport."
+          }
+        ],
+        "routine_items": []
+      },
+      "agenda_summary_routine": [],
+      "agenda_summary_source": "mytown-agenda",
+      "agenda_summary_chars": 2677
+    },
+    {
+      "city": "Pueblo",
+      "body": null,
+      "city_or_body": "Pueblo",
+      "meeting_type": "Council Meeting",
+      "date": "2026-12-28",
+      "start_time_local": null,
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://puebloco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://puebloco.portal.civicclerk.com/event/1692/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Salida",
+      "body": null,
+      "city_or_body": "Salida",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-01-04",
+      "start_time_local": "6:00 PM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://salidaco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://salidaco.portal.civicclerk.com/event/780/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Salida",
+      "body": null,
+      "city_or_body": "Salida",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-01-05",
+      "start_time_local": "6:00 PM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://salidaco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://salidaco.portal.civicclerk.com/event/728/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Alamosa",
+      "body": null,
+      "city_or_body": "Alamosa",
+      "meeting_type": "City Council Regular Meeting",
+      "date": "2027-01-06",
+      "start_time_local": null,
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://cityofalamosa.community.diligentoneplatform.com/Portal/MeetingSchedule.aspx#nolink-2027-01-06-city-council-regular-meeting",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-01-11",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Pueblo",
+      "body": null,
+      "city_or_body": "Pueblo",
+      "meeting_type": "Council Meeting",
+      "date": "2027-01-11",
+      "start_time_local": null,
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://puebloco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://puebloco.portal.civicclerk.com/event/1746/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-01-12",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "El Paso County",
+      "body": null,
+      "city_or_body": "El Paso County",
+      "meeting_type": "Board of County Commissioners",
+      "date": "2027-01-12",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://www.agendasuite.org/iip/elpaso",
+      "provider": "AgendaSuite",
+      "tz": "America/Denver",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "El Paso County",
+      "body": null,
+      "city_or_body": "El Paso County",
+      "meeting_type": "Board of County Commissioners",
+      "date": "2027-01-14",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://www.agendasuite.org/iip/elpaso",
+      "provider": "AgendaSuite",
+      "tz": "America/Denver",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "El Paso County",
+      "body": null,
+      "city_or_body": "El Paso County",
+      "meeting_type": "Board of County Commissioners",
+      "date": "2027-01-19",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://www.agendasuite.org/iip/elpaso",
+      "provider": "AgendaSuite",
+      "tz": "America/Denver",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Salida",
+      "body": null,
+      "city_or_body": "Salida",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-01-19",
+      "start_time_local": "6:00 PM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://salidaco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://salidaco.portal.civicclerk.com/event/741/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Salida",
+      "body": null,
+      "city_or_body": "Salida",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-01-19",
+      "start_time_local": "5:00 PM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://salidaco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://salidaco.portal.civicclerk.com/event/793/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Alamosa",
+      "body": null,
+      "city_or_body": "Alamosa",
+      "meeting_type": "City Council Regular Meeting",
+      "date": "2027-01-20",
+      "start_time_local": null,
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://cityofalamosa.community.diligentoneplatform.com/Portal/MeetingSchedule.aspx#nolink-2027-01-20-city-council-regular-meeting",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-01-25",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Pueblo",
+      "body": null,
+      "city_or_body": "Pueblo",
+      "meeting_type": "Council Meeting",
+      "date": "2027-01-25",
+      "start_time_local": null,
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://puebloco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://puebloco.portal.civicclerk.com/event/1758/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-01-26",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Salida",
+      "body": null,
+      "city_or_body": "Salida",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-02-01",
+      "start_time_local": "6:00 PM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://salidaco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://salidaco.portal.civicclerk.com/event/781/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Salida",
+      "body": null,
+      "city_or_body": "Salida",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-02-02",
+      "start_time_local": "6:00 PM",
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://salidaco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://salidaco.portal.civicclerk.com/event/770/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-02-08",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Pueblo",
+      "body": null,
+      "city_or_body": "Pueblo",
+      "meeting_type": "Council Meeting",
+      "date": "2027-02-08",
+      "start_time_local": null,
+      "status": "Scheduled",
+      "location": null,
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://puebloco.portal.civicclerk.com",
+      "provider": "CivicClerk",
+      "url": "https://puebloco.portal.civicclerk.com/event/1747/overview/files",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": []
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-02-09",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-02-22",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-02-23",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-03-08",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-03-09",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Work Session",
+      "date": "2027-03-22",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    },
+    {
+      "city": "Colorado Springs",
+      "body": "City Council",
+      "city_or_body": "Colorado Springs — City Council",
+      "meeting_type": "City Council Meeting",
+      "date": "2027-03-23",
+      "start_time_local": "9:00 AM",
+      "status": "Scheduled",
+      "location": "Council Chambers",
+      "agenda_url": null,
+      "agenda_summary": [],
+      "source": "https://coloradosprings.legistar.com/Calendar.aspx",
+      "agenda_briefing_status": "not-published",
+      "agenda_briefing_provenance": {
+        "status": "not-published",
+        "model": null,
+        "method": null,
+        "generation_issue": null,
+        "prompt_version": "editorial-briefing-v6",
+        "source_kind": null,
+        "source_url": null,
+        "source_sha256": null,
+        "generated_at_utc": null,
+        "validation": "not-published",
+        "coverage": "none"
+      },
+      "agenda_summary_routine": [],
+      "stale_from_previous_run": true,
+      "stale_reason": "source refresh incomplete"
+    }
+  ],
+  "editorial_briefing": {
+    "prompt_version": "editorial-briefing-v6",
+    "model": "@cf/openai/gpt-oss-120b",
+    "configured_models": [
+      "@cf/openai/gpt-oss-120b",
+      "gpt-6-luna"
+    ],
+    "agendas_found": 6,
+    "briefings_verified": 6,
+    "generated_at_utc": "2026-12-15T15:56:32Z"
+  }
+}
