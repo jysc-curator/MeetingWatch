@@ -518,6 +518,11 @@ def _unsupported_overview_count(overview: str, evidence: str) -> bool:
     return False
 
 
+def _springs_agenda(source: str) -> bool:
+    return bool(re.match(r"^(?:City of )?Colorado Springs\s+City Council\b",
+                         source.removeprefix("[SOURCE TEXT]").strip(), re.I))
+
+
 def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any], List[str]]:
     errors: List[str] = []
     if not isinstance(raw, dict):
@@ -526,6 +531,7 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     if not overview:
         errors.append("briefing overview is empty")
     source_evidence_key = _evidence_key(source)
+    springs = _springs_agenda(source)
     discussion_only = "no decisions will be made" in source_evidence_key
     items: List[Dict[str, Any]] = []
     seen = set()
@@ -576,6 +582,13 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
             item["source_page"] = None
         fields = [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
         generated_claims = " ".join(fields)
+        if springs and (
+            re.match(r"^(approve|adopt|authorize|pass|enact)\b", item["action"], re.I)
+            or (re.search(r"\bwill vote\b", generated_claims, re.I) and
+                not re.search(r"\bvote\b", item["evidence"], re.I))
+        ):
+            errors.append(f"item {index + 1} must say what council will consider, without directing approval or promising a vote")
+            continue
         if len(item["action"].split()) < 3 and _evidence_key(item["action"]) not in source_evidence_key:
             errors.append(f"item {index + 1} needs a specific action, not a generic label")
             continue
@@ -631,6 +644,15 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     if not items:
         errors.append("briefing contains no source-validated editorial items")
     evidence = " ".join(item["evidence"] for item in items)
+    if springs and len(items) < MAX_BULLETS and len(_action_paragraphs(source)) <= MAX_BULLETS:
+        selected = _evidence_key(evidence)
+        for phrase, instruction in (
+            ("determine whether it will hold a closed executive session",
+             "Include a separate story on whether to hold a closed executive session and its stated purpose. Quote the conditional language."),
+            ("approving the dissolution of", "Include the proposed dissolution ordinance with its own source excerpt."),
+        ):
+            if phrase in source_evidence_key and phrase not in selected:
+                errors.append(instruction)
     if items and (_asserts_outcome(overview, evidence) or _unsupported_overview_count(overview, evidence) or any(
         not _numeric_token_supported(m.group(), evidence) for m in _MONEY_RE.finditer(overview)
     )):
@@ -746,7 +768,7 @@ def _deterministic_agenda_item(text: str) -> Optional[str]:
 def _action_paragraphs(source: str) -> List[str]:
     """Keep Colorado Springs descriptions separate from presenters and attachment lists."""
     text = source.removeprefix("[SOURCE TEXT]").strip()
-    if re.match(r"^(?:City of )?Colorado Springs\s+City Council\b", text, re.I):
+    if _springs_agenda(source):
         blocks = re.findall(
             r"(?ms)^\d{1,2}[A-Z]?\.[A-Z]\.?[ \t]*\n"
             r"(?:(?!^\d{1,2}[A-Z]?\.[A-Z]\.?\s|^Page \d+ of \d+).)+?"
@@ -829,8 +851,18 @@ def _request_text(
     require_item: bool = False,
 ) -> str:
     coverage_amounts = _coverage_amounts(source)
+    council_guidance = ""
+    if _springs_agenda(source):
+        council_guidance = (
+            "For Colorado Springs, describe proposals with complete sentences starting with "
+            "'The council will consider' or 'The council will discuss'. Do not use imperative verbs "
+            "or promise a vote. Items for introduction at a work session are for discussion. "
+            "Give each proposed dissolution ordinance and each decision on whether to enter a closed "
+            "executive session a separate story when present. Include the conditional language and "
+            "the subject in evidence. Do not infer financial effects from a district name. "
+        )
     return (
-        "Create the editorial briefing from the agenda below.\n"
+        council_guidance + "Create the editorial briefing from the agenda below.\n"
         "Write short descriptive headlines. Use complete sentences with the council or board "
         "as subject for actions. Never predict approval. Keep reviews and informal discussions "
         "distinct from votes or appointments. Omit minutes, generic reports and logistics. "

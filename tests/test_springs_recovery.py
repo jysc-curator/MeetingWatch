@@ -178,6 +178,15 @@ Closed Executive Session.pdf"""
     assert {i["agenda_item"] for i in briefing["items"]} == {"4A.B", "3.A"}
     assert all("Presenter" not in i["evidence"] and ".pdf" not in i["evidence"]
                for i in briefing["items"])
+    ordinance = next(i for i in briefing["items"] if i["agenda_item"] == "4A.B")
+    partial = dict(briefing, items=[ordinance])
+    _, warnings = summarize._validate_briefing(partial, source)
+    assert any("closed executive session" in w for w in warnings)
+    for field, text in [("action", "Approve the zoning ordinance."),
+                        ("headline", "Council will vote on the ordinance.")]:
+        raw = dict(partial, items=[dict(ordinance, **{field: text})])
+        validated, errors = summarize._validate_briefing(raw, source)
+        assert errors and not validated["items"]
 
 
 def test_standard_work_session_cover_requires_the_matching_body():
