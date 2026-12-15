@@ -8,9 +8,12 @@ Download [meetingwatch.sqlite](https://raw.githubusercontent.com/jysc-curator/Me
 - `versions` preserves changes, including superseded publication times in earlier Pueblo observations. Use `meetings` for the corrected values. The original observation time is distinct from the meeting date. Calendar metadata collected later has origin CivicClerk.
 - `current_items` contains source-checked agenda items on the latest cards. Use `agenda_items` joined to `versions` for older proposals. An agenda is evidence of intent only.
 - `motions_for_review` quotes explicit motion outcomes from selected Pueblo and Salida council minutes. Check the linked minutes, including the preceding discussion, before reporting. Page numbers refer to the outcome in the PDF. Excerpts can cover amendments, scheduling and procedural votes. Some documents, motions and pages are missing. Abstentions, individual votes and final enactment are not inferred.
+- `minutes_coverage` distinguishes pending links, documents with matching covers and historical files that need manual review. A null hash and collection time in `minutes` mark a link only. These entries have no extracted motion evidence. They prevent repeated downloads of unchanged historical files. A new file URL can still be processed. For a manual recheck of an unchanged URL, verify the document independently before replacing its link-only row in a working copy.
 - `mytown_index` contains separate, overlapping research links for Colorado Springs, Pueblo and Salida. The initial snapshot was collected December 15, 2026. It can contain alternate labels or duplicates. Do not add its count to the meeting count.
 
 Coverage varies. The initial import uses seven retained MeetingWatch feed pairs from September through December 2026, the December 15 baseline and document-linked public records from [Pueblo](https://puebloco.portal.civicclerk.com/) and [Salida](https://salidaco.portal.civicclerk.com/). Some pre-September records have only schedule information. Subsequent successful site runs append changes for all six jurisdictions. Stable event identifiers are preferred. Older sources without identifiers may list a reschedule under a separate key.
+
+The December 15 backfill checked 177 minutes links. For older documents, automated text extraction was limited to 4.8 MB, 45 pages and five seconds of parsing per file. Some documents have no usable text layer. A missing excerpt does not establish that no action was taken. Page references can shift if a PDF contains blank pages. Check any vote count against the original record.
 
 ## Example searches
 
@@ -29,6 +32,11 @@ SELECT observed_utc, scheduled_time, agenda_url, minutes_url, origin
 FROM versions
 WHERE city = 'Pueblo' AND meeting_date = '2026-12-14'
 ORDER BY version;
+
+SELECT city, meeting_date, session, minutes_url
+FROM minutes_coverage
+WHERE extraction = 'manual review'
+ORDER BY meeting_date DESC;
 ```
 
 ## Sources and attribution
