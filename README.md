@@ -1,0 +1,38 @@
+# MeetingWatch public research archive
+
+Download [meetingwatch.sqlite](https://raw.githubusercontent.com/jysc-curator/MeetingWatch/codex/meetingwatch-archive/meetingwatch.sqlite) and open it read-only in a SQLite browser. The [public site](https://jysc-curator.github.io/MeetingWatch/) continues to show upcoming meetings and the last 60 days. This branch keeps older observations and has its own Git history.
+
+## What the data can tell you
+
+- `meetings` gives the last observed schedule, links, briefing status and record for each tracked event. Times are scheduled Mountain times. A scheduled event may have been changed or canceled. Its presence here does not establish that it was held.
+- `versions` preserves changes, including superseded publication times in earlier Pueblo observations. Use `meetings` for the corrected values. The original observation time is distinct from the meeting date. Calendar metadata collected later has origin CivicClerk.
+- `current_items` contains source-checked agenda items on the latest cards. Use `agenda_items` joined to `versions` for older proposals. An agenda is evidence of intent only.
+- `motions_for_review` quotes explicit motion outcomes from selected Pueblo and Salida council minutes. Check the linked minutes, including the preceding discussion, before reporting. Page numbers refer to the outcome in the PDF. Excerpts can cover amendments, scheduling and procedural votes. Some documents, motions and pages are missing. Abstentions, individual votes and final enactment are not inferred.
+- `mytown_index` contains separate, overlapping research links for Colorado Springs, Pueblo and Salida. The initial snapshot was collected December 15, 2026. It can contain alternate labels or duplicates. Do not add its count to the meeting count.
+
+Coverage varies. The initial import uses seven retained MeetingWatch feed pairs from September through December 2026, the December 15 baseline and document-linked public records from [Pueblo](https://puebloco.portal.civicclerk.com/) and [Salida](https://salidaco.portal.civicclerk.com/). Some pre-September records have only schedule information. Subsequent successful site runs append changes for all six jurisdictions. Stable event identifiers are preferred. Older sources without identifiers may list a reschedule under a separate key.
+
+## Example searches
+
+```sql
+SELECT city, meeting_date, headline, evidence, agenda_url
+FROM current_items
+WHERE lower(headline || ' ' || action || ' ' || evidence) LIKE '%housing%'
+ORDER BY meeting_date DESC;
+
+SELECT city, meeting_date, page, result, evidence, url
+FROM motions_for_review
+WHERE lower(evidence) LIKE '%amend%'
+ORDER BY meeting_date DESC;
+
+SELECT observed_utc, scheduled_time, agenda_url, minutes_url, origin
+FROM versions
+WHERE city = 'Pueblo' AND meeting_date = '2026-12-14'
+ORDER BY version;
+```
+
+## Sources and attribution
+
+Municipal calendars and official documents are linked in individual records. Filtered metadata and some agenda text are adapted from [MyTown by Jacob Greene](https://mytown.theboringparts.com/) and the [MyTown dataset](https://huggingface.co/datasets/jazzypajamas/mytown-local-gov-meetings) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include filtering, normalization, excerpts and agenda summaries. MyTown index entries retain their source revision. No endorsement is implied.
+
+The separate `pre-phase1` directory is an emergency site backup from December 15, 2026. Its Pueblo times are superseded.
