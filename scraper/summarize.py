@@ -475,14 +475,41 @@ _OUTCOME = re.compile(
     r"(?:(?:has|have|will)\s+)?(?:approv(?:e|ed|es)|adopt(?:ed|s)?|"
     r"pass(?:ed|es)?|den(?:y|ied|ies)|ratif(?:y|ied|ies)|award(?:ed|s)?|voted)\b"
     r"|\b(?:was|were|has been|have been) (?:approved|adopted|passed|denied|awarded)\b"
-    r"|\b(?:approved|adopted|passed|denied|awarded)\s*[.!]?\s*$",
+    r"|(?<!if )(?<!once )(?<!unless )\b(?:approved|adopted|passed|denied|awarded)\s*[.!]?\s*$",
     re.I,
 )
 
 
 def _asserts_outcome(text: str, evidence: str) -> bool:
-    match = _OUTCOME.search(text)
-    return bool(match and _evidence_key(match.group()).rstrip(".!") not in _evidence_key(evidence))
+    return any(
+        _evidence_key(match.group()).rstrip(".!") not in _evidence_key(evidence)
+        for match in _OUTCOME.finditer(text)
+    )
+
+
+def _reverses_transfer(text: str, evidence: str) -> bool:
+    """Flag transfer descriptions that put a named account on the opposite side."""
+    if "transfer" not in evidence.lower():
+        return False
+    sides = re.search(r"\bfrom\s+(.+?)\s+to\s+(.+?)(?:[.;]|$)", evidence, re.I)
+    if not sides:
+        return False
+    origin, destination = map(_editorial_words, sides.groups())
+    for direction, wrong_side in (("to", origin - destination), ("from", destination - origin)):
+        for match in re.finditer(rf"\b{direction}\s+(.+?)(?=\s+(?:from|to)\s+|[.;]|$)", text, re.I):
+            overlap = _editorial_words(match.group(1)) & wrong_side
+            if len(overlap) >= 2 or any(re.search(r"\d", word) for word in overlap):
+                return True
+    return False
+
+
+def _unsupported_overview_count(overview: str, items: List[Dict[str, Any]]) -> bool:
+    # A claim such as “two Sheriff's Office contracts” needs two matching passages.
+    counts = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+    for count, office in re.findall(r"\b(\w+)\s+([a-z]+)['’]s\s+office\b", overview.lower()):
+        if count in counts and sum(office in _editorial_words(i["evidence"]) for i in items) < counts[count]:
+            return True
+    return False
 
 
 def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any], List[str]]:
@@ -540,12 +567,13 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
             item["source_page"] = actual_page
         elif "[PAGE " not in source:
             item["source_page"] = None
-        generated_claims = " ".join(
-            [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
-        )
-        if any(_asserts_outcome(field, item["evidence"]) for field in
-               [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]):
+        fields = [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
+        generated_claims = " ".join(fields)
+        if any(_asserts_outcome(field, item["evidence"]) for field in fields):
             errors.append(f"item {index + 1} reports an unsupported outcome; describe the proposal")
+            continue
+        if any(_reverses_transfer(field, item["evidence"]) for field in fields):
+            errors.append(f"item {index + 1} reverses transfer direction; preserve the source and destination")
             continue
         utilities = set(re.findall(r"\b(?:gas|electric|sewer|water)\b", generated_claims.lower()))
         if len(utilities) > 1 and not utilities <= _editorial_words(item["evidence"]):
@@ -576,10 +604,10 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     if not items:
         errors.append("briefing contains no source-validated editorial items")
     evidence = " ".join(item["evidence"] for item in items)
-    if items and (_asserts_outcome(overview, evidence) or any(
+    if items and (_asserts_outcome(overview, evidence) or _unsupported_overview_count(overview, items) or any(
         not _numeric_token_supported(m.group(), evidence) for m in _MONEY_RE.finditer(overview)
     )):
-        errors.append("overview contains an unsupported outcome or amount")
+        errors.append("overview contains an unsupported outcome, count or amount")
     # If any draft content was rejected, do not retain a model-written overview
     # that may refer to it. Rebuild the overview exclusively from accepted items.
     if items and errors:
@@ -895,7 +923,7 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
     source_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()
     cache_dir = cache_dir or Path("data/cache/editorial_briefings")
     # Revalidate cache entries against today's source before either API runs.
-    cache_models = [CF_MODEL, SUMMARIZER_MODEL, "gpt-6.1-terra", "gpt-5-mini"]
+    cache_models = [CF_MODEL, SUMMARIZER_MODEL, DEFAULT_MODEL, "gpt-6.1-terra", "gpt-5-mini"]
     for model in dict.fromkeys(cache_models):
         candidate = _cache_path(cache_dir, source_hash, model)
         if not candidate.exists():
@@ -947,7 +975,7 @@ def _configured_models() -> List[str]:
     models = []
     if all(os.getenv(k, "").strip() for k in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")):
         models.append(CF_MODEL)
-    enabled = os.getenv("ENABLE_OPENAI_FALLBACK", "").strip().lower() not in {"0", "false", "off", "no"}
+    enabled = os.getenv("ENABLE_OPENAI_FALLBACK", "").strip().lower() in {"", "1", "true", "on", "yes"}
     if enabled and os.getenv("OPENAI_API_KEY", "").strip():
         models.append(SUMMARIZER_MODEL)
     return models
@@ -1054,7 +1082,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         carried_forward = bool(
             (
                 (not result.ok and result.status in {"source-unavailable", "generation-unavailable"})
-                or result.method == "deterministic-source-extraction"
+                or (
+                    result.method == "deterministic-source-extraction"
+                    and isinstance(previous_verified, dict)
+                    and (previous_verified.get("agenda_briefing_provenance") or {}).get("source_sha256")
+                    == result.source_hash
+                    and (previous_verified.get("agenda_briefing_provenance") or {}).get("method")
+                    != "deterministic-source-extraction"
+                )
             )
             and isinstance(previous_verified, dict)
             and previous_verified.get("agenda_briefing_status") == "verified"

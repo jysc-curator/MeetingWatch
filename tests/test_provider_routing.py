@@ -124,3 +124,48 @@ def test_overview_and_item_amounts_and_proposal_status():
     raw = draft()
     raw["items"][0]["headline"] = "Gas and electric rate increases"
     assert not s._validate_briefing(raw, SOURCE)[0]["items"]
+
+
+def test_transfer_headline_cannot_reverse_the_source_and_destination():
+    raw = draft()
+    source = ("A resolution transferring $125,000.01 from Project Account HUAN01, "
+              "Street Resurfacing to Project Account HUAN06")
+    item = raw["items"][0]
+    item.update(evidence=source, headline="Transfer to the street-resurfacing account",
+                action="Consider transferring $125,000.01 from HUAN01 to HUAN06.")
+    assert not s._validate_briefing(raw, source)[0]["items"]
+    item["headline"] = "Transfer from the street-resurfacing account"
+    assert s._validate_briefing(raw, source)[1] == []
+
+
+def test_overview_cannot_invent_an_extra_department_contract():
+    raw = draft()
+    source = SOURCE + " The Sheriff's Office would administer the project."
+    raw["items"][0]["evidence"] = source.splitlines()[1]
+    raw["items"][0]["why_it_matters"] = "The grant would fund repairs if approved."
+    raw["overview"] = "The board will consider two Sheriff’s Office contracts."
+    result, errors = s._validate_briefing(raw, source)
+    assert errors and len(result["items"]) == 1
+    assert "two" not in result["overview"]
+
+
+def test_disabled_fallback_and_missing_credentials_use_extraction(monkeypatch, tmp_path):
+    monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID")
+    monkeypatch.setenv("ENABLE_OPENAI_FALLBACK", "0")
+    result = s.summarize_meeting(CARD, tmp_path)
+    assert result.method == "deterministic-source-extraction" and result.attempts == 0
+    s._call_openai.assert_not_called()
+    s.requests.post.assert_not_called()
+
+
+def test_current_extraction_replaces_outdated_card(monkeypatch, tmp_path):
+    monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID")
+    monkeypatch.delenv("OPENAI_API_KEY")
+    prior = {"agenda_briefing_status": "verified", "agenda_briefing": draft(),
+             "agenda_briefing_provenance": {"source_sha256": "old", "validation": "source-grounded"}}
+    path = tmp_path / "meetings.json"
+    path.write_text(json.dumps({"meetings": [{**CARD, "_previous_verified_editorial": prior}]}))
+    assert s.main(["--input", str(path), "--out", str(tmp_path)]) == 0
+    meta = json.loads(path.read_text(encoding="utf-8"))["meetings"][0]["agenda_briefing_provenance"]
+    assert meta["source_sha256"] == hashlib.sha256(SOURCE.encode()).hexdigest()
+    assert meta["method"] == "deterministic-source-extraction"
