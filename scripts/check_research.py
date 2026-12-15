@@ -30,11 +30,18 @@ def check(browser, width):
     payload = dict(schema=1, asOf="2026-12-15", areas={CO: dict(county, state="CO"), TX: dict(county, state="TX")},
                    meetings=[row], upcoming=[event], people={}, indexedAt="2026-12-15T18:00:00Z")
 
+    offline = False
+
     def route(request):
         url = request.request.url
-        if url in (SITE+"records.json",
-                   "https://raw.githubusercontent.com/jysc-curator/MeetingWatch/codex/meetingwatch-archive/research.json"):
+        if url == SITE+"records.json":
+            request.fulfill(json={**payload, "upcoming": [], "indexedAt": "2026-12-15T16:00:00Z"})
+            return
+        if url == "https://raw.githubusercontent.com/jysc-curator/MeetingWatch/codex/meetingwatch-archive/research.json":
             assert "referer" not in request.request.headers
+            if offline:
+                request.abort()
+                return
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
@@ -44,6 +51,14 @@ def check(browser, width):
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
 
     page.route("**/*", route)
+    page.goto(SITE+"?period=all")
+    page.wait_for_selector("article")
+    assert page.inner_text("#count") == "2 meetings" and page.is_hidden("#freshness")
+    offline = True
+    page.reload()
+    page.wait_for_selector("#freshness")
+    assert page.inner_text("#count") == "1 meeting" and "saved copy" in page.inner_text("#freshness")
+    offline = False
     page.goto(SITE+"?city=El+Paso+County&period=all&q=budget")
     click = page.click
     assert "El Paso County, CO" in page.inner_text("article h3")
@@ -69,6 +84,10 @@ def check(browser, width):
     payload["upcoming"].append(upcoming)
     refresh(21, 1)
     assert page.evaluate("window.notifications") == 1
+    offline = True
+    refresh(21, 1)
+    assert page.is_visible("#freshness") and page.locator("[data-notice]").count() == 1
+    offline = False
     page.reload()
     click("#alert-banner button")
     assert page.locator("[data-notice]").count() == 1

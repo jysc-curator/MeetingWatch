@@ -369,8 +369,18 @@ function bind() {
 }
 
 const archiveURL='https://raw.githubusercontent.com/jysc-curator/MeetingWatch/codex/meetingwatch-archive/research.json';
-async function loadIndex(refresh=false) {
-  for (const path of refresh?[archiveURL,'records.json']:['records.json',archiveURL]) {
+function showFreshness(backup) {
+  const checked=new Date(indexedAt).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
+  $('asof').textContent='· Feed updated '+checked+' (your time)';
+  const warning=$('freshness');
+  if (warning) {
+    warning.hidden=!backup;
+    warning.textContent=backup?'The latest archive is unavailable. Showing the saved copy from '+checked+' (your time). Check official calendars for changes.':'';
+  }
+}
+async function loadIndex() {
+  // Pages builds before the archive job. Its bundled index can be one cycle older.
+  for (const path of [archiveURL,'records.json']) {
     try {
       const response=await fetch(path,{cache:'no-cache',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
       if (!response.ok) continue;
@@ -379,7 +389,10 @@ async function loadIndex(refresh=false) {
       const version=Date.parse(payload.indexedAt||payload.asOf);
       if (!Number.isFinite(version)) continue;
       if (loaded && version<indexedAt) continue;
-      if (loaded && version===indexedAt && asOf===payload.asOf) return true;
+      if (loaded && version===indexedAt && asOf===payload.asOf) {
+        showFreshness(path!==archiveURL);
+        return true;
+      }
       const rows=[...payload.upcoming,...payload.meetings];
       if (!rows.every(m=>day(m.date) && /^[0-9a-f]{16}$/.test(m.id) &&
           Object.hasOwn(payload.areas,m.area) && Array.isArray(m.agendaItems) && Array.isArray(m.motions))) continue;
@@ -392,15 +405,16 @@ async function loadIndex(refresh=false) {
       asOf=payload.asOf;
       $('state-filter').hidden=states.length<2;
       $('state').innerHTML='<option value="">All states</option>'+states.map(st=>'<option>'+esc(st)+'</option>').join('');
-      $('asof').textContent='· Indexed '+stamp(asOf);
+      showFreshness(path!==archiveURL);
       loaded=true;
       return true;
     } catch { /* The published bundle can be one archive update behind. */ }
   }
+  if (loaded) showFreshness(true);
   return false;
 }
 async function init() {
-  if (!await loadIndex(hasWatches())) {
+  if (!await loadIndex()) {
     $('count').textContent='Archive unavailable';
     $('results').innerHTML='<p class="note">The archive could not load. <a href="">Retry</a> or <a href="../">visit live meetings</a>.</p>';
     return;

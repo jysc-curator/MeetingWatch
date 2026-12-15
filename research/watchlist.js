@@ -73,8 +73,7 @@ function updateBadge() {
     total+' new or updated '+(total===1?'match':'matches')+' in your watchlist '+icon('arrow')+'</button>':'';
 }
 function checkWatches() {
-  readWatches();
-  if (watchError || !watches.length) { updateBadge(); return; }
+  if (!hasWatches() || watchError) { updateBadge(); return; }
   const added=watches.reduce((n,w)=>n+(w.paused?0:compareWatch(w)),0);
   if (!persist() || !added) return;
   try {
@@ -144,7 +143,7 @@ async function refreshWatches(manual=false) {
   if (checking || !watches.length || (!manual && Date.now()-lastCheck<60000)) return;
   checking=true;
   if (manual) showWatches();
-  const before=indexedAt, ok=await loadIndex(true);
+  const before=indexedAt, ok=await loadIndex();
   checking=false;
   lastCheck=Date.now();
   if (ok) {
@@ -155,7 +154,8 @@ async function refreshWatches(manual=false) {
       $('query').value=draft;
     }
   }
-  if ($('detail').open && $('check-now')) showWatches(ok?'Checked the index dated '+stamp(asOf)+'.':'Could not refresh. Your saved searches are unchanged.');
+  if ($('detail').open && $('check-now')) showWatches(ok && $('freshness')?.hidden?
+    'Checked the index dated '+stamp(asOf)+'.':'The latest archive is unavailable. Showing previously saved records.');
 }
 function bindWatches() {
   $('save').onclick=saveDialog;
