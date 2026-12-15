@@ -41,6 +41,10 @@ def _static_briefing(meeting: Dict[str, Any]) -> str:
         if "cancel" in str(meeting.get("status") or "").lower():
             return '<p class="withheld">This meeting is marked canceled by the official source.</p>'
         status = meeting.get("agenda_briefing_status")
+        if status == "not-published" and meeting.get("stale_from_previous_run"):
+            return '<p class="empty-note">The schedule and agenda could not be rechecked. Confirm details with the city before attending.</p>'
+        if status == "source-unavailable":
+            return '<p class="empty-note">The agenda link is available, but MeetingWatch could not read the document.</p>'
         if status == "not-published":
             return '<p class="empty-note">Agenda not yet published; briefing will appear automatically.</p>'
         if status:
@@ -108,7 +112,21 @@ def _static_card(meeting: Dict[str, Any]) -> str:
     carried = provenance.get("freshness") == "carried-forward"
     extracted = provenance.get("method") == "deterministic-source-extraction"
     pending = meeting.get("agenda_briefing_status") == "not-published"
-    if canceled:
+    details = ""
+    if meeting.get("archive_url"):
+        link = _safe_url(meeting["archive_url"])
+        links.append(f'<a href="{link}">MyTown record</a>')
+        if copy_link := _safe_url(meeting.get("archive_pdf_url")):
+            links.append(f'<a href="{copy_link}">Archived PDF</a>')
+        if meeting.get("location"):
+            details = f'<div>{html.escape(meeting["location"])}</div>'
+        if meeting.get("timing_note"):
+            details += f'<div>{html.escape(meeting["timing_note"])}</div>'
+        if provenance.get("source_kind") == "mytown-agenda":
+            details += '<p class="empty-note">Briefing based on archived agenda text. Check the official source for revisions.</p>'
+    if meeting.get("stale_from_previous_run"):
+        status_text, status_class = "Schedule unconfirmed", "pending"
+    elif canceled:
         status_text, status_class = "Canceled", "withheld"
     elif verified:
         status_text, status_class = (
@@ -127,7 +145,7 @@ def _static_card(meeting: Dict[str, Any]) -> str:
         f'<h2>{city}</h2><div class="meeting-title">{title}</div>'
         f'<div class="meeting-links">{" · ".join(links)}</div></div>'
         f'<span class="status-pill {status_class}">{status_text}</span></div>'
-        f'{_static_briefing(meeting)}'
+        f'{details}{_static_briefing(meeting)}'
         '</article>'
     )
 
@@ -152,6 +170,18 @@ def build(data_dir: Path, output_dir: Path) -> Path:
         (meeting.get("agenda_briefing_provenance") or {}).get("generation_issue")
         for meeting in limited
     }
+    source_notice = ""
+    sources = current_raw.get("source_coverage", {}).get("sources", {}) if isinstance(current_raw, dict) else {}
+    for name, source in sources.items():
+        if source.get("scrape_status") in {"partial", "error"}:
+            retained = source.get("retained_count", 0)
+            message = f" {retained} previously listed meetings could not be rechecked." if retained else ""
+            source_notice += (
+                '<section class="service-notice schedule-notice" role="status">'
+                f'<strong>{html.escape(name)} schedule may be incomplete</strong>'
+                f'<p>New meetings, changes or cancellations may be missing.{message} '
+                'Check the official calendar before attending.</p></section>'
+            )
     editorial_notice = ""
     if limited:
         if "out-of-credit" in generation_issues:
@@ -205,16 +235,20 @@ main{max-width:1120px;margin:0 auto;padding:1.5rem 1rem 4rem}.statusbar{display:
 __EDITORIAL_NOTICE__
 <section class="controls" aria-label="Meeting filters"><label>View<select id="view"><option value="upcoming">Upcoming</option><option value="history">Past 60 days</option></select></label><label>Jurisdiction<select id="city"><option value="">All jurisdictions</option></select></label><label>Search<input id="search" type="search" placeholder="Search topics, amounts, places…"></label></section>
 <div id="results"></div><noscript><div class="static-list">__STATIC_CARDS__</div></noscript></main>
-<footer>MeetingWatch briefings are AI-assisted and automatically validated against official agenda text. Items failing source checks are withheld, not guessed.</footer>
+<footer>MeetingWatch briefings are AI-assisted and automatically validated against official agenda text. Items failing source checks are withheld, not guessed.<br>Archived Colorado Springs agenda text is adapted from <a href="https://mytown.theboringparts.com/city/coloradosprings/">MyTown</a> by Jacob Greene (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</footer>
 <script>
 (async()=>{const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const safe=u=>{try{const x=new URL(String(u||''),location.href);return ['http:','https:'].includes(x.protocol)?esc(x.href):''}catch{return''}};
 const [mr,hr]=await Promise.all([fetch('data/meetings.json',{cache:'no-store'}),fetch('data/history.json',{cache:'no-store'}).catch(()=>null)]);const md=await mr.json(),hd=hr?await hr.json():{meetings:[]};const all=Array.isArray(md)?md:(md.meetings||[]),hist=Array.isArray(hd)?hd:(hd.meetings||[]);const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Denver'});const upcoming=all.filter(m=>/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')&&m.date>=today).sort((a,b)=>(a.date+(a.start_time_local||'')).localeCompare(b.date+(b.start_time_local||'')));const historyItems=hist.filter(m=>/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')&&m.date<today).sort((a,b)=>(b.date+(b.start_time_local||'')).localeCompare(a.date+(a.start_time_local||'')));
 const view=document.querySelector('#view'),city=document.querySelector('#city'),search=document.querySelector('#search'),results=document.querySelector('#results');const known=__KNOWN_CITIES__;
 function dataset(){return view.value==='history'?historyItems:upcoming}function cities(){const selected=city.value,counts={};dataset().forEach(m=>{const c=(m.city||'').trim();if(c)counts[c]=(counts[c]||0)+1});city.innerHTML='<option value="">All jurisdictions</option>';[...new Set([...known,...Object.keys(counts)])].sort().forEach(c=>city.add(new Option(`${c} (${counts[c]||0})`,c)));city.value=[...city.options].some(o=>o.value===selected)?selected:''}
 function locator(item){const bits=[];if(item.agenda_item)bits.push(`Agenda item ${esc(item.agenda_item)}`);if(item.source_page)bits.push(`page ${Number(item.source_page)}`);return bits.join(' · ')}
-function briefing(m){const b=m.agenda_briefing||{},items=Array.isArray(b.items)?b.items:[];if(!items.length){if(/cancel/i.test(m.status||''))return'<p class="withheld">This meeting is marked canceled by the official source.</p>';if(m.agenda_briefing_status==='not-published')return'<p class="empty-note">Agenda not yet published; briefing will appear automatically.</p>';if(m.agenda_briefing_status)return'<p class="withheld">Briefing withheld because automated source checks did not pass.</p>';const old=Array.isArray(m.agenda_summary)?m.agenda_summary:[];return old.length?'<ul>'+old.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}const provenance=m.agenda_briefing_provenance||{},carried=provenance.freshness==='carried-forward',extracted=provenance.method==='deterministic-source-extraction';const notice=carried?'<p class="empty-note">Showing the last evidence-checked briefing; the official agenda was temporarily unavailable during the latest check.</p>':extracted?'<p class="empty-note">AI editorial generation is temporarily unavailable; showing evidence-checked actions extracted directly from the official agenda.</p>':'';
+function briefing(m){const b=m.agenda_briefing||{},items=Array.isArray(b.items)?b.items:[];if(!items.length){if(/cancel/i.test(m.status||''))return'<p class="withheld">This meeting is marked canceled by the official source.</p>';if(m.stale_from_previous_run&&m.agenda_briefing_status==='not-published')return'<p class="empty-note">The schedule and agenda could not be rechecked. Confirm details with the city before attending.</p>';if(m.agenda_briefing_status==='source-unavailable')return'<p class="empty-note">The agenda link is available, but MeetingWatch could not read the document.</p>';if(m.agenda_briefing_status==='not-published')return'<p class="empty-note">Agenda not yet published; briefing will appear automatically.</p>';if(m.agenda_briefing_status)return'<p class="withheld">Briefing withheld because automated source checks did not pass.</p>';const old=Array.isArray(m.agenda_summary)?m.agenda_summary:[];return old.length?'<ul>'+old.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}const provenance=m.agenda_briefing_provenance||{},carried=provenance.freshness==='carried-forward',extracted=provenance.method==='deterministic-source-extraction';const notice=carried?'<p class="empty-note">Showing the last evidence-checked briefing; the official agenda was temporarily unavailable during the latest check.</p>':extracted?'<p class="empty-note">AI editorial generation is temporarily unavailable; showing evidence-checked actions extracted directly from the official agenda.</p>':'';
 const agenda=safe(m.agenda_view_url||m.agenda_url);const stories=items.map(i=>{const facts=(i.key_facts||[]).map(f=>`<span>${esc(f)}</span>`).join('');const evidence=i.evidence?`<details class="evidence"><summary>Source evidence</summary><blockquote>${esc(i.evidence)}</blockquote><div class="locator">${locator(i)}${agenda?` · <a href="${agenda}" target="_blank" rel="noopener">Official agenda</a>`:''}</div></details>`:'';return`<li class="story ${i.priority==='top'?'top':''}"><div class="story-label">${esc(i.priority||'notable')} · ${esc((i.category||'other').replace('-',' '))}</div><h3>${esc(i.headline)}</h3><p>${esc(i.action)}</p>${i.why_it_matters?`<p class="why"><strong>Why it matters:</strong> ${esc(i.why_it_matters)}</p>`:''}${facts?`<div class="facts">${facts}</div>`:''}${evidence}</li>`}).join('');const routine=(b.routine_items||[]);return`${notice}${b.overview?`<p class="overview">${esc(b.overview)}</p>`:''}<ol class="stories">${stories}</ol>${routine.length?`<details class="routine"><summary>Routine items (${routine.length})</summary><ul>${routine.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}`}
-function card(m){const agenda=safe(m.agenda_view_url||m.agenda_url),source=safe(m.source||m.url),verified=m.agenda_briefing_status==='verified',pending=m.agenda_briefing_status==='not-published',canceled=/cancel/i.test(m.status||''),provenance=m.agenda_briefing_provenance||{},carried=provenance.freshness==='carried-forward',extracted=provenance.method==='deterministic-source-extraction';const status=canceled?'Canceled':verified?(carried?'Previously evidence-checked':extracted?'Source-extracted':'Evidence-checked'):pending?'Scheduled · Agenda pending':'Briefing withheld';const statusClass=canceled?'withheld':verified?((carried||extracted)?'pending':''):pending?'pending':'withheld';const links=[agenda?`<a href="${agenda}" target="_blank" rel="noopener">Agenda</a>`:'',source?`<a href="${source}" target="_blank" rel="noopener">Official source</a>`:''].filter(Boolean).join(' · ');return`<article class="meeting-card"><div class="meeting-head"><div><div class="eyebrow">${esc(m.date||'')}${m.start_time_local?' · '+esc(m.start_time_local):''}</div><h2>${esc(m.city||m.city_or_body||'Meeting')}</h2><div class="meeting-title">${esc(m.title||m.meeting_type||'Public meeting')}</div><div class="meeting-links">${links}</div></div><span class="status-pill ${statusClass}">${status}</span></div>${briefing(m)}</article>`}
+function card(m){const agenda=safe(m.agenda_view_url||m.agenda_url),source=safe(m.source||m.url),verified=m.agenda_briefing_status==='verified',pending=m.agenda_briefing_status==='not-published',canceled=/cancel/i.test(m.status||''),provenance=m.agenda_briefing_provenance||{},carried=provenance.freshness==='carried-forward',extracted=provenance.method==='deterministic-source-extraction';const status=m.stale_from_previous_run?'Schedule unconfirmed':canceled?'Canceled':verified?(carried?'Previously evidence-checked':extracted?'Source-extracted':'Evidence-checked'):pending?'Scheduled · Agenda pending':'Briefing withheld';const statusClass=m.stale_from_previous_run?'pending':canceled?'withheld':verified?((carried||extracted)?'pending':''):pending?'pending':'withheld';const archive=m.archive_url&&safe(m.archive_url);
+const archived=provenance.source_kind==='mytown-agenda';
+const details=archive?[(m.location?`<div>${esc(m.location)}</div>`:''),(m.timing_note?`<div>${esc(m.timing_note)}</div>`:''),archived?'<p class="empty-note">Briefing based on archived agenda text. Check the official source for revisions.</p>':''].join(''):'';
+const copyLink=m.archive_pdf_url&&safe(m.archive_pdf_url);
+const links=[copyLink?`<a href="${copyLink}" target="_blank" rel="noopener">Archived PDF</a>`:'',archive?`<a href="${archive}" target="_blank" rel="noopener">MyTown record</a>`:'',agenda?`<a href="${agenda}" target="_blank" rel="noopener">Agenda</a>`:'',source?`<a href="${source}" target="_blank" rel="noopener">Official source</a>`:''].filter(Boolean).join(' · ');return`<article class="meeting-card"><div class="meeting-head"><div><div class="eyebrow">${esc(m.date||'')}${m.start_time_local?' · '+esc(m.start_time_local):''}</div><h2>${esc(m.city||m.city_or_body||'Meeting')}</h2><div class="meeting-title">${esc(m.title||m.meeting_type||'Public meeting')}</div><div class="meeting-links">${links}</div></div><span class="status-pill ${statusClass}">${status}</span></div>${details}${briefing(m)}</article>`}
 function render(){const c=city.value,q=search.value.trim().toLowerCase();const shown=dataset().filter(m=>(!c||m.city===c)&&(!q||JSON.stringify(m).toLowerCase().includes(q)));results.innerHTML=shown.length?shown.map(card).join(''):'<div class="empty">No meetings match these filters.</div>';const u=new URL(location.href);u.searchParams.set('view',view.value);c?u.searchParams.set('city',c):u.searchParams.delete('city');q?u.searchParams.set('q',q):u.searchParams.delete('q');history.replaceState({},'',u)}
 const u=new URL(location.href);view.value=['upcoming','history'].includes(u.searchParams.get('view'))?u.searchParams.get('view'):'upcoming';cities();city.value=u.searchParams.get('city')||'';search.value=u.searchParams.get('q')||'';view.onchange=()=>{cities();render()};city.onchange=render;search.oninput=render;const stamp=document.querySelector('.run-meta').dataset.runTs,ms=Date.parse(stamp);if(Number.isFinite(ms)){const h=Math.floor((Date.now()-ms)/36e5);document.querySelector('#freshness').textContent=h<1?'· updated within the hour':h<24?`· ${h} hours ago`:`· ${Math.floor(h/24)} days ago`}render()})();
 </script></body></html>'''
@@ -224,7 +258,7 @@ const u=new URL(location.href);view.value=['upcoming','history'].includes(u.sear
         .replace("__VERIFIED__", str(verified))
         .replace("__GENERATED__", html.escape(generated, quote=True))
         .replace("__CHECKED__", html.escape(checked))
-        .replace("__EDITORIAL_NOTICE__", editorial_notice)
+        .replace("__EDITORIAL_NOTICE__", source_notice + editorial_notice)
         .replace("__STATIC_CARDS__", static_cards)
         .replace("__KNOWN_CITIES__", json.dumps(KNOWN_CITIES))
     )

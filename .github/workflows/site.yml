@@ -71,8 +71,11 @@ jobs:
       - name: Seed prior published datasets
         run: |
           mkdir -p data
-          curl -fsSL "https://jysc-curator.github.io/MeetingWatch/data/meetings.json" -o data/meetings.json || true
-          curl -fsSL "https://jysc-curator.github.io/MeetingWatch/data/history.json" -o data/history.json || true
+          # A partial calendar must never replace the site without its retained dates.
+          for feed in meetings history; do
+            curl --retry 3 -fsSL "https://jysc-curator.github.io/MeetingWatch/data/$feed.json" -o "data/$feed.json"
+          done
+          python -c 'import json,sys; assert all(isinstance(json.load(open(path))["meetings"], list) for path in sys.argv[1:])' data/meetings.json data/history.json
 
       - name: Run scrapers
         env:

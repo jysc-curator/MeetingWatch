@@ -10,8 +10,8 @@ from pathlib import Path
 
 def _table(coverage: dict) -> str:
     lines = [
-        "| Source | Scrape | Cards | Agendas | Pending | Scheduled through |",
-        "|---|---:|---:|---:|---:|---|",
+        "| Source | Scrape | Cards | Agendas | Pending | Scheduled through | Retained | Archive | Incomplete runs |",
+        "|---|---:|---:|---:|---:|---|---:|---:|---:|",
     ]
     for city, item in sorted((coverage.get("sources") or {}).items()):
         lines.append(
@@ -19,7 +19,9 @@ def _table(coverage: dict) -> str:
             f"{item.get('published_card_count', 0)} | "
             f"{item.get('agenda_published_count', 0)} | "
             f"{item.get('agenda_pending_count', 0)} | "
-            f"{item.get('scheduled_through') or '—'} |"
+            f"{item.get('scheduled_through') or '—'} | "
+            f"{item.get('retained_count', 0)} | {item.get('archive_count', 0)} | "
+            f"{item.get('consecutive_incomplete_runs', 0)} |"
         )
     return "\n".join(lines)
 
@@ -39,8 +41,13 @@ def main() -> int:
 
     messages = list(coverage.get("warnings") or [])
     for city, item in (coverage.get("sources") or {}).items():
-        if item.get("scrape_status") == "error":
-            messages.append(f"{city}: scraper raised an error")
+        if item.get("scrape_status") in {"error", "partial"}:
+            count = item.get("consecutive_incomplete_runs", 1)
+            message = (f"{city} schedule incomplete for {count} consecutive run(s). "
+                       f"{item.get('retained_count', 0)} prior listings retained.")
+            if count >= 2:
+                print(f"::error title=Persistent source outage::{message}")
+            messages.append(message)
 
     for message in dict.fromkeys(messages):
         print(f"::warning title=Source schedule coverage::{message}")

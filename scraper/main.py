@@ -129,7 +129,8 @@ def _source_regression_warnings(
 
 
 def _build_source_coverage(
-    *, meetings: list[dict], scrape_status: dict[str, dict], warnings: list[str]
+    *, meetings: list[dict], scrape_status: dict[str, dict], warnings: list[str],
+    previous_sources=None, checked_at=None,
 ) -> dict:
     """Publish a machine-readable audit of each source's observed schedule horizon."""
     sources = {}
@@ -146,8 +147,15 @@ def _build_source_coverage(
         )
         agenda_count = sum(bool(meeting.get("agenda_url")) for meeting in city_meetings)
         status = scrape_status.get(city, {"status": "not-run", "discovered": 0})
+        prior = (previous_sources or {}).get(city, {})
+        incomplete = status.get("status") in {"partial", "error"}
+        prior_runs = prior.get("consecutive_incomplete_runs", int(prior.get("scrape_status") == "error"))
         sources[city] = {
             "scrape_status": status.get("status", "not-run"),
+            "consecutive_incomplete_runs": prior_runs + 1 if incomplete else 0,
+            "last_complete_utc": checked_at if status.get("status") == "ok" else prior.get("last_complete_utc"),
+            "retained_count": sum(bool(m.get("stale_from_previous_run")) for m in city_meetings),
+            "archive_count": sum(bool(m.get("archive_revision")) for m in city_meetings),
             "fresh_records_discovered": int(status.get("discovered") or 0),
             "published_card_count": len(city_meetings),
             "agenda_published_count": agenda_count,
@@ -275,11 +283,11 @@ def _preserve_upcoming_on_scrape_errors(
     today,
     horizon_days: int = SCHEDULE_HORIZON_DAYS,
 ) -> list[dict]:
-    """Carry forward published meetings when their source explicitly failed."""
+    """Keep unmatched published dates during an incomplete or failed refresh."""
     failed_cities = {
         city.strip().lower()
         for city, status in scrape_status.items()
-        if status.get("status") == "error"
+        if status.get("status") in {"error", "partial"}
     }
     if not failed_cities:
         return new_active
@@ -298,7 +306,8 @@ def _preserve_upcoming_on_scrape_errors(
             continue
         preserved = dict(meeting)
         preserved["stale_from_previous_run"] = True
-        preserved["stale_reason"] = "source scrape failed"
+        partial = scrape_status.get(meeting.get("city"), {}).get("status") == "partial"
+        preserved["stale_reason"] = "source refresh incomplete" if partial else "source scrape failed"
         carried.append(preserved)
 
     return new_active + carried
@@ -324,9 +333,10 @@ def run():
     )
     for city, label, scraper in scrapers:
         try:
-            discovered = scraper()
+            status = {"status": "ok"}
+            discovered = scraper(coverage=status) if scraper is parse_legistar else scraper()
             meetings.extend(discovered)
-            scrape_status[city] = {"status": "ok", "discovered": len(discovered)}
+            scrape_status[city] = {**status, "discovered": len(discovered)}
         except Exception as exc:
             print(f"{label} error:", exc)
             scrape_status[city] = {"status": "error", "discovered": 0}
@@ -343,6 +353,10 @@ def run():
     cutoff_date = today_mt.fromordinal(today_mt.toordinal() - RETENTION_DAYS)
 
     previous_active = _load_meetings(out_path)
+    previous_sources = {}
+    if previous_active:
+        prior = json.loads(out_path.read_text(encoding="utf-8"))
+        previous_sources = prior.get("source_coverage", {}).get("sources", {})
     existing_history = _load_history(history_path)
 
     active_from_new, expired_from_new = _split_active_and_expired(meetings, today_mt)
@@ -373,6 +387,15 @@ def run():
     history_combined = existing_history + expired_from_previous + expired_from_new
     history_deduped = _dedupe_keep_latest(history_combined)
     history_kept = _apply_retention(history_deduped, cutoff_date, today_mt)
+    if scrape_status["Colorado Springs"]["status"] != "ok":
+        from .springs_archive import recover_recent
+        try:
+            recover_recent(history_kept, today_mt)
+        except Exception as exc:
+            print(f"Colorado Springs history recovery unavailable ({type(exc).__name__})")
+    # A later document outage must not erase an already checked archived card.
+    springs_history = [m for m in history_kept if m.get("city") == "Colorado Springs"]
+    _attach_previous_verified_editorial(springs_history, springs_history)
     history_kept.sort(key=lambda m: (str(m.get("date") or ""), str(m.get("city") or ""), str(m.get("meeting_type") or "")), reverse=True)
 
     active_deduped = _dedupe_keep_latest(active_from_new)
@@ -388,6 +411,8 @@ def run():
             meetings=active_deduped,
             scrape_status=scrape_status,
             warnings=coverage_warnings,
+            previous_sources=previous_sources,
+            checked_at=generated_at_utc,
         ),
         "meetings": active_deduped,
     }

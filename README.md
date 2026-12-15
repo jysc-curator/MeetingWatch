@@ -138,3 +138,11 @@ Expected outputs include:
 - Deploy validation fails when active data is stale, contains past/invalid dates, overlaps history, or violates retention.
 
 ---
+
+## Colorado Springs schedule recovery
+
+The Legistar events API and expanded city calendar run independently. When the expanded calendar fails, MeetingWatch also checks the Colorado Springs listing and public API from [MyTown](https://mytown.theboringparts.com/city/coloradosprings/). Previously published dates remain visible with a warning until the schedule can be rechecked. A partial refresh cannot establish that a meeting was removed.
+
+The city's PDF has priority. If it is inaccessible, the reader can use the raw agenda from [Jacob Greene's MyTown open dataset](https://huggingface.co/datasets/jazzypajamas/mytown-local-gov-meetings) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The reader checks the city, body, date, time, official PDF link and numbered pages. It reads selected Parquet columns through bounded HTTP range requests and caches matched text by dataset revision and meeting ID. The same checks apply to unavailable agenda cards from the preceding 14 days. The site identifies archived documents and links to their sources.
+
+The Actions schedule report counts retained listings and consecutive incomplete runs. A second consecutive incomplete refresh creates a persistent outage error annotation while unaffected jurisdictions continue publishing. A successful expanded calendar resets the count.

@@ -138,7 +138,7 @@ def _validate_source_coverage(payload: dict, *, today_denver: date) -> list[str]
         if not isinstance(item, dict):
             errors.append(f"meetings.json: source_coverage is missing {city}")
             continue
-        if item.get("scrape_status") not in {"ok", "error", "not-run"}:
+        if item.get("scrape_status") not in {"ok", "partial", "error", "not-run"}:
             errors.append(f"meetings.json: source_coverage has invalid status for {city}")
 
         city_meetings = [
