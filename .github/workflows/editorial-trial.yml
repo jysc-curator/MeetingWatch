@@ -5,7 +5,7 @@ on:
       provider:
         type: choice
         required: true
-        options: [cloudflare, openai, extract]
+        options: [cloudflare, openai, extract, combined]
   push:
     branches: [codex/meetingwatch-provider-trial]
 
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      PROVIDER: ${{ inputs.provider || 'cloudflare' }}
+      PROVIDER: ${{ inputs.provider || 'combined' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,16 +31,11 @@ jobs:
       - run: python -m pytest tests -q
       - name: Generate test briefings without publishing
         env:
-          OPENAI_API_KEY: ${{ env.PROVIDER == 'openai' && secrets.OPENAI_API_KEY || '' }}
-          CLOUDFLARE_API_TOKEN: ${{ env.PROVIDER == 'cloudflare' && secrets.CLOUDFLARE_API_TOKEN || '' }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ env.PROVIDER == 'cloudflare' && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
+          OPENAI_API_KEY: ${{ (env.PROVIDER == 'openai' || env.PROVIDER == 'combined') && secrets.OPENAI_API_KEY || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ (env.PROVIDER == 'cloudflare' || env.PROVIDER == 'combined') && secrets.CLOUDFLARE_API_TOKEN || '' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ (env.PROVIDER == 'cloudflare' || env.PROVIDER == 'combined') && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
           ENABLE_OPENAI_FALLBACK: ${{ vars.ENABLE_OPENAI_FALLBACK }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == push && "$PROVIDER" == cloudflare && ( -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CLOUDFLARE_API_TOKEN" ) ]]; then
-            echo "::warning::Cloudflare trial pending. Add the two Workers AI secrets and rerun this job."
-            exit 0
-          fi
-          python -m scripts.trial_editorial "$PROVIDER"
+        run: python -m scripts.trial_editorial "$PROVIDER"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

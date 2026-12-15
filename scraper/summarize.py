@@ -506,7 +506,8 @@ def _reverses_transfer(text: str, evidence: str) -> bool:
 def _unsupported_overview_count(overview: str, evidence: str) -> bool:
     # Don't infer counts of actions involving a named entity from unrelated
     # mentions of its name. Require the counted phrase in the source itself.
-    for match in re.finditer(r"\b(?i:two|three|four|five|six|seven|eight|[2-8])\s+[A-Z][\w’']+(?:\s+\w+){0,2}", overview):
+    pattern = r"\b(?i:two|three|four|five|six|seven|eight|[2-8])\s+(?:[A-Z][\w’']+|(?:separate\s+)?\$[\d,.]+)(?:\s+\w+){0,2}"
+    for match in re.finditer(pattern, overview):
         if _evidence_key(match.group()) not in _evidence_key(evidence):
             return True
     return False
@@ -520,6 +521,7 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
     if not overview:
         errors.append("briefing overview is empty")
     source_evidence_key = _evidence_key(source)
+    discussion_only = "no decisions will be made" in source_evidence_key
     items: List[Dict[str, Any]] = []
     seen = set()
 
@@ -569,6 +571,23 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
             item["source_page"] = None
         fields = [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
         generated_claims = " ".join(fields)
+        if discussion_only and not re.search(r"\b(?:discuss|review|informal|non.action)", item["action"], re.I):
+            errors.append(f"item {index + 1} must describe discussion only, with no decision")
+            continue
+        if re.search(r"\breview of\b", item["evidence"], re.I) and re.search(
+            r"\b(?:appointing|will appoint|will approve)\b", generated_claims, re.I
+        ):
+            errors.append(f"item {index + 1} turns a review into an appointment or approval")
+            continue
+        if re.search(r"\b(?:approv(?:e|al of|ing) (?:the )?minutes|monthly reports?)\b",
+                     item["headline"], re.I):
+            errors.append(f"item {index + 1} is routine and should be omitted")
+            continue
+        if len(item["agenda_item"] or "") > 50:
+            # Some providers copy the entire agenda passage into the locator.
+            locator = re.match(r"(?:Resolution|Ordinance) No\. [\w-]+|[A-Z]*\d+(?:\.\w+)*\b",
+                               item["agenda_item"], re.I)
+            item["agenda_item"] = locator.group() if locator else None
         if any(_asserts_outcome(field, item["evidence"]) for field in fields):
             errors.append(f"item {index + 1} reports an unsupported outcome; describe the proposal")
             continue
@@ -629,7 +648,7 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
 
 def _coverage_warnings(briefing: Dict[str, Any], source: str) -> List[str]:
     """Flag major source amounts absent from otherwise safe editorial stories."""
-    editorial_fields: List[str] = [str(briefing.get("overview") or "")]
+    editorial_fields: List[str] = []
     for item in briefing.get("items") or []:
         editorial_fields.extend(
             [
@@ -644,7 +663,21 @@ def _coverage_warnings(briefing: Dict[str, Any], source: str) -> List[str]:
         amount for amount in _coverage_amounts(source)
         if _normal_money(amount) not in _normal_money(rendered)
     ]
-    return ["editorial coverage targets omitted: " + ", ".join(missing)] if missing else []
+    warnings = ["editorial coverage targets omitted: " + ", ".join(missing)] if missing else []
+    items = briefing.get("items") or []
+    if len(items) < MAX_BULLETS:
+        # Large dollar figures can crowd out major decisions with no listed price.
+        selected = " ".join(item["evidence"] for item in items)
+        topics = {
+            "annual appropriations or budget adoption": r"annual appropriation bill|adopt(?:ion of|ing)? (?:the )?(?:\d{4} )?budget",
+            "utility rates": r"(?:gas|electric|water|sewer) (?:delivery charge|rate)|rates for (?:electric|water|sewer)",
+            "tax levy": r"(?:mill|property.tax) levy",
+        }
+        flat_source = _normalize_ws(source)
+        for topic, pattern in topics.items():
+            if re.search(pattern, flat_source, re.I) and not re.search(pattern, selected, re.I):
+                warnings.append(f"include the agenda item on {topic} with its own evidence")
+    return warnings
 
 
 def _has_editorial_candidates(source: str) -> bool:
@@ -774,8 +807,13 @@ def _request_text(
     coverage_amounts = _coverage_amounts(source)
     return (
         "Create the editorial briefing from the agenda below.\n"
-        "Use 'will consider' for proposals. Do not predict approval, even in headlines. "
-        "Separate utility actions. Omit counts of actions from the overview. "
+        "Write short descriptive headlines. Use complete sentences with the council or board "
+        "as subject for actions. Never predict approval. Keep reviews and informal discussions "
+        "distinct from votes or appointments. Omit minutes, generic reports and logistics. "
+        "Only use a short identifier in agenda_item, otherwise null. "
+        "Cover budget adoption, appropriations, tax levies and separate utility rate hearings "
+        "even when they lack dollar figures. Never round dollar amounts in any field. "
+        "Omit counts of actions from the overview. "
         "Preserve transfer direction in every field, especially the headline.\n"
         + (f"A prior draft failed validation. Correct these issues: {correction}\n" if correction else "")
         + (

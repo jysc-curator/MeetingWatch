@@ -1,4 +1,4 @@
-"""Compare a single provider against fixed public agendas without publishing or using caches."""
+"""Test providers against fixed public agendas without publishing or using caches."""
 from __future__ import annotations
 
 import argparse
@@ -11,11 +11,12 @@ from scraper import summarize as s
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("provider", choices=["cloudflare", "openai", "extract"])
+    parser.add_argument("provider", choices=["cloudflare", "openai", "extract", "combined"])
     parser.add_argument("--limit", type=int, choices=range(1, 9), default=8)
     args = parser.parse_args()
-    model = {"cloudflare": s.CF_MODEL, "openai": s.DEFAULT_MODEL, "extract": None}[args.provider]
-    if model and model not in s._configured_models():
+    models = {"cloudflare": [s.CF_MODEL], "openai": [s.DEFAULT_MODEL], "extract": [],
+              "combined": [s.CF_MODEL, s.DEFAULT_MODEL]}[args.provider]
+    if not set(models).issubset(s._configured_models()):
         print(f"::error::{args.provider} is not configured for this run")
         return 2
 
@@ -27,13 +28,13 @@ def main() -> int:
         if not source or hashlib.sha256(source.encode()).hexdigest() != case["sha256"]:
             print(f"::warning::{case['city']} agenda unavailable or changed")
             continue
-        if model:
-            briefing, _, _, attempts, warnings, issue = s._generate(source, [model])
+        if models:
+            briefing, model, _, attempts, warnings, issue = s._generate(source, models)
         else:
             briefing, warnings = s._deterministic_briefing(source)
-            issue, attempts = "", 0
+            model, issue, attempts = None, "", 0
         count = len(briefing.get("items", []))
-        print(f"{case['city']} {case['date']} {count} stories, {attempts} attempts, "
+        print(f"{case['city']} {case['date']} {model} {count} stories, {attempts} attempts, "
               f"{len(warnings)} warnings, {issue or 'ok'}", flush=True)
         rows.append(dict(case=case, model=model, briefing=briefing, attempts=attempts,
                          warnings=warnings, issue=issue))

@@ -171,3 +171,39 @@ def test_current_extraction_replaces_outdated_card(monkeypatch, tmp_path):
     meta = json.loads(path.read_text(encoding="utf-8"))["meetings"][0]["agenda_briefing_provenance"]
     assert meta["source_sha256"] == hashlib.sha256(SOURCE.encode()).hexdigest()
     assert meta["method"] == "deterministic-source-extraction"
+
+
+def test_missing_hearings_trigger_correction_then_luna():
+    extra = "Public hearing on gas delivery charges and the annual appropriation bill."
+    source = SOURCE + "\n\n" + extra
+    complete = draft()
+    complete["items"].append(dict(complete["items"][0], headline="Gas delivery charges",
+                                   action="The council will hold a hearing on gas delivery charges.",
+                                   evidence=extra))
+    s._call_openai.return_value = (complete, "responses-json-schema")
+    result, model, _, attempts, warnings, _ = s._generate(source, s._configured_models())
+    assert model == "gpt-6-luna" and attempts == 3
+    assert len(result["items"]) == 2 and not warnings
+    correction = s.requests.post.call_args.kwargs["json"]["messages"][1]["content"]
+    assert "utility rates" in correction and "annual appropriations" in correction
+
+
+def test_discussion_only_and_review_are_not_votes():
+    raw = draft()
+    source = "No decisions will be made.\n" + SOURCE
+    assert not s._validate_briefing(raw, source)[0]["items"]
+    raw["items"][0]["action"] = "Council will discuss a $125,000.01 road repair grant."
+    assert not s._validate_briefing(raw, source)[1]
+    review = "Review of liaison appointments to advisory boards"
+    raw["items"][0].update(headline="Council will consider appointing new members",
+                           action=review, evidence=review)
+    assert not s._validate_briefing(raw, review)[0]["items"]
+
+
+def test_no_routine_padding_or_invented_count_of_transfers():
+    raw = draft()
+    raw["overview"] = "Council will consider two separate $125,000.01 transfers."
+    result, errors = s._validate_briefing(raw, SOURCE)
+    assert errors and "two separate" not in result["overview"]
+    raw["items"][0]["headline"] = "Council will consider approving the minutes"
+    assert not s._validate_briefing(raw, SOURCE)[0]["items"]
