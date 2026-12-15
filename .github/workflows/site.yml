@@ -175,6 +175,20 @@ jobs:
           python scripts/build_site.py --data-dir data --output-dir _site
           cp demo.html _site/demo.html
 
+      - name: Include the separate Research preview
+        run: |
+          cp -R research _site/research
+          # Only public JSON goes to Pages. The preview can also load the archive
+          # branch directly if a temporary network error prevents bundling it.
+          if curl -fsSL --retry 2 --max-time 20 \
+            'https://raw.githubusercontent.com/jysc-curator/MeetingWatch/codex/meetingwatch-archive/research.json' \
+            -o "$RUNNER_TEMP/research.json" && \
+            python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"] == 1 and d["meetings"]' "$RUNNER_TEMP/research.json"; then
+            cp "$RUNNER_TEMP/research.json" _site/research/records.json
+          else
+            echo "::warning::Using the Research archive branch directly"
+          fi
+
       - name: Sanity-check published files
         run: |
           test -s _site/index.html

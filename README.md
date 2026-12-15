@@ -161,6 +161,17 @@ The archive appends significant changes, keeps historical evidence and processes
 
 To replay a pair of feeds against a **copy** of the SQLite file, use `python -m scripts.archive_history --db copy.sqlite --require-existing --data data`. The optional `--minutes 4` reads official documents. A push with `[no-paid-ai]` in the head commit message disables the OpenAI fallback for that deployment only.
 
+## Research preview
+
+[MeetingWatch Research](https://jysc-curator.github.io/MeetingWatch/research/) is a separate public preview. The main site keeps its original links and filters. The preview requests no search indexing, but anyone with the link can open it. The browser handles searches, and the URL includes the query, dates, jurisdiction, view and selected meeting. Avoid putting confidential information in a shareable URL.
+
+- Start with the [Salida ordinance timeline](https://jysc-curator.github.io/MeetingWatch/research/?q=Ordinance+2026-19&city=Salida&view=timeline). Search results show source excerpts, with proposed agenda actions and recorded motions labeled separately. Same-topic mentions may concern different cases. Confirm the underlying action against the official records before reporting.
+- Coverage counts meetings with searchable excerpts. Older records can have just a schedule or document link. The public cards still use a 60-day window. The historical index covers past dates only.
+- The archive job updates SQLite after a successful deployment, then refreshes `research.json` on the archive branch. It can read up to five recent public CivicClerk agenda streams per run, with a PDF fallback. No model, user accounts, telemetry or paid services are involved in indexing or searching. Pages bundles the last completed index on the next deployment, so the preview can lag by one cycle. The archive branch also supplies a backup copy if bundling fails.
+- The initial backfill used dated official agenda streams and readable municipal PDFs. Store local source text in `<cache>/<city>/<fileId>.txt` for CivicClerk or `<cache>/<sha256-of-agenda-url>.txt` elsewhere. Use `python -m scripts.research --db copy.sqlite --output research/records.json --cache <cache>` with a copy of the archive. Omit `--cache` to export existing records. Generated JSON belongs on the data branch. Serve the repository locally and visit `/research/` to test. Use `python -m pytest tests -q` for regression tests.
+
+The tag [pre-phase2-20261215](https://github.com/jysc-curator/MeetingWatch/tree/pre-phase2-20261215) records the last Phase 1 code. Revert the preview release commit on main to remove the preview from the next Pages deployment. Existing published records remain in the archive. The last Phase 1 database is at [30af001](https://github.com/jysc-curator/MeetingWatch/tree/30af001). Keep later meeting records when restoring or changing the index.
+
 ## Phase 1 rollback
 
 1. For immediate restoration go to [Restore pre-Phase 1 site snapshot](https://github.com/jysc-curator/MeetingWatch/actions/workflows/restore-site.yml) and select **Run workflow** on main. This publishes the saved December 15, 2026 files at the same address without scraping or calling models. It also restores the old incorrect Pueblo times. The next regular site deployment will replace this snapshot. Disable **Scrape Build Deploy** temporarily if the snapshot must remain online.

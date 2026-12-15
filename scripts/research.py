@@ -1,0 +1,291 @@
+"""Build the read-only research preview from public, dated records. No inference APIs."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+from pathlib import Path
+import re
+import sqlite3
+from urllib.parse import urlsplit
+
+import requests
+
+from scraper import civic
+from scraper.utils import now_mt
+from scripts.archive_history import fetch_minutes
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS research_agendas(
+    meeting_key TEXT, meeting_date TEXT, session TEXT, agenda_url TEXT, source_sha256 TEXT,
+    indexed_utc TEXT, excerpts TEXT,
+    PRIMARY KEY(meeting_key,meeting_date,session,agenda_url)
+);
+"""
+SOURCES = {
+    "El Paso County": "www.agendasuite.org",
+    "Alamosa": "cityofalamosa.community.diligentoneplatform.com",
+    "Trinidad": "cms2.revize.com",
+}
+
+
+def digest(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def normalize(text):
+    return " ".join(text.split())
+
+
+def cover_matches(row, text):
+    """Confirm document identity. A calendar time can differ from a relative start."""
+    city, day, session = row["city"], row["meeting_date"], row["session"]
+    cover = normalize(text[:950])
+    stamp = re.search(r"\b([A-Za-z]+ \d{1,2}, \d{4})\b", cover)
+    if not stamp:
+        return False
+    try:
+        if datetime.strptime(stamp[1], "%B %d, %Y").date().isoformat() != day:
+            return False
+    except ValueError:
+        return False
+    title = cover[:stamp.start()].lower()
+    if re.search(r"\bcancell?ed\b|\bminutes\b", title):
+        return False
+    if city in civic.HOSTS:
+        if not civic.file_id(city, row["agenda_url"]) or civic.kind(city, title) != session:
+            return False
+        if "executive committee" in title:
+            return False
+        if ("city hall place" if city == "Pueblo" else "salida") not in title:
+            return False
+        if re.search(r"\bminutes\b", cover[stamp.end():stamp.end()+65], re.I):
+            return False
+    else:
+        host = urlsplit(row["agenda_url"])
+        if host.scheme != "https" or host.netloc != SOURCES.get(city):
+            return False
+        if city == "El Paso County":
+            if "board of county commissioners" not in title or "colorado springs" not in cover.lower():
+                return False
+        elif city.lower() not in title or "city council" not in title:
+            return False
+    tail = cover[stamp.end():].upper().replace(".", "")
+    if re.match(r"^[, \-]*IMMEDIAT\w* FOLLOWING", tail):
+        return city in {"Salida", "El Paso County"} and "work session" not in title
+    clock = re.match(r"^[, \-–]*(?:AT )?(\d{1,2}:\d\d) ?([AP]M)\b", tail)
+    return bool(clock and (clock[1] + " " + clock[2]).lstrip("0") ==
+                (row["scheduled_time"] or "").upper().lstrip("0"))
+
+
+# Extract numbered agenda entries up to the next entry or heading. Keep the
+# source words, including proposed actions. Exclude registration and contact details.
+SALIDA_BREAK = re.compile(
+    r"^(?:adjourn\b|individuals with disabilities|citizen comment|councilors?, mayor|"
+    r"council reports?|mayor report|(?:un)?finished business|new business|"
+    r"joint city council|consent agenda|discussion items|department updates|"
+    r"public comments?|attorney report|treasurer report|\[PAGE |_{3})", re.I)
+CONTACT = re.compile(r"https?://|www\.|[\w.+-]+@[\w.-]+|\b\d{3}[-.]\d{3}[-.]\d{4}\b", re.I)
+
+
+def numbered(text, city):
+    start = re.compile(r"^([A-Z]\d{1,3})\.?(?:\s+|$)" if city == "Pueblo" else r"^(\d{1,3})[.)](?:\s+|$)")
+    current = []
+    for raw in text.splitlines():
+        line = normalize(raw)
+        if not line:
+            continue
+        # The text stream sometimes joins the section heading to its first item.
+        if city == "Pueblo":
+            line = re.sub(r"^([A-Z])\. [A-Z –—-]+? (?=\1\d{1,3} )", "", line)
+        marker = start.match(line)
+        stop = (re.match(r"^[A-Z]\.\s|^required council action|^\[PAGE ", line, re.I)
+                if city == "Pueblo" else SALIDA_BREAK.match(line))
+        if marker or stop or CONTACT.search(line):
+            if current:
+                yield " ".join(current)
+            current = [line] if marker else []
+        elif current:
+            current.append(line)
+    if current:
+        yield " ".join(current)
+
+
+def paragraphs(text, city):
+    text = re.split(r"(?im)^\s*adjourn(?:ment)?\b", text, maxsplit=1)[0]
+    if city == "El Paso County":
+        text = re.split(r"(?m)^\s*1\.\s", text, maxsplit=1)[-1]
+        text = re.sub(r"(?m)^\s*\[PAGE \d+\].*\nBoard of County Commissioners.*\n.*\n", "\n", text)
+        yield from re.split(r"(?m)^\s*(?=(?:\d{1,2}|[a-z])\.\s)", text)
+    else:
+        for part in re.split(r"\n\s*\n", text):
+            phrase = normalize(part)
+            if (len(phrase) >= 22 and not re.search(
+                    r"mission statement|our mission|accommodation|disabilities|meeting protocol|"
+                    r"trinidad city council agenda|full service municipal|^\[PAGE |^the regular meeting of the|"
+                    r"^the following items are on file|^celebrating america|^the consent (?:calendar|agenda)|"
+                    r"^alamosa city council welcomes|public comment section|^regular business|"
+                    r"^(?:policy items|petitions or communications|consent agenda approval)|\(none\)$",
+                    phrase, re.I)):
+                yield phrase
+
+
+def extracts(row, text):
+    if not text or len(text) > 120000 or not cover_matches(row, text):
+        return []
+    city = row["city"]
+    chunks = numbered(text, city) if city in civic.HOSTS else paragraphs(text, city)
+    found = []
+    for raw in chunks:
+        phrase = normalize(raw)
+        if (len(phrase) < 12 or CONTACT.search(phrase)
+                or re.search(r"^\d+[.)] (?:approve (?:the )?agenda|civility invocation)\b", phrase, re.I)
+                or re.search(r"\b(?:meeting id|passcode|webinar|call to order)\b", phrase, re.I)):
+            continue
+        # Long clauses remain visibly truncated. Never join distant pieces.
+        excerpt = phrase if len(phrase) <= 1100 else phrase[:1099].rsplit(" ", 1)[0] + "…"
+        if excerpt not in found:
+            found.append(excerpt)
+    return found[:120]
+
+
+def cached_text(folder, row):
+    if not row["agenda_url"]:
+        return None
+    city = row["city"]
+    if city in civic.HOSTS:
+        number = civic.file_id(city, row["agenda_url"])
+        path = folder / city / f"{number}.txt"
+    else:
+        path = folder / (digest(row["agenda_url"]) + ".txt")
+    return path.read_text(encoding="utf8") if path.is_file() else None
+
+
+def download(row):
+    # Only the two recognized municipal file streams can be fetched here.
+    city = row["city"]
+    if city not in civic.HOSTS:
+        return None
+    number = civic.file_id(city, row["agenda_url"])
+    if not number:
+        return None
+    try:
+        with requests.get(civic.file_url(city, number, True), stream=True, timeout=18,
+                          allow_redirects=False, headers=civic.UA) as res:
+            if res.status_code in (429, 403):
+                return None
+            if res.status_code == 200:
+                data = res.raw.read(500001, decode_content=True)
+                if 100 < len(data) <= 500000 and data.strip():
+                    return data.decode("utf8", errors="replace")
+    except requests.RequestException:
+        return None
+    return fetch_minutes(row["agenda_url"])[0]
+
+
+def update(db, today, reader, limit=None):
+    pending = db.execute("""
+        SELECT m.* FROM meetings m LEFT JOIN research_agendas a
+          USING(meeting_key,meeting_date,session,agenda_url)
+        WHERE a.meeting_key IS NULL AND m.agenda_url IS NOT NULL
+          AND m.status='Scheduled' AND m.meeting_date<?
+        ORDER BY m.meeting_date DESC, m.meeting_key
+    """, (today.isoformat(),)).fetchall()
+    added = attempts = 0
+    for row in pending:
+        if limit is not None:
+            if attempts >= limit:
+                break
+            if row["city"] not in civic.HOSTS or row["meeting_date"] < (today-timedelta(days=45)).isoformat():
+                continue
+        attempts += 1
+        text = reader(row)
+        excerpts = extracts(row, text)
+        if excerpts:
+            db.execute("INSERT INTO research_agendas VALUES (?,?,?,?,?,?,?)",
+                       (row["meeting_key"], row["meeting_date"], row["session"], row["agenda_url"],
+                        digest(text), datetime.now(timezone.utc).isoformat(), json.dumps(excerpts, ensure_ascii=False)))
+            added += 1
+    return added
+
+
+def safe_url(url):
+    if not url or any(c in url for c in "\r\n\t\\"):
+        return None
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme == "https" and parsed.netloc and not parsed.username:
+            return url
+    except ValueError:
+        pass
+    return None
+
+
+def export(db, today):
+    records = []
+    for m in db.execute("""
+        SELECT m.*, a.excerpts FROM meetings m LEFT JOIN research_agendas a
+        USING(meeting_key,meeting_date,session,agenda_url) WHERE meeting_date<?
+        ORDER BY meeting_date DESC, city, session, meeting_key
+    """, (today.isoformat(),)):
+        meta = json.loads(m["record_json"])
+        rec = dict(id=digest(m["meeting_key"])[:16], city=m["city"], date=m["meeting_date"],
+                   session=m["session"], status=m["status"], source=safe_url(m["official_url"]),
+                   agenda=safe_url(m["agenda_url"]), minutes=safe_url(m["minutes_url"]),
+                   archive=safe_url(meta.get("archive_url")), agendaItems=[], motions=[])
+        if meta.get("stale_from_previous_run"):
+            rec["unconfirmed"] = True
+        if m["status"] == "Scheduled" and rec["agenda"]:
+            if m["excerpts"]:
+                rec["agendaItems"] = json.loads(m["excerpts"])
+            elif m["briefing_status"] == "verified":
+                rec["agendaItems"] = list(dict.fromkeys(r[0] for r in db.execute(
+                    "SELECT evidence FROM agenda_items WHERE version=? ORDER BY position",
+                    (m["version"],)) if r[0]))
+                if (meta.get("evidence") or {}).get("source_kind") == "mytown-agenda":
+                    rec["archived"] = True
+        if m["status"] == "Scheduled" and rec["minutes"]:
+            doc = db.execute("""SELECT document,text_sha256 FROM minutes WHERE meeting_key=? AND
+                meeting_date=? AND url=? ORDER BY document DESC LIMIT 1""",
+                (m["meeting_key"], m["meeting_date"], m["minutes_url"])).fetchone()
+            if doc and doc[1]:
+                for page, evidence in db.execute("""SELECT page,evidence FROM motion_excerpts
+                    WHERE document=? ORDER BY position""", (doc[0],)):
+                    rec["motions"].append([page, evidence])
+        records.append(rec)
+    if not records or len({r["id"] for r in records}) != len(records):
+        raise ValueError("Missing or duplicate research records")
+    return {"schema": 1, "asOf": today.isoformat(), "meetings": records}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--cache", type=Path)
+    parser.add_argument("--fetch", type=int, default=0)
+    args = parser.parse_args()
+    if not args.db.is_file():
+        raise ValueError("A populated archive is required")
+    today = now_mt().date()
+    with sqlite3.connect(args.db) as db:
+        db.row_factory = sqlite3.Row
+        db.executescript(SCHEMA)
+        if args.cache:
+            print("Imported agendas", update(db, today, lambda row: cached_text(args.cache, row)))
+        if args.fetch:
+            print("New agendas", update(db, today, download, min(8, args.fetch)))
+        result = export(db, today)
+        if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise ValueError("Archive integrity check failed")
+    db.close()
+    content = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    args.output.write_bytes(content.encode("utf8"))
+    meetings = result["meetings"]
+    print("Historical meetings", len(meetings), "with agenda text", sum(bool(m["agendaItems"]) for m in meetings),
+          "with motion excerpts", sum(bool(m["motions"]) for m in meetings))
+
+
+if __name__ == "__main__":
+    main()

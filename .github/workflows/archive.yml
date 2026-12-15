@@ -64,3 +64,12 @@ jobs:
             git commit -m "Archive published meetings and minutes for run $GITHUB_RUN_ID"
             git push origin HEAD:refs/heads/codex/meetingwatch-archive
           fi
+      - name: Update the public research index without editorial providers
+        run: |
+          python -m scripts.research --db archive-store/meetingwatch.sqlite --output archive-store/research.json --fetch 5
+          cd archive-store
+          git add -- meetingwatch.sqlite research.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh research archive after run $GITHUB_RUN_ID"
+            git push origin HEAD:refs/heads/codex/meetingwatch-archive
+          fi

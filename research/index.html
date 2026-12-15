@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>MeetingWatch Research · Colorado meeting archive</title>
+<link rel="stylesheet" href="research.css">
+<script defer src="research.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M9 12h6m-6 4h6"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
+  <symbol id="timeline" viewBox="0 0 24 24"><path d="M6 8v8m6-11h9m-9 14h9"/><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/></symbol>
+  <symbol id="filter" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+  <symbol id="x-icon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="m10 13 4-4m-5 1 5-6a4.3 4.3 0 0 1 6 6l-4 4M8 10l-4 4a4.3 4.3 0 0 0 6 6l5-6"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <a href="./" class="brand" aria-label="MeetingWatch Research home">
+    <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#10584f"/><path d="M7 15 20 7l13 8v2H7zM8 30h24v3H8zm3-11h3v9h-3zm7.5 0h3v9h-3zm7.5 0h3v9h-3z" fill="#fffbed"/><circle cx="20" cy="13" r="2" fill="#d98947"/></svg>
+    <span>MeetingWatch</span><span class="product">Research</span>
+  </a>
+  <span class="badge">Preview</span>
+  <nav><button id="coverage"><svg><use href="#info"/></svg>Coverage</button><a href="../">Live meetings <svg><use href="#external"/></svg></a></nav>
+</div></header>
+<main>
+  <div class="hero"><div class="wrap">
+    <h1>Explore meeting history</h1>
+    <p>Search agendas and recorded motions across six Colorado jurisdictions.</p>
+    <form role="search" id="finder">
+      <svg><use href="#search-icon"/></svg>
+      <input type="search" id="query" aria-label="Search the meeting archive" placeholder="Search a topic, person, project or ordinance…" maxlength="160" autocomplete="off">
+      <button type="submit">Search</button>
+    </form>
+    <div class="examples"><span>Try a timeline</span>
+      <button data-term="Ordinance 2026-19" data-city="Salida">Salida data centers</button>
+      <button data-term="Riverwalk" data-city="Pueblo">Pueblo Riverwalk</button>
+      <button data-term="affordable housing">Affordable housing</button>
+    </div>
+  </div></div>
+  <div class="wrap layout">
+    <button id="mobile" aria-controls="filters" aria-expanded="false"><svg><use href="#filter"/></svg> Filters</button>
+    <aside id="filters">
+      <div class="bar"><h2><svg><use href="#filter"/></svg> Filters</h2><button id="reset">Reset all</button></div>
+      <fieldset><legend>Jurisdiction</legend><div id="cities"></div></fieldset>
+      <fieldset><legend>Date range</legend>
+        <label class="date">From <input type="date" id="from"></label>
+        <label class="date">To <input type="date" id="to"></label>
+      </fieldset>
+      <fieldset><legend>Records</legend>
+        <label><input type="checkbox" id="agendas">Has agenda text</label>
+        <label><input type="checkbox" id="minutes">Has minutes link</label>
+        <label><input type="checkbox" id="motions">Has motion excerpts</label>
+      </fieldset>
+      <button id="apply">Show results</button>
+    </aside>
+    <section id="main-results" aria-label="Search results">
+      <div class="bar toolbar">
+        <h2 id="count" role="status">Loading archive…</h2>
+        <div class="switch" role="group" aria-label="Results view">
+          <button data-mode="list" aria-pressed="true"><svg><use href="#list"/></svg>List</button>
+          <button data-mode="timeline" aria-pressed="false"><svg><use href="#timeline"/></svg>Timeline</button>
+        </div>
+        <button class="share copy" title="Copy link to this search" aria-label="Copy search link"><svg><use href="#link"/></svg><span>Share</span></button>
+      </div>
+      <div class="bar summary"><div id="description"></div>
+        <select id="sort" aria-label="Sort by date"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select>
+      </div>
+      <div id="context"></div>
+      <div id="results"></div>
+      <div class="bar pages" hidden><button id="prev">← Previous</button><span id="position"></span><button id="next">Next →</button></div>
+      <noscript>Enable JavaScript to search the archive.</noscript>
+    </section>
+  </div>
+</main>
+<footer><div class="wrap">MeetingWatch Research · Preview <span id="asof"></span><br>Check original records before citing a decision. Selected agenda text adapted from <a href="https://mytown.theboringparts.com/">MyTown by Jacob Greene</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></footer>
+<dialog id="detail" aria-labelledby="heading">
+  <div class="bar dialog-head"><b>MeetingWatch Research</b><button class="copy"><svg><use href="#link"/></svg> Copy link</button><button aria-label="Close" id="close"><svg><use href="#x-icon"/></svg></button></div>
+  <div id="content"></div>
+</dialog>
+<div id="toast" role="status"></div>
+</body></html>
