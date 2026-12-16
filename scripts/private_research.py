@@ -151,9 +151,14 @@ class Store:
         """Trusted local observation. A missing source differs from a paused worker."""
         url = document(citation)
         digest = sha256(content).hexdigest() if content else None
+        self.observe_batch({url: digest})
+
+    def observe_batch(self, observations):
+        """Apply a complete check atomically. None blocks missing or unverified sources."""
         with self.transaction() as db:
-            if not db.execute("UPDATE sources SET digest=? WHERE url=?", (digest, url)).rowcount:
-                raise ValueError("Unknown evidence")
+            for url, digest in observations.items():
+                if not db.execute("UPDATE sources SET digest=? WHERE url=?", (digest, url)).rowcount:
+                    raise ValueError("Unknown evidence")
             pending = db.execute("SELECT issue,version FROM jobs WHERE state IN ('queued','working','review','returned')").fetchall()
             for issue, version in pending:
                 if self._snapshot(db, issue)[0] != version:
@@ -203,6 +208,16 @@ class Store:
         with self.transaction(write=False) as db:
             return [dict(row) for row in db.execute(
                 "SELECT reviewed,version FROM jobs WHERE issue=? AND state='available' ORDER BY rowid", (issue,))]
+
+    def archived(self, issue, version):
+        """Read a specific approved edition separately, for the local review desk only."""
+        with self.transaction(write=False) as db:
+            job = self._job(db, issue, version)
+            if not job or job["state"] != "available":
+                raise ValueError("No approved edition for this version")
+            packet = json.loads(job["packet"])
+            return dict(version=version, reviewed=job["reviewed"], sections=packet["sections"],
+                        section_reviews=packet["section_reviews"])
 
     def request(self, issue):
         with self.transaction() as db:

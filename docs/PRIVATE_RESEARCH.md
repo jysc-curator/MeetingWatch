@@ -27,6 +27,8 @@ Choose **Short-term rental licenses** to see the [first new guide reviewed in th
 
 A fresh launch includes the checked version. **Reset trial** clears all temporary work on that server and puts the rental guide back on request. To preserve a session, [replay on a separate port](SALIDA_2026_22.md#repeat-the-review). The reviewer must edit the opening, confirm both amendment outcomes and check every section after the last edit. The studio does not verify the meaning of edited prose automatically.
 
+For the optional [source monitoring trial](SOURCE_CHECKS.md#try-the-comparison), start the studio with `--watch` and a saved capture. The review desk compares the earlier agenda with the current one, highlights a simulated motion change and shows the historical edition separately. Only the local copies are checked automatically.
+
 ## What would a reader see?
 
 Eight readers ask about the same ordinance. The first request creates one job. The other seven share its status. A worker assembles a draft from existing material and a reviewer checks the evidence. Only after sign-off can everyone read that version. A later reader gets the approved guide even when the work allowance is zero.
@@ -70,4 +72,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · Compare the [two September agenda files](SALIDA_2026_22.md#what-needs-another-test) for this ordinance. Test the effect of a changed motion on the guide and its prior review. Keep public requests off until live source checks, access controls, spending limits, service failure and rollback have been demonstrated.
+**Next step** · [Review a new edition](SOURCE_CHECKS.md#next-decision) when the source changes permanently. Keep public requests off until recurring source checks, access controls, spending limits, service failure and rollback have been demonstrated.

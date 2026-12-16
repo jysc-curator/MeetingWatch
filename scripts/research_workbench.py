@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from .private_research import Store, encode, paragraphs
 from . import rental_guide as rental
+from .source_watch import Watch, MODES
 from .simulate_research import HISTORY, ROOT, ZONING, fixtures
 
 
@@ -51,8 +52,9 @@ def source_bytes(mode):
 class Trial:
     """Local fixtures, the Salida case, scenario settings and local review actions."""
 
-    def __init__(self, directory, *, restore_rental=False):
+    def __init__(self, directory, *, restore_rental=False, watch=None):
         self.directory = Path(directory)
+        self.watch = Watch(watch) if watch is not None else None
         self.catalog, self.baselines = fixtures()
         self.catalog[rental.ISSUE], pins = rental.build()
         self.baselines.update(pins)
@@ -81,6 +83,35 @@ class Trial:
         self.store.observe(HISTORY, source_bytes(self.mode))
         self.store.capacity(12)
         self.saved_limit = 12
+        self.scenario = "observed"
+        self.report = []
+        self.check_sources()
+
+    def check_sources(self):
+        if not self.watch:
+            return
+        with self.lock:
+            try:
+                report = self.watch.scan(self.scenario)
+            except Exception:
+                # A failed inspection must not silently leave old answers current.
+                report = [dict(file=f, found=None, label=f"File {f}", status="unavailable",
+                               reason="Source check failed") for f in self.watch.files]
+            if not any("scenario" in r for r in report):
+                self.scenario = "observed"
+            if report == self.report:
+                return
+            # Hold all dependencies of a changed file, even if the extracted wording matches.
+            # Neither readers nor a worker can release the old template over new evidence.
+            self.store.observe_batch({
+                rental.BASE.format(row["file"]): self.watch.files[row["file"]] if row["status"] == "verified" else None
+                for row in report
+            })
+            self.report = report
+
+    def monitor(self):
+        while not self.stop.wait(10):
+            self.check_sources()
 
     def worker(self):
         # Small delays make both transient states visible. No provider is involved.
@@ -111,11 +142,14 @@ class Trial:
             store = self.store
             stats = store.stats()
             rows = []
+            alerts = [r for r in self.report if r["status"] != "verified"]
             for key, (title, icon) in LABELS.items():
                 item = store.read(key)
                 state = item["state"]
                 if state in ("unrequested", "superseded"):
                     state = "unrequested" if stats["remaining"] else "paused"
+                if key == rental.ISSUE and alerts and all(r["status"] == "changed" for r in alerts):
+                    state = "source_review"
                 rows.append(dict(key=key, title=title, icon=icon, state=state,
                                  partial=bool(item["sections"] and item["withheld"]),
                                  updated=key == ZONING and state == "available" and self.mode == "revised"))
@@ -123,6 +157,14 @@ class Trial:
                     active = dict(item, **rows[-1])
             result = dict(run=self.run, rows=rows, active=active, mode=self.mode,
                           paused=not stats["remaining"])
+            if issue == rental.ISSUE and self.watch:
+                result["sources"] = dict(scenario=next((r["scenario"] for r in alerts if "scenario" in r), "observed"),
+                                         count=len(alerts))
+                if desk:
+                    result["sources"]["report"] = self.report
+                    history = store.history(issue)
+                    if alerts and history:
+                        result["archive"] = store.archived(issue, history[-1]["version"])
             if desk:
                 result["remaining"] = stats["remaining"]
                 if active["state"] in ("review", "returned"):
@@ -147,11 +189,19 @@ class Trial:
             if issue not in LABELS or data.get("run") != self.run:
                 raise ValueError("This trial has changed. Refresh to continue.")
             store = self.store
+            if issue == rental.ISSUE and action in ("request", "approve", "save", "reopen", "return"):
+                self.check_sources()
             if action == "request":
                 store.request(issue)
                 self.wake.set()
             elif not desk:
                 raise PermissionError
+            elif action == "inspect":
+                scenario = data.get("scenario")
+                if issue != rental.ISSUE or not self.watch or scenario not in MODES:
+                    raise ValueError("Choose a source check for the rental guide.")
+                self.scenario = scenario
+                self.check_sources()
             elif action == "reset":
                 self.reset()
             elif action == "pause":
@@ -259,27 +309,33 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def workbench(port=0, *, restore_rental=False):
+def workbench(port=0, *, restore_rental=False, watch=None):
     with TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
         with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
             server.key = secrets.token_hex(24)
-            server.trial = Trial(folder, restore_rental=restore_rental)
+            server.trial = Trial(folder, restore_rental=restore_rental, watch=watch)
             worker = threading.Thread(target=server.trial.worker, daemon=True)
             worker.start()
+            if watch is not None:
+                monitor = threading.Thread(target=server.trial.monitor, daemon=True)
+                monitor.start()
             try:
                 yield server
             finally:
                 server.trial.stop.set()
                 server.trial.wake.set()
                 worker.join()
+                if watch is not None:
+                    monitor.join()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--watch", type=Path, help="Automatically check a local Salida source folder every ten seconds")
     parser.add_argument("--open", action="store_true", help="Open the local studio in your default browser")
     args = parser.parse_args()
-    with workbench(args.port, restore_rental=True) as server:
+    with workbench(args.port, restore_rental=True, watch=args.watch) as server:
         print(f"Private workspace  http://127.0.0.1:{server.server_port}/studio", flush=True)
         print(f"Reader view        http://127.0.0.1:{server.server_port}/", flush=True)
         if args.open:

@@ -240,6 +240,8 @@ Open [the private workspace](docs/PRIVATE_RESEARCH.md#try-the-reader-and-reviewe
 
 Select **Short-term rental licenses** in the studio to read [Salida Ordinance 2026-22](docs/SALIDA_2026_22.md). The case study links to the official records and explains how to replay the request, return, corrections and approval in a separate session.
 
+The optional [source monitoring trial](docs/SOURCE_CHECKS.md) checks saved Salida PDFs automatically. Reviewers can compare two real agendas, try a simulated change to a motion and open an earlier approved copy. An explicit download command refreshes the records in a new local folder.
+
 Run `python -m scripts.simulate_research` from the repository root with Python and Node installed. The [Phase 4.6 trial](docs/PRIVATE_RESEARCH.md) uses four existing guides in a temporary SQLite database. It exercises concurrent requests, review, changed evidence, a worker restart and reuse at zero remaining capacity. It makes no network or model calls and does not enable public requests. See the [roadmap](docs/ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge) for the remaining launch checks.
 
 ### Watchlists and votes

@@ -14,7 +14,8 @@ let data, selected, followingOnly = false, sequence = 0, busy = false, polling =
 let checked = new Set(), following = new Set();
 try { following = new Set(JSON.parse(localStorage.getItem('trial-following') || '[]')); } catch {}
 const states = {available:'Available', unrequested:'On request', queued:'Queued', working:'Preparing',
-  review:'In review', returned:'Needs changes', paused:'Paused', insufficient_evidence:'Source missing', exhausted:'On hold'};
+  review:'In review', returned:'Needs changes', paused:'Paused', insufficient_evidence:'Source missing', exhausted:'On hold',
+  source_review:'Check sources'};
 const label = a => a.updated ? 'Updated' : a.partial && a.state === 'unrequested' ? 'Update needed' : states[a.state];
 const status = a => '<span class="status '+a.state+'">'+label(a)+'</span>';
 function meta(a) {
@@ -36,7 +37,7 @@ function syncUrl() {
   history.replaceState(null,'',url);
 }
 function sidebar() {
-  const rows = data.rows, n = rows.filter(a=>a.state==='review').length;
+  const rows = data.rows, n = rows.filter(a=>['review','source_review','insufficient_evidence'].includes(a.state)).length;
   for (const k of following) if (!rows.some(r=>r.key===k)) following.delete(k);
   $('#tools').hidden = !key;
   $('#count').hidden = !n;
@@ -66,6 +67,13 @@ function hero(a) {
 }
 function progress(a) {
   if (a.state==='available') return '';
+  if (issue===rental && data.sources?.count) {
+    const n = Object.keys(a.sections).length;
+    const reason = a.state==='source_review' ? 'A meeting document changed' : 'A meeting document could not be verified';
+    return '<div class="banner"><div class="message">'+icon('change')+'<div><strong>'+reason+'</strong><p>'+
+      (n ? 'The overview and affected answers are on hold. '+n+' verified '+(n===1?'answer remains':'answers remain')+' available.' :
+        'The guide is on hold until its sources can be verified.')+'</p></div></div></div>';
+  }
   const info = {
     unrequested: a.partial ? ['A source has changed','The earlier housing figures need another check. Four answers remain available.'] :
       ['Request an explanation','Ask for a plain-language guide to this decision. One review serves everyone.'],
@@ -119,8 +127,8 @@ function reader(a) {
     ids.map((id,i)=>'<details class="question" data-id="'+id+'" '+(!i?'open':'')+'><summary>'+
       esc(all[id].title)+icon('down')+'</summary>'+answer(id,all[id])+
       '<small>Reviewed '+day(a.section_reviews[id])+'</small></details>').join('');
-  if (a.partial) html+='<p class="muted">The overview and project history are withheld until their evidence is confirmed.</p>';
-  if (!ids.length && issue===rental) html+='<section class="intro"><h2>Questions for this guide</h2><ul>'+
+  if (a.partial && issue===zone) html+='<p class="muted">The overview and project history are withheld until their evidence is confirmed.</p>';
+  if (!ids.length && issue===rental && !data.sources?.count) html+='<section class="intro"><h2>Questions for this guide</h2><ul>'+
     '<li>How did the residency proposal change the paperwork for a license?</li>'+
     '<li>Did a minimum number of rental nights make it into the final vote?</li>'+
     '<li>What did the council decide at each reading?</li></ul><small>August 4 and September 1, 2026 · Six official files</small></section>';
@@ -131,6 +139,7 @@ function reader(a) {
 }
 
 const documents = {
+  1402:'Earlier agenda',
   1386:'August agenda', 1387:'August packet', 1398:'August minutes',
   1413:'September agenda', 1414:'September packet', 1419:'September minutes',
   251:'2023 staff report', 1090:'2025 code draft', 1339:'June agenda', 1363:'July agenda',
@@ -191,12 +200,60 @@ function review(a) {
     (s.amendments && (data.motion.needsEdit || !outcomes.every(Boolean))?'disabled ':'')+(checked.has(selected)?'checked':'')+
     '>I checked this section against its sources.</label>')+'</section>'+evidence(s)+'</div>';
 }
+function changedPassage(text, other) {
+  if (!other) return esc(text);
+  const words = text.split(' '), compare = other.split(' ');
+  let start = 0, end = 0;
+  const limit = Math.min(words.length,compare.length);
+  while (start<limit && words[start]===compare[start]) start++;
+  while (end<limit-start && words.at(-1-end)===compare.at(-1-end)) end++;
+  const stop = words.length-end;
+  return words.map((word,i)=>i>=start && i<stop ? '<mark>'+esc(word)+'</mark>' : esc(word)).join(' ');
+}
+function sourceAlert(row) {
+  const simulated = ['motion','missing'].includes(row.scenario);
+  const page = [1413,1419].includes(row.file) ? 2 : row.changed?.[0];
+  const source = file => cite('https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+
+    file+',plainText=false)'+(page?'#page='+page:''));
+  let text = '<div class="inspection"><span class="eyebrow">'+esc(row.label)+'</span><h3>'+esc(row.reason)+'</h3>'+
+    '<div class="citations">'+source(row.file)+(row.found && row.file!==row.found ? source(row.found) : '')+'</div>';
+  if (simulated) text+='<p><b>Simulation.</b> The link opens the actual city record.</p>';
+  if (row.changed) text+='<p>'+(row.changed.length?'Extracted text differs on cited '+(row.changed.length>1?'pages ':'page ')+
+    row.changed.join(', ')+'.':'Cited text matches. Check the original pages for visual edits.')+'</p>';
+  if (row.before) {
+    const part = row.file===1413?'Item 8':'The motion';
+    if (row.before===row.after) text+='<p><b>'+part+' has the same wording.</b></p><blockquote>'+esc(row.before)+'</blockquote>';
+    else text+='<p><b>'+part+(row.after?' changed.':' could not be matched uniquely.')+'</b></p>'+
+      '<small>Reviewed wording</small><blockquote>'+changedPassage(row.before,row.after)+'</blockquote>'+
+      (row.after?'<small>'+(simulated?'Simulated wording':'Observed wording')+'</small><blockquote class="altered">'+
+        changedPassage(row.after,row.before)+'</blockquote>':'');
+  }
+  return text+'</div>';
+}
+function sourcePanel(a) {
+  const {scenario,count,report} = data.sources;
+  const modes = {observed:'Check saved files',earlier:'Earlier agenda',motion:'Changed motion',missing:'Missing minutes'};
+  const affected = a.withheld.map(k=>({overview:'Overview',residency:'Proof of residency',nights:'Minimum nights',
+    context:'Staff reasoning',readings:'Two readings'})[k]);
+  return '<section class="monitor"><div class="row"><h2>Source review</h2><b>'+(report.length-count)+' of '+report.length+
+    ' verified</b></div><p class="muted">Checking local copies every 10 seconds. Replays affect only this trial.</p>'+
+    '<div class="replay">'+Object.entries(modes).map(([id,title])=>'<button data-action="inspect" data-id="'+id+
+      '" aria-pressed="'+(scenario===id)+'">'+title+'</button>').join('')+'</div>'+
+    (count ? report.filter(row=>row.status!=='verified').map(sourceAlert).join('')+
+      '<p><b>On hold</b> · '+affected.join(' · ')+'</p><p class="muted">Restore verified sources or prepare a new edition before release.</p>'+
+      (data.archive?'<button data-action="archive">'+icon('book')+' Reviewed copy · '+day(data.archive.reviewed)+'</button>':'') : '')+
+    '<details><summary>All meeting documents '+icon('down')+'</summary>'+
+    report.map(r=>'<div class="inventory"><span>'+esc(r.label)+'</span><small>File '+r.file+
+      (r.found && r.file!==r.found?' → '+r.found:'')+' · '+esc(r.status)+'</small></div>').join('')+'</details></section>';
+}
 function render() {
   const a = data.active;
   sidebar();
-  $('#main').innerHTML = hero(a)+(reviewer ? review(a) : reader(a));
+  $('#main').innerHTML = hero(a)+(reviewer && data.sources?.report ? sourcePanel(a) : '')+(reviewer ? review(a) : reader(a));
+  const scenario = data.sources?.scenario;
   if (issue===rental) $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('file')+
-    ' Official meeting records · Checked Dec 16, 2026 · Private trial</div>');
+    (scenario && scenario!=='observed' ? ' Private replay · '+(scenario==='earlier'?'Earlier agenda':'Simulated evidence change') :
+     data.sources ? ' Private trial · Locally monitored copies' : ' Official meeting records · Checked Dec 16, 2026 · Private trial')+'</div>');
   if (issue===zone && data.mode!=='original') {
     $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('change')+' Trial scenario · '+
       (data.mode==='missing'?'Staff report unavailable':'Simulated revision to the 2023 staff report')+'</div>');
@@ -245,7 +302,8 @@ function accept(result, force) {
     if (data?.active.version!==result.active.version) selected = null;
   }
   if (same && !force && JSON.stringify(data)===JSON.stringify(result)) return;
-  const mainChanged = !same || force || data.active.state!==result.active.state;
+  const mainChanged = !same || force || data.active.state!==result.active.state ||
+    JSON.stringify(data.sources)!==JSON.stringify(result.sources);
   data = result;
   if (mainChanged) render(); else sidebar();
 }
@@ -278,7 +336,7 @@ async function load(action='view', extra={}, force=false) {
     if (write) {
       const messages = {request:'Request recorded',save:'Draft saved. Check the sections again.',approve:'Approved for local readers',
         return:'Draft returned for changes',reopen:'Draft reopened',reset:'Trial reset',pause:'Work paused',resume:'Work resumed',
-        source:'Trial source updated'};
+        source:'Trial source updated',inspect:'Local sources checked'};
       toast(messages[action]);
     }
   } catch(e) {
@@ -318,6 +376,10 @@ document.addEventListener('click', e=>{
     case 'section': selected=id; render(); return;
     case 'close': return $('#modal').close();
     case 'settings': return controls();
+    case 'inspect': return load('inspect',{scenario:id});
+    case 'archive': return dialog('Reviewed copy · '+day(data.archive.reviewed),
+      '<div class="note">Historical edition for comparison only. Source links open the city’s files as served today.</div>'+
+      reader({...data.archive,state:'available'}));
     case 'edit': return edit();
     case 'return': return dialog('Return for changes',
       '<label>Private note<textarea id="reason" rows="4" maxlength="500" placeholder="What needs to be corrected?"></textarea></label>'+
