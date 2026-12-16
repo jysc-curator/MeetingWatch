@@ -6,22 +6,37 @@ The real September 1 vote kept the residency amendment and removed the minimum-n
 
 ## Try both kinds of review
 
-Open the [local reviewer](http://127.0.0.1:8768/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) and [local reader](http://127.0.0.1:8768/?issue=co-city-salida%2Fordinance-2026-22) in separate tabs on the computer running this trial. Changes affect all tabs on this port. The public site and the other trials stay independent.
+Open the [local reviewer](http://127.0.0.1:8769/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) and [local reader](http://127.0.0.1:8769/?issue=co-city-salida%2Fordinance-2026-22) in separate tabs on the computer running this trial. Changes affect all tabs on this port. The public site and other trials stay independent.
+
+### How to tell which guide is active
+
+Read the banner under the guide title. The browser tab title also names your role and the current guide.
+
+| What you see | What to do |
+| --- | --- |
+| **Original guide active** | The approved guide is showing. No action is needed. |
+| **Practice scenarios** | Open **Choose a test** to browse. Selecting a scenario or canceling leaves every tab unchanged. Only **Start test in all tabs** starts a test. |
+| **Test active** | Use **Test review** to compare the documents or approve changes. Approval keeps the test running. |
+| **End test & restore original** | Choose this once in **Reviewer**. It works before or after approval and during the missing-minutes exercise. The desk checks all six saved files. |
+| **Original guide restored** | You are finished. Other tabs in the same trial update automatically. To revisit an approved test safely, open **Approved editions → View copy**. |
+
+If a real file is unavailable or has changed, investigate the alert under **Source review**. The trial will withhold affected answers. A test cannot override a real evidence problem.
 
 ### Update the citation
 
-1. Choose **Earlier agenda**. The trial compares the reviewed [file 1413](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1413,plainText=false)#page=2) with the real earlier [file 1402](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1402,plainText=false)#page=2). The replay intentionally goes backward. Both files use the same wording for item 8.
+1. In **Practice scenarios**, select **Choose a test → Earlier agenda → Start test in all tabs**. The trial compares the reviewed [file 1413](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1413,plainText=false)#page=2) with the real earlier [file 1402](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1402,plainText=false)#page=2). The replay intentionally goes backward. Both files use the same wording for item 8.
 2. Choose **Review citation update**. Open the links and check the overview and the answer about the two readings. Confirm the item, wording and page. Choose **Approve updated citation**.
 3. Open **Guide history** in the reader tab. The entry shows when the link changed and what stayed the same. The three unaffected answers retain their previous text and dates.
+4. Select **End test & restore original** in the reviewer tab. Wait for **Original guide restored** before starting the next test.
 
 ### Revise the decision
 
-1. Choose **Changed motion**. In the fictional exercise, both amendments stay in the motion. All five sections depend on the September vote and go on hold together.
+1. Select **Choose a test → Changed motion → Start test in all tabs**. In the fictional exercise, both amendments stay in the motion. All five sections depend on the September vote and go on hold together.
 2. Choose **Review revised explanation**. Use the suggested explanation or write one in your own words. Confirm **Kept** for both amendments in this exercise. Check the revised overview and four answers, then confirm the simulated motion. Changing the explanation or either outcome clears the checks.
 3. Choose **Approve simulation**. Verify the fiction label and new explanation in the reader tab. The simulation omits the actual officials and roll calls. Its reference links open the actual records for comparison.
-4. Choose **Roll back to original** and **Restore original** in the review desk. The trial checks all six saved documents again. Expand **Approved editions** to inspect any of the three dated copies. The reader sees the original guide and the history of changes.
+4. Select **End test & restore original** once. Expand **Approved editions** and use **View copy** to inspect any of the three dated copies. The reader sees the original guide and the history of changes.
 
-Selecting an already approved replay reuses that exact edition. To repeat approval from scratch, restart the workspace. **Reset trial** also clears the initial rental guide and returns it to the original request workflow. The temporary database, custom wording and history disappear when the trial stops or resets. The original guide and the saved files remain.
+Starting an already approved test deliberately reuses that exact edition. The chooser warns you before you start it. Ending a test keeps the session history. **Reset entire trial** clears the session for every issue and returns the rental guide to the original request workflow. Stopping the trial also discards custom wording and history. The original guide and the saved files remain.
 
 ## What the checks established
 
@@ -39,15 +54,15 @@ The [local database](../scripts/private_research.py) records each approved repla
 
 ## Repeat locally
 
-Use the [source capture instructions](SOURCE_CHECKS.md#how-it-runs) once if a local folder is needed. Substitute your capture path in the commands below. The tests use temporary databases and the same seven public PDFs. The workspace command starts the server on port 8768.
+Use the [source capture instructions](SOURCE_CHECKS.md#how-it-runs) once if a local folder is needed. Substitute your capture path in the commands below. The tests use temporary databases and the same seven public PDFs. The workspace command starts the server on port 8769.
 
 ```console
 python -m pytest tests/test_source_watch.py -q
 python -m scripts.check_replacements data/cache/salida-snapshot
-python -m scripts.research_workbench --watch data/cache/salida-snapshot --port 8768 --open
+python -m scripts.research_workbench --watch data/cache/salida-snapshot --port 8769 --open
 ```
 
-The [two-tab browser test](../scripts/check_replacements.py) covered desktop and phone widths of 1366, 375 and 320 pixels. The trial uses no model calls or paid services.
+The [browser test](../scripts/check_replacements.py) covers desktop and phone widths of 1366, 375 and 320 pixels, including canceling a preview of a previously approved scenario. It also opens a second reviewer tab to check that an outdated selection cannot restart a finished test. The trial uses no model calls or paid services.
 
 ## Next milestone
 

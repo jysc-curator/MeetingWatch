@@ -8,16 +8,16 @@ The [September meeting](https://salidaco.portal.civicclerk.com/event/643/overvie
 
 ## Try the comparison
 
-Open the [review desk](http://127.0.0.1:8767/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) and [reader view](http://127.0.0.1:8767/?issue=co-city-salida%2Fordinance-2026-22) in separate tabs on the computer running the monitor. In **Source review**, try each replay. This changes the trial for all its tabs. The public site stays independent.
+Open the [review desk](http://127.0.0.1:8769/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) and [reader view](http://127.0.0.1:8769/?issue=co-city-salida%2Fordinance-2026-22) in separate tabs on the computer running the monitor. In **Practice scenarios**, select **Choose a test** to preview the options. **Start test in all tabs** runs the selected exercise. The public site stays independent.
 
 | Reviewer control | Evidence | What the reader sees |
 | --- | --- | --- |
 | **Earlier agenda** | Compares the real earlier PDF with the reviewed agenda. Page 2 changed, item 8 matches. | Three answers stay readable. The overview and two-readings explanation wait for review because they cite that agenda. |
 | **Changed motion** | A fictional change from “removing” to “retaining” is highlighted. | All five sections wait for review. Each cites the final vote. |
 | **Missing minutes** | Simulates an unavailable September record. | The guide is on hold. No new draft can be requested against the missing evidence. |
-| **Check saved files** | Ends the replay and inspects the local files. Actual problems take precedence over scenarios. | Exact restoration brings back the approved edition, including the prior edits and dates. |
+| **End test & restore original** | Ends the exercise and inspects the six local files. Actual problems take precedence over scenarios. | **Original guide restored** confirms the guide, edits and dates are back in every tab. |
 
-While a check is open, **Reviewed copy** shows the reviewer the previous edition with a historical label. Its links point to the city’s servers and can change over time. The reader receives neither the comparison text nor the historical copy. The local studio assumes one trusted operator. Everyone with access to that studio can use its controls.
+While a check is open, **View original copy** opens a read-only preview. To revisit an approved test without changing the reader’s guide, use **Approved editions → View copy**. Its links point to the city’s servers and can change over time. Only the local reviewer receives the comparison text and historical copies. The local studio assumes one trusted operator. Everyone with access to that studio can use its controls.
 
 ## What passed
 
@@ -36,7 +36,7 @@ With the project environment active, use an unused folder under the ignored cach
 ```console
 python -m scripts.source_watch data/cache/salida-snapshot --fetch
 python -m scripts.source_watch data/cache/salida-snapshot
-python -m scripts.research_workbench --port 8767 --watch data/cache/salida-snapshot --open
+python -m scripts.research_workbench --port 8769 --watch data/cache/salida-snapshot --open
 ```
 
 The command-line checker exits with status 1 if any record needs attention. Preserve the original capture for comparison. Keep the packets out of version control. The project stores [document hashes](../scripts/salida_2026_22.json), [page hashes and two passages](../scripts/salida_2026_22_pages.json). **Trial controls → Stop trial** stops local checking and discards the temporary review database. The downloaded files remain in the ignored folder. Starting without `--watch` runs the original offline workspace.

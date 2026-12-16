@@ -118,7 +118,6 @@ class EditionReview:
                 self.record(current, "Restored the original guide after all six records matched again.")
 
     def describe(self, result, desk):
-        current = result["active"]
         history = self.store.history(ISSUE)
         if self.events:
             result["updates"] = self.events[::-1]
@@ -133,7 +132,7 @@ class EditionReview:
             result["replacement"] = self.candidate
         if len(history) > 1:
             result["editions"] = [self.store.archived(ISSUE, row["version"]) for row in history]
-        source["rollback"] = bool(current.get("change") and source["scenario"] != "observed")
+        source["rollback"] = source["scenario"] != "observed"
 
     def require_current(self, data):
         current = self.store.read(ISSUE)
@@ -173,8 +172,8 @@ class EditionReview:
         self.candidate = None
 
     def rollback(self, data):
-        current = self.require_current(data)
-        if not current.get("change") or not any(r.get("scenario") for r in self.report):
+        self.require_current(data)
+        if not any(r.get("scenario") for r in self.report):
             raise ValueError("Rollback requires the original evidence. Changed records stay on hold.")
         report = self.watch.scan()
         if not all(r["status"] == "verified" for r in report):

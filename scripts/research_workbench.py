@@ -146,6 +146,7 @@ class Trial:
                 if state in ("unrequested", "superseded"):
                     state = "unrequested" if stats["remaining"] else "paused"
                 rows.append(dict(key=key, title=title, icon=icon, state=state,
+                                 testing=key == rental.ISSUE and self.scenario != "observed",
                                  partial=bool(item["sections"] and item["withheld"]),
                                  updated=key == ZONING and state == "available" and self.mode == "revised"))
                 if key == issue:
@@ -198,10 +199,18 @@ class Trial:
                     self.scenario = "observed"
             elif action == "inspect":
                 scenario = data.get("scenario")
-                if issue != rental.ISSUE or not self.watch or scenario not in MODES:
-                    raise ValueError("Choose a source check for the rental guide.")
+                if issue != rental.ISSUE or not self.watch or scenario not in MODES or scenario == "observed":
+                    raise ValueError("Choose a test scenario for the rental guide.")
+                self.check_sources()
+                current = self.editions.require_current(data)
+                if self.scenario != "observed":
+                    raise ValueError("End the current test before starting another.")
+                if current["state"] != "available" or any(row["status"] != "verified" for row in self.report):
+                    raise ValueError("Tests need the approved original and all six verified sources.")
                 self.scenario = scenario
                 self.check_sources()
+                if self.scenario != scenario:
+                    raise ValueError("Saved sources changed. Check the current guide before testing.")
             elif action == "reset":
                 self.reset()
             elif action == "pause":
@@ -277,12 +286,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, file.read_bytes(), mime)
         self.send(404, "{}")
 
+    def reject_post(self, content="{}"):
+        self.send(403, content)
+        # Closing a socket with unread POST bytes can discard the reply on Windows.
+        # Discard only a bounded body, without parsing it or invoking any trial action.
+        self.close_connection = True
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            if 0 < size <= 65536:
+                self.connection.settimeout(0.5)
+                self.rfile.read(size)
+        except (OSError, ValueError):
+            pass
+
     def do_POST(self):
         if not self.local() or self.path != "/trial" or self.headers.get_content_type() != "application/json":
-            return self.send(403, "{}")
+            return self.reject_post()
         key = self.headers.get("X-Trial-Desk", "")
         if key and not secrets.compare_digest(key.encode(), self.server.key.encode()):
-            return self.send(403, encode({"error": "This session ended. Reload the page."}))
+            return self.reject_post(encode({"error": "This session ended. Reload the page."}))
         try:
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 65536:

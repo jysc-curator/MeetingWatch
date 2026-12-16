@@ -16,8 +16,8 @@ try { following = new Set(JSON.parse(localStorage.getItem('trial-following') || 
 const states = {available:'Available', unrequested:'On request', queued:'Queued', working:'Preparing',
   review:'In review', returned:'Needs changes', paused:'Paused', insufficient_evidence:'Source missing', exhausted:'On hold',
   source_review:'Check sources'};
-const label = a => a.updated ? 'Updated' : a.partial && a.state === 'unrequested' ? 'Update needed' : states[a.state];
-const status = a => '<span class="status '+a.state+'">'+label(a)+'</span>';
+const label = a => a.testing ? 'Test active' : a.updated ? 'Updated' : a.partial && a.state === 'unrequested' ? 'Update needed' : states[a.state];
+const status = a => '<span class="status '+a.state+(a.testing?' practice-status':'')+'">'+label(a)+'</span>';
 function meta(a) {
   const [area,type] = a.key.split('/');
   return [area.endsWith('pueblo') ? 'Pueblo' : 'Salida',
@@ -68,6 +68,7 @@ function hero(a) {
 function progress(a) {
   if (a.state==='available') return '';
   if (issue===rental && data.sources?.count) {
+    if (reviewer) return '';
     const n = Object.keys(a.sections).length;
     const reason = a.state==='source_review' ? 'A meeting document changed' : 'A meeting document could not be verified';
     return '<div class="banner"><div class="message">'+icon('change')+'<div><strong>'+reason+'</strong><p>'+
@@ -233,33 +234,82 @@ function sourceAlert(row) {
   }
   return text+'</div>';
 }
+const tests = {
+  earlier:['Earlier agenda','Compare two official agendas. Three answers stay available while you check the citation.'],
+  motion:['Changed motion','Practice reviewing a fictional vote. The guide stays hidden until you approve the revised explanation or end the test.'],
+  missing:['Missing minutes','See what happens when the final vote cannot be verified. No approval is possible.']
+};
+function currentGuide(a) {
+  const {scenario,count} = data.sources;
+  const test = tests[scenario];
+  const original = !count && a.state==='available';
+  const restored = original && data.updates?.[0]?.version===a.version;
+  let title, detail, control='';
+  if (test) {
+    title='Test active · '+test[0];
+    detail=a.change ? 'This approved test edition is showing in all tabs of this trial.' :
+      scenario==='missing' ? 'The guide is on hold in all tabs for this missing-file exercise.' :
+      'Affected answers are on hold in all tabs until review or restoration.';
+    if (reviewer) control='<button data-action="rollback">'+icon('undo')+'End test &amp; restore original</button>';
+    else if (key) control='<button data-action="reviewer">Go to reviewer '+icon('arrow')+'</button>';
+  } else if (original) {
+    title=restored?'Original guide restored':'Original guide active';
+    detail=restored?'All six files match. The original is back in every tab of this trial. No further action needed.':
+      'All six saved files match the approved guide. No test is running.';
+  } else if (a.change) {
+    title='Updated guide active';
+    detail=a.change.summary;
+  } else {
+    title=count?'Saved sources need attention':'Original guide awaiting approval';
+    detail=count?'Check the saved documents before starting a test.':'Tests are available after the guide is approved.';
+  }
+  return '<section class="current-guide '+(test?'testing':original || a.change?'ready':'waiting')+
+    '" tabindex="-1" aria-label="Current guide"><div class="guide-description" role="status">'+icon(test?'flask':original || a.change?'check':'file')+
+    '<div><h2>'+esc(title)+'</h2><p>'+esc(detail)+'</p></div></div>'+control+'</section>';
+}
+function scenarioDialog() {
+  const options = Object.entries(tests).map(([id,[name,description]])=>{
+    const saved = data.editions?.some(e=>e.change?.scenario===id);
+    return '<label><input type="radio" name="exercise" value="'+id+'"><span><b>'+name+'</b><small>'+
+      (saved?'Already approved. Starting this test will immediately show the saved test edition.':description)+
+      '</small></span></label>';
+  }).join('');
+  dialog('Choose a test','<p>Browse the options here. Only starting a test changes the guide in all tabs of this trial.</p>'+
+    '<fieldset class="test-options"><legend>Practice scenarios</legend>'+options+'</fieldset>'+
+    (data.editions?'<p>To read a saved version without starting a test, cancel and open <b>Approved editions</b>.</p>':'')+
+    '<p>You can end the test from the reviewer workspace. The public site stays unchanged.</p>',
+    'inspect','Start test in all tabs');
+  $('#modal').dataset.startToken=data.sources.token;
+  $('#modal [data-action=inspect]').disabled=true;
+}
 function sourcePanel(a) {
   const {scenario,count,report} = data.sources;
-  const approved = !!a.change;
-  const modes = {observed:'Check saved files',earlier:'Earlier agenda',motion:'Changed motion',missing:'Missing minutes'};
+  const approved = !!a.change, testing = scenario!=='observed';
   const affected = a.withheld.map(k=>({overview:'Overview',residency:'Proof of residency',nights:'Minimum nights',
     context:'Staff reasoning',readings:'Two readings'})[k]);
-  return '<section class="monitor"><div class="row"><h2>Source review</h2><b>'+(approved?'Replacement approved':(report.length-count)+' of '+report.length+
-    ' verified')+'</b></div><p class="muted">Checking local copies every 10 seconds. Replays affect only this trial.</p>'+
-    '<div class="replay">'+Object.entries(modes).map(([id,title])=>'<button data-action="inspect" data-id="'+id+
-      '" aria-pressed="'+(scenario===id)+'">'+title+'</button>').join('')+'</div>'+
-    (approved ? '<p>'+esc(a.change.summary)+'</p>'+
-      (data.sources.rollback?'<button class="undo" data-action="rollbackPrompt">Roll back to original</button>':'') :
+  const practice = !count && a.state==='available' ? '<section class="practice"><div><h3>Practice scenarios</h3>'+
+    '<p>Try a change without affecting the public site.</p></div><button data-action="scenarios">'+
+    icon('flask')+'Choose a test</button></section>' : '';
+  return '<section class="monitor"><div class="row"><h2>'+(testing?'Test review':'Source review')+'</h2><b>'+
+    (approved?(testing?'Test approved':'Replacement approved'):(report.length-count)+' of '+report.length+' verified')+
+    '</b></div><p class="muted">'+(approved?esc(a.change.summary):count?
+      (data.replacement?'Check the evidence below before approving the revised guide.':'Approval is on hold until the source is available.'):
+      'Saved files are checked every 10 seconds. No changes need review.')+'</p>'+
+    (approved ? '' :
       count ? report.filter(row=>row.status!=='verified').map(sourceAlert).join('')+
       '<p><b>On hold</b> · '+affected.join(' · ')+'</p>'+
       (data.replacement?'<button class="primary" data-action="replacement">'+
-        (data.replacement.kind==='citation'?'Review citation update':'Review revised explanation')+icon('arrow')+'</button>' :
-        '<p class="muted">Restore the verified files or investigate this change before release.</p>')+
-      (data.archive?'<button data-action="archive">'+icon('book')+' Reviewed copy · '+day(data.archive.reviewed)+'</button>':'') : '')+
+        (data.replacement.kind==='citation'?'Review citation update':'Review revised explanation')+icon('arrow')+'</button>' : '')+
+      (data.archive?'<button data-action="archive">'+icon('book')+' View original copy</button>':'') : '')+
     '<details><summary>All meeting documents '+icon('down')+'</summary>'+
     report.map(r=>'<div class="inventory"><span>'+esc(r.label)+'</span><small>File '+r.file+
-      (r.found && r.file!==r.found?' → '+r.found:'')+' · '+esc(r.status)+'</small></div>').join('')+'</details></section>';
+      (r.found && r.file!==r.found?' → '+r.found:'')+' · '+esc(r.status)+'</small></div>').join('')+'</details></section>'+practice;
 }
 const stamp = iso => new Date(iso).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'medium'});
 function editions(a) {
   if (!data.updates?.length) return '';
   const history = reviewer && data.editions ? '<details class="library"><summary>Approved editions · '+data.editions.length+
-    icon('down')+'</summary>'+data.editions.map((e,i)=>'<div class="inventory"><div><b>'+
+    icon('down')+'</summary><p class="muted">View any copy without changing the active guide.</p>'+data.editions.map((e,i)=>'<div class="inventory"><div><b>'+
       (i===0?'Original guide':e.change.kind==='decision'?'Fictional decision':'Citation update')+
       (a.version===e.version?' · Current':'')+'</b><br><small>'+
       (e.change?stamp(e.change.at):day(e.reviewed))+'</small></div><button data-action="edition" data-id="'+i+
@@ -304,21 +354,20 @@ function validateRelease() {
 }
 function archivedDialog(edition) {
   dialog('Reviewed copy · '+day(edition.reviewed),
-    '<div class="note">Historical edition for comparison only. Source links open the city’s files as served today.</div>'+
+    '<div class="note">Read-only preview. The active guide stays the same in every tab. Links open the city’s files as served today.</div>'+
     (edition.change?'<p>'+esc(edition.change.summary)+'</p>':'')+reader({...edition,state:'available'}));
   $('#modal').scrollTop=0;
 }
 function render() {
   const a = data.active;
   sidebar();
-  $('#main').innerHTML = hero(a)+(reviewer && data.sources?.report ? sourcePanel(a) : '')+
+  $('#main').innerHTML = hero(a)+(data.sources?currentGuide(a):'')+(reviewer && data.sources?.report ? sourcePanel(a) : '')+
     (a.change && !reviewer?'<div class="note"><b>'+(a.change.kind==='decision'?'Private simulation':'Citation updated')+
       ' · '+stamp(a.change.at)+'</b><p>'+esc(a.change.summary)+'</p></div>':'')+
     editions(a)+(reviewer ? review(a) : reader(a));
-  const scenario = data.sources?.scenario;
-  if (issue===rental) $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('file')+
-    (scenario && scenario!=='observed' ? ' Private replay · '+(scenario==='earlier'?'Earlier agenda':'Simulated evidence change') :
-     data.sources ? ' Private trial · Locally monitored copies' : ' Official meeting records · Checked Dec 16, 2026 · Private trial')+'</div>');
+  document.title=(reviewer?'Reviewer':'Reader')+' · '+($('.current-guide h2')?.textContent || a.title)+' · MeetingWatch';
+  if (issue===rental && !data.sources) $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('file')+
+    ' Official meeting records · Checked Dec 16, 2026 · Private trial</div>');
   if (issue===zone && data.mode!=='original') {
     $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('change')+' Trial scenario · '+
       (data.mode==='missing'?'Staff report unavailable':'Simulated revision to the 2023 staff report')+'</div>');
@@ -333,12 +382,14 @@ function dialog(title, contents, submit, label) {
 }
 function controls() {
   dialog('Trial controls','<p>Changes apply only to this local session, including any open reader tabs.</p>'+
+    (data.sources?.scenario && data.sources.scenario!=='observed'?
+      '<div class="note">To finish the rental test and keep your history, close this window. In Reviewer, choose <b>End test &amp; restore original</b>.</div>':'')+
     '<h3>505 Oak staff report</h3><div class="options">'+[['original','Original report'],['revised','Revised excerpt'],['missing','Missing report']].map(
       ([id,name])=>'<button data-action="source" data-id="'+id+'" aria-pressed="'+(data.mode===id)+'">'+name+'</button>').join('')+
     '</div><p>Changing a source cancels pending reviews for that version.</p><h3>Shared queue</h3><div class="row"><span>'+
     (data.paused?'Requests paused':'Local work enabled')+'</span><button data-action="'+(data.paused?'resume':'pause')+'">'+
     (data.paused?'Resume requests':'Pause requests')+'</button></div><hr><div class="row"><a target="_blank" rel="noopener" href="/?issue='+
-    issue+'">Reader link '+icon('external')+'</a><button class="danger" data-action="restart">Reset trial</button>'+
+    issue+'">Reader link '+icon('external')+'</a><button class="danger" data-action="restart">Reset entire trial</button>'+
     '<button class="danger" data-action="stopPrompt">Stop trial</button></div>');
 }
 function edit() {
@@ -367,7 +418,7 @@ function accept(result, force) {
     if (data?.active.version!==result.active.version) selected = null;
   }
   if (same && !force && JSON.stringify(data)===JSON.stringify(result)) return;
-  const mainChanged = !same || force || data.active.state!==result.active.state ||
+  const mainChanged = !same || force || data.active.state!==result.active.state || data.updates?.length!==result.updates?.length ||
     JSON.stringify(data.sources)!==JSON.stringify(result.sources);
   data = result;
   if (mainChanged) render(); else sidebar();
@@ -388,6 +439,12 @@ async function load(action='view', extra={}, force=false) {
       body:JSON.stringify({issue,action,run:data?.run,version:data?.active.version,revision:data?.draft?.revision,...extra})});
     const result = await response.json();
     if (id!==sequence) return;
+    if (response.status===409 && ['inspect','rollback'].includes(action)) {
+      $('#modal').close();
+      toast('The trial changed. Your action was skipped.');
+      setTimeout(()=>load('view',{},true),0);
+      return;
+    }
     if (!response.ok) throw new Error(result.error || 'Refresh to reconnect to the trial.');
     if (write) $('#modal').close();
     if (result.stopped) {
@@ -402,10 +459,16 @@ async function load(action='view', extra={}, force=false) {
     if (force || write || !data) $('#error').hidden = true;
     accept(result, force || write);
     if (write) {
+      if (['inspect','release','rollback'].includes(action) && $('.current-guide')) {
+        trialTabs?.postMessage('refresh');
+        $('.current-guide').focus({preventScroll:true});
+        $('.current-guide').scrollIntoView({block:'nearest'});
+      }
       const messages = {request:'Request recorded',save:'Draft saved. Check the sections again.',approve:'Approved for local readers',
         return:'Draft returned for changes',reopen:'Draft reopened',reset:'Trial reset',pause:'Work paused',resume:'Work resumed',
-        source:'Trial source updated',inspect:'Local sources checked',release:'Approved for this private trial',
-        rollback:'Original guide restored'};
+        source:'Trial source updated',inspect:result.sources?.scenario==='observed'?'Test ended':'Test started in all trial tabs',
+        release:result.sources?.scenario==='observed'?'Approved for this private trial':'Test approved. End the test to return to the original.',
+        rollback:'Test ended. Original restored in all trial tabs.'};
       toast(messages[action]);
     }
   } catch(e) {
@@ -445,7 +508,12 @@ document.addEventListener('click', e=>{
     case 'section': selected=id; render(); return;
     case 'close': return $('#modal').close();
     case 'settings': return controls();
-    case 'inspect': return load('inspect',{scenario:id});
+    case 'scenarios': return scenarioDialog();
+    case 'inspect': {
+      const choice = $('.test-options input:checked');
+      if (choice) return load('inspect',{scenario:choice.value,token:$('#modal').dataset.startToken});
+      return;
+    }
     case 'archive': return archivedDialog(data.archive);
     case 'edition': return archivedDialog(data.editions[Number(id)]);
     case 'replacement': return replacementDialog();
@@ -457,10 +525,10 @@ document.addEventListener('click', e=>{
       checked:[...document.querySelectorAll('.section-check:checked')].map(c=>c.value),
       outcomes:[...document.querySelectorAll('.disposition')].map(s=>s.value),
       rewrite:!!$('#explanation')?.value.trim(),explanation:$('#explanation')?.value});
-    case 'rollbackPrompt': return dialog('Restore the original guide?',
-      '<p>We will check all six local files again and end this replay. The original will return only if they all match. Both editions stay in history.</p>',
-      'rollback','Restore original');
-    case 'rollback': return load('rollback',{token:data.sources.token});
+    case 'rollback':
+      // Older, still-running local servers end an unapproved replay via the original check.
+      if (!data.sources.rollback) return load('inspect',{scenario:'observed',token:data.sources.token});
+      return load('rollback',{token:data.sources.token});
     case 'edit': return edit();
     case 'return': return dialog('Return for changes',
       '<label>Private note<textarea id="reason" rows="4" maxlength="500" placeholder="What needs to be corrected?"></textarea></label>'+
@@ -473,7 +541,7 @@ document.addEventListener('click', e=>{
       document.querySelectorAll('.line').forEach((e,i)=>e.value=(data.change || data.motion).suggestion.lines[i]);
       return;
     case 'source': return load('source',{mode:id});
-    case 'restart': return dialog('Reset trial?','<p>This clears all local edits, requests and reviews in this trial. The published guides stay unchanged.</p>','reset','Reset trial');
+    case 'restart': return dialog('Reset the entire trial?','<p>This clears all local edits, requests, reviews and edition history for every issue in every tab of this trial. The published guides stay unchanged.</p>','reset','Reset entire trial');
     case 'stopPrompt': return dialog('Stop this local trial?','<p>This closes the server for all trial tabs and discards temporary edits and reviews. Published guides stay unchanged.</p>','stop','Stop trial');
     case 'stop': return load('stop');
     case 'pause': case 'resume': case 'request': case 'reopen': case 'reset': return load(action);
@@ -498,6 +566,7 @@ document.addEventListener('input',e=>{
   validateRelease();
 });
 document.addEventListener('change',e=>{
+  if (e.target.name==='exercise') $('#modal [data-action=inspect]').disabled=false;
   if (e.target.id==='mobile') choose(e.target.value);
   if (e.target.hasAttribute('data-outcome')) {
     outcomes[Number(e.target.dataset.outcome)] = e.target.value;
@@ -517,6 +586,11 @@ document.addEventListener('change',e=>{
   }
 });
 if (!/^co-city-(salida\/ordinance-2026-(18|22|23|28)|pueblo\/project-26-020)$/.test(issue)) issue=zone;
+// Let background tabs update their titles too. Each tab reads its own role's view.
+const trialTabs = 'BroadcastChannel' in window ? new BroadcastChannel('meetingwatch-private-trial') : null;
+if (trialTabs) trialTabs.onmessage = () => {
+  if (!busy && !$('#modal')?.open && $('#main')) load();
+};
 load('view',{},true);
 const refreshTimer=setInterval(()=>{ if (!document.hidden && !$('#modal').open && !busy) load(); },1600);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden && $('#modal') && !$('#modal').open) load(); });

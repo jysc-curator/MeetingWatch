@@ -40,14 +40,17 @@ def check(browser, base, width, screenshots):
             page.screenshot(path=screenshots / f"{name}-{width}.png", full_page=True)
 
     for mode, state, count in (("earlier", "source_review", 3), ("motion", "source_review", 0),
-                               ("missing", "insufficient_evidence", 0), ("observed", "available", 4)):
-        desk.locator(f'button[data-action="inspect"][data-id="{mode}"]').click()
-        desk.locator(f'.replay [data-id="{mode}"][aria-pressed="true"]').wait_for()
+                               ("missing", "insufficient_evidence", 0)):
+        desk.get_by_role("button", name="Choose a test").click()
+        desk.locator(f'.test-options input[value="{mode}"]').check()
+        desk.get_by_role("button", name="Start test in all tabs").click()
+        desk.locator(".current-guide.testing").wait_for()
         reader.locator(".hero ." + state).wait_for()
         reader.locator(".question").first.wait_for(state="attached" if count else "detached")
         assert reader.locator(".question").count() == count
-        assert (REVIEWED_SUMMARY in reader.inner_text("main")) == (mode == "observed")
-        assert not reader.locator(".monitor,.draft,[data-action=archive]").count()
+        assert REVIEWED_SUMMARY not in reader.inner_text("main")
+        assert not reader.locator(".monitor,.draft,[data-action=archive],[data-action=rollback]").count()
+        assert not desk.locator("main [data-action=scenarios]").count()
         if mode == "earlier":
             assert "same wording" in desk.inner_text(".inspection")
             assert not reader.locator(".intro, [data-id=readings]").count()
@@ -56,12 +59,19 @@ def check(browser, base, width, screenshots):
             assert desk.locator(".inspection mark").all_text_contents() == ["removing", "retaining"]
             assert "retaining Amendment 2" not in reader.content()
             desk.locator("button[data-action=archive]").click()
-            assert "Historical edition" in desk.inner_text("dialog")
+            assert "Read-only preview" in desk.inner_text("dialog")
             assert REVIEWED_SUMMARY in desk.inner_text("dialog")
             capture(desk, "history")
             desk.locator("dialog [data-action=close]").click()
         capture(desk, mode + "-desk")
         capture(reader, mode + "-reader")
+        desk.get_by_role("button", name="End test & restore original").click()
+        for page in (desk, reader):
+            page.get_by_role("heading", name="Original guide restored").wait_for()
+            assert REVIEWED_SUMMARY in page.inner_text(".intro")
+            assert not page.locator("main [data-action=rollback]").count()
+    capture(desk, "observed-desk")
+    capture(reader, "observed-reader")
     assert not errors, errors
     ctx.close()
     print(f"{width}px source checks passed", flush=True)

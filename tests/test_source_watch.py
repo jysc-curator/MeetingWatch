@@ -153,7 +153,7 @@ def test_drift_after_edit_blocks_approval_and_does_not_archive_draft(folder):
 
 def test_simulations_are_private_and_cannot_mask_real_drift(folder):
     trial = Trial(folder, restore_rental=True, watch=folder)
-    key = dict(issue=rental.ISSUE, run=trial.run, action="inspect")
+    key = replacement_action(trial, "inspect")
     with pytest.raises(PermissionError):
         trial.action(dict(key, scenario="motion"))
     with pytest.raises(ValueError):
@@ -186,6 +186,61 @@ def replacement_action(app, action, **fields):
 
 def inspect(app, mode):
     return app.action(replacement_action(app, "inspect", scenario=mode), True)
+
+
+def test_two_desks_cannot_repeat_a_start_or_restore_in_a_later_session(workspace):
+    app = workspace
+    original = app.store.read(rental.ISSUE)
+    first = replacement_action(app, "inspect", scenario="motion")
+    second = replacement_action(app, "inspect", scenario="earlier")
+    started = app.action(first, True)
+    assert started["sources"]["rollback"] and started["active"]["testing"]
+    with pytest.raises(ValueError, match="End the current test"):
+        inspect(app, "missing")
+    end = replacement_action(app, "rollback")
+    app.action(end, True)
+    with pytest.raises(ValueError, match="changed"):
+        app.action(second, True)
+    with pytest.raises(ValueError, match="changed"):
+        app.action(end, True)
+    assert app.store.read(rental.ISSUE) == original
+    assert len(app.view(rental.ISSUE)["updates"]) == 1
+    assert not app.view(rental.ISSUE)["active"]["testing"]
+    inspect(app, "motion")
+    with pytest.raises(ValueError, match="changed"):
+        app.action(end, True)
+    assert app.view(rental.ISSUE)["sources"]["scenario"] == "motion"
+
+
+@pytest.mark.parametrize("mode", ["earlier", "motion", "missing"])
+def test_one_end_action_restores_original_from_any_pending_test(workspace, mode):
+    app = workspace
+    before = app.store.read(rental.ISSUE)
+    stats = app.store.stats()
+    inspect(app, mode)
+    with pytest.raises(ValueError, match="Choose a test"):
+        inspect(app, "observed")
+    restored = app.action(replacement_action(app, "rollback"), True)
+    assert restored["sources"]["scenario"] == "observed" and not restored["sources"]["rollback"]
+    assert app.store.read(rental.ISSUE) == before
+    assert app.store.stats() == stats
+    assert restored["updates"][0]["version"] == before["version"]
+
+
+def test_replay_cannot_cover_up_a_live_source_problem_or_replace_a_pending_review(workspace, folder):
+    (folder / "1419.pdf").write_bytes(b"")
+    workspace.check_sources()
+    with pytest.raises(ValueError, match="six verified"):
+        inspect(workspace, "motion")
+    assert workspace.scenario == "observed"
+    (folder / "1419.pdf").write_bytes(b"%PDF-fixture 1419")
+    workspace.reset()
+    workspace.action(replacement_action(workspace, "request"))
+    workspace.store.finish(workspace.store.claim())
+    before = workspace.view(rental.ISSUE, True)["draft"]
+    with pytest.raises(ValueError, match="approved original"):
+        inspect(workspace, "earlier")
+    assert workspace.view(rental.ISSUE, True)["draft"] == before
 
 
 def approve_packet(app):
@@ -284,7 +339,9 @@ def test_real_drift_takes_precedence_over_replay_and_blocks_rollback(workspace, 
     app = workspace
     inspect(app, "earlier")
     approval = approve_packet(app)
+    app.action(replacement_action(app, "rollback"), True)
     inspect(app, "missing")
+    app.action(replacement_action(app, "rollback"), True)
     inspect(app, "earlier")
     with pytest.raises(ValueError, match="changed"):
         app.action(approval, True)

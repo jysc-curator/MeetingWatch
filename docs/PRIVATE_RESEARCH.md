@@ -15,7 +15,7 @@ On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20
 5. Verify both **Homes** and **Overview** against their sources. Check each box and choose **Approve guide**. The corrected version becomes available locally. The reader tab updates automatically. Approval of an older edit or a superseded source is refused.
 6. Use the sliders button for **Trial controls**. Try a missing report, restore the original, or pause new requests. First & D housing starts without a guide. The energy and Pueblo guides remain readable with the queue paused.
 
-**Reset trial** starts over for all tabs. **Stop trial** closes the server and discards the session. Followed issue IDs remain in this browser’s local storage until unfollowed. This list is independent of the public watchlist. The server keeps no reader profiles or request logs. Opening an original source link takes you to the external source.
+**Reset entire trial** starts over for all tabs. **Stop trial** closes the server and discards the session. Followed issue IDs remain in this browser’s local storage until unfollowed. This list is independent of the public watchlist. The server keeps no reader profiles or request logs. Opening an original source link takes you to the external source.
 
 **Privacy boundary** · The [server](../scripts/research_workbench.py) listens only on 127.0.0.1. The reader page receives approved sections and status. The studio simulates both roles for one trusted operator. Anyone with local access to the studio can review or reset the trial. Keep it on the local machine. Real reviewer authentication and public hosting remain open work.
 
@@ -25,11 +25,11 @@ On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20
 
 Choose **Short-term rental licenses** to see the [first new guide reviewed in the studio](SALIDA_2026_22.md). Expand **Read the motion and roll calls** to compare August 4 with September 1. Four questions explain what changed for applicants, the conflicting night counts, staff’s reasoning and the two votes. The guide uses six official documents.
 
-A fresh launch includes the checked version. **Reset trial** clears all temporary work on that server and puts the rental guide back on request. To preserve a session, [replay on a separate port](SALIDA_2026_22.md#repeat-the-review). The reviewer must edit the opening, confirm both amendment outcomes and check every section after the last edit. The studio does not verify the meaning of edited prose automatically.
+A fresh launch includes the checked version. **Reset entire trial** clears all temporary work on that server and puts the rental guide back on request. To preserve a session, [replay on a separate port](SALIDA_2026_22.md#repeat-the-review). The reviewer must edit the opening, confirm both amendment outcomes and check every section after the last edit. The studio does not verify the meaning of edited prose automatically.
 
 For the optional [source monitoring trial](SOURCE_CHECKS.md#try-the-comparison), start the studio with `--watch` and a saved capture. The review desk compares the earlier agenda with the current one, highlights a simulated motion change and shows the historical edition separately. Only the local copies are checked automatically.
 
-The [replacement walkthrough](REPLACEMENT_REVIEW.md#try-both-kinds-of-review) uses a separate instance on port 8768. Approve an updated citation or practice rewriting a decision, compare **Approved editions** with the reader’s **Guide history** and roll back to the original. Editions live only for the current trial session.
+The [replacement walkthrough](REPLACEMENT_REVIEW.md#try-both-kinds-of-review) uses a separate instance on port 8769. **Practice scenarios** lets you preview options before starting one in all tabs. **Test review** handles approvals. Select **End test & restore original** once to finish. Use **Approved editions → View copy** to read an earlier version without changing the guide. Editions live only for the current trial session.
 
 ## What would a reader see?
 
