@@ -92,7 +92,8 @@ function defaultSort(s) {
 function read() {
   const p=new URL(location.href).searchParams;
   if (p.has('issue')) {
-    return {...issueScope(p.get('area')||'',p.get('issue')||'unknown'),page:1,record:p.get('record')||'',compare:p.get('compare')||''};
+    return {...issueScope(p.get('area')||'',p.get('issue')||'unknown'),page:1,
+      record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
   const mode=p.get('view')==='timeline'?'timeline':'list';
   const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
@@ -113,6 +114,7 @@ function update(change, push=true) {
   url.search='';
   for (const key of ['q','area','issue','state','member','choice','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
   if (state.issue && state.compare) url.searchParams.set('compare',state.compare);
+  if (state.issue && state.guide) url.searchParams.set('guide',state.guide);
   for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
   if (!state.issue && state.period!=='history') url.searchParams.set('period',state.period);
   if (!state.issue && state.mode==='timeline') url.searchParams.set('view','timeline');
@@ -122,7 +124,7 @@ function update(change, push=true) {
   render();
 }
 function reset(extra={}) {
-  update({q:'',area:'',issue:'',compare:'',state:'',period:'history',member:'',choice:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,...extra});
+  update({q:'',area:'',issue:'',compare:'',guide:'',state:'',period:'history',member:'',choice:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,...extra});
 }
 function search(m, tokens, s=current) {
   if ((s.period!=='all' && m.upcoming!==(s.period==='upcoming')) ||
@@ -167,6 +169,12 @@ function story(m,item, tokens, length) {
   return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item):'Agenda')+
     '</strong>'+excerpt(item.text,tokens,length)+'</p>';
 }
+function contextLink(m,entry) {
+  if (!entry?.issue || entry.issue===current.issue) return '';
+  const item=issueIndex.get(m.area+'/'+entry.issue);
+  if (item?.guide && current.member && entry.type==='minutes') return guideVote(item,m,current.member);
+  return issueLink(m.area,entry.issue);
+}
 function card({m,hits,needed},tokens) {
   const timeline=current.mode==='timeline';
   const button='data-open="'+m.id+'"';
@@ -185,7 +193,7 @@ function card({m,hits,needed},tokens) {
   }
   return '<article><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
     '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+sample+
-    (primary?.issue?issueLink(m.area,primary.issue):'')+
+    contextLink(m,primary)+
     '<div class="bar bottom">'+sources(m)+'<button class="more" '+button+'>'+
     (needed.length && hits.length>1 ? 'View '+hits.length+' matches' : 'View record')+
     icon('arrow')+'</button></div></article>';
@@ -225,10 +233,13 @@ function profile() {
   const votes=rows.flatMap(m=>m.votes[member]);
   const buttons=['','Yes','No'].map(value=>'<button data-choice="'+value+'" aria-pressed="'+(choice===value)+'">'+
     (value||'All')+' · '+votes.filter(([,v])=>!value||v===value).length+'</button>').join('');
+  const example=!current.q && matches.flatMap(row=>row.hits)
+    .map(e=>e.issue && issueIndex.get(person.area+'/'+e.issue)).find(item=>item?.guide);
   $('profile').innerHTML='<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
     '<p>'+esc(areaName(person.area))+' City Council · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
     '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>'+
-    '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p></div>';
+    '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p>'+
+    (example?guideProfile(example,member,'Explore both votes on '+example.name+' · '+example.guide.title):'')+'</div>';
 }
 function render() {
   current=read();
@@ -303,7 +314,7 @@ function showRecord(m,tokens) {
     html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal')+'</strong>'+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+
       marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
-      (e.issue && e.issue!==current.issue?'<div>'+issueLink(m.area,e.issue)+'</div>':'')+'</div>';
+      '<div>'+contextLink(m,e)+'</div></div>';
   });
   dialog(html,true);
 }
@@ -323,7 +334,12 @@ function coverage() {
 }
 
 function jump() {
-  if (current.issue) {window.scrollTo(0,0);return;}
+  if (current.issue) {
+    const topic=document.querySelector('.guide details[open]');
+    if (topic && topic.getBoundingClientRect().bottom>innerHeight) topic.scrollIntoView({block:'start'});
+    else window.scrollTo(0,0);
+    return;
+  }
   $('main-results').scrollIntoView({block:'start'});
 }
 function toggleFilters(open) {
@@ -365,7 +381,8 @@ function bind() {
     const d=btn.dataset;
     if (d.mode && d.mode!==current.mode) update({mode:d.mode,sort:defaultSort({...current,mode:d.mode}),q:$('query').value.trim()});
     if ('member' in d) {
-      if (d.member) reset({member:d.member,area:people[d.member].area});
+      if (d.member) reset({member:d.member,area:people[d.member].area,
+        ...(d.motion?{q:d.motion,mode:'timeline',sort:'asc'}:{})});
       else update({member:'',choice:''});
       jump();
     }
@@ -426,6 +443,8 @@ async function loadIndex() {
       people=payload.people||{};
       meetings=rows.map((m,i)=>makeIndex(m,i<payload.upcoming.length)).sort((a,b)=>b.date.localeCompare(a.date));
       issueIndex=buildIssues(meetings);
+      $('energy-example').textContent=issueIndex.get('co-city-salida/ordinance-2026-23')?.guide?
+        'Salida energy code explained':'Salida energy code';
       indexedAt=version;
       asOf=payload.asOf;
       $('state-filter').hidden=states.length<2;
@@ -448,5 +467,6 @@ async function init() {
   bindIssues();
   render();
   bindWatches();
+  if (current.guide && !current.record) jump();
 }
 init();

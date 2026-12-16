@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal});
-  for (const file of ['issues','watchlist','research']) {
+  for (const file of ['explainers','issues','watchlist','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -17,6 +17,48 @@ const salida='co-city-salida';
 const chaffee='co-county-chaffee-county';
 const pueblo='co-city-pueblo';
 const ref=setup().issueReference;
+
+function pilot(edit=()=>{}) {
+  const e=setup();
+  // Selected public excerpts, including the same-number resolution on Aug 18.
+  e.fixture=structuredClone(require('./salida_2026_23.json'));
+  edit(e.fixture.meetings,e.fixture.people);
+  return vm.runInContext(`
+    areas={'co-city-salida':{city:'Salida',kind:'city'}};
+    people=fixture.people;
+    meetings=fixture.meetings.map(row=>makeIndex(row,false));
+    issueIndex=buildIssues(meetings);
+    current={guide:'fontana'};
+    issueIndex`,e);
+}
+test('only the reviewed Salida ordinance gets context and both verified roll calls',()=>{
+  const index=pilot();
+  const guide=index.get(salida+'/ordinance-2026-23').guide;
+  assert.equal(index.get(salida+'/resolution-2026-23').guide,undefined);
+  assert.equal(guide.steps.map(s=>s.votes.get(salida+'-suzanne-fontana')).join('/'),'No/No');
+  assert.equal(guide.steps.map(s=>s.votes.get(salida+'-aaron-stephens')).join('/'),'No/Yes');
+  assert.equal(guide.steps.map(s=>s.votes.size).join('/'),'6/6');
+  assert.match(guide.questions,/q8sn4PRtohE&amp;t=2768s/);
+  assert.match(guide.topics[0].body,/fileId=1418,plainText=false\)#page=115/);
+  assert.match(guide.steps[1].minutes,/1431,plainText=false\)#page=2/);
+});
+test('source changes, incomplete minutes or different votes suppress the explanation',()=>{
+  for (const edit of [
+    rows=>rows.pop(),
+    ([m])=>m.date='2026-09-14',
+    ([m])=>m.minutes='https://example.org/minutes',
+    ([m])=>m.motions[0][1]=m.motions[0][1].replace('PASSED','FAILED'),
+    ([,m])=>m.agendaItems[0]='Ordinance 2026-23 Riverwalk grant',
+    ([m])=>delete m.votes[salida+'-aaron-stephens'],
+    ([m])=>m.votes[salida+'-suzanne-fontana'][0][1]='Yes',
+    ([m])=>m.motions.push([...m.motions[0]]),
+    (_,roster)=>delete roster[salida+'-suzanne-fontana']
+  ]) {
+    const item=pilot(edit).get(salida+'/ordinance-2026-23');
+    assert.ok(item);
+    assert.equal(item.guide,undefined,String(edit));
+  }
+});
 
 test('scope each number to its document type and local format',()=>{
   assert.equal(ref(salida,'2. Ordinance No. 2026–23 A grant'),'ordinance-2026-23');

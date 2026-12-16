@@ -1,0 +1,98 @@
+{
+  "people": {
+    "co-city-salida-alisa-pappenfort": {
+      "name": "Alisa Pappenfort",
+      "area": "co-city-salida"
+    },
+    "co-city-salida-suzanne-fontana": {
+      "name": "Suzanne Fontana",
+      "area": "co-city-salida"
+    },
+    "co-city-salida-aaron-stephens": {
+      "name": "Aaron Stephens",
+      "area": "co-city-salida"
+    },
+    "co-city-salida-wayles-martin": {
+      "name": "Wayles Martin",
+      "area": "co-city-salida"
+    },
+    "co-city-salida-shelley-schreiner": {
+      "name": "Shelley Schreiner",
+      "area": "co-city-salida"
+    },
+    "co-city-salida-joey-rovinsky": {
+      "name": "Joey Rovinsky",
+      "area": "co-city-salida"
+    }
+  },
+  "meetings": [
+    {
+      "id": "2a58cefaf7a247d4",
+      "city": "Salida",
+      "date": "2026-09-15",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/656/overview/files",
+      "agenda": null,
+      "minutes": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1431,plainText=false)",
+      "archive": null,
+      "agendaItems": [],
+      "motions": [[2, "moved to approve Ordinance 2026-23, Seconded by Council Member Martin. Voting Yea: Council Member Pappenfort, Council Member Stephens, Council Member Martin, Council Member Schreiner, Council Member Rovinsky Voting Nay: Council Member Fontana MOTION PASSED"]],
+      "area": "co-city-salida",
+      "votes": {
+        "co-city-salida-alisa-pappenfort": [[0, "Yes"]],
+        "co-city-salida-aaron-stephens": [[0, "Yes"]],
+        "co-city-salida-wayles-martin": [[0, "Yes"]],
+        "co-city-salida-shelley-schreiner": [[0, "Yes"]],
+        "co-city-salida-joey-rovinsky": [[0, "Yes"]],
+        "co-city-salida-suzanne-fontana": [[0, "No"]]
+      }
+    },
+    {
+      "id": "fda9c15ce0edd21a",
+      "city": "Salida",
+      "date": "2026-08-18",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/655/overview/files",
+      "agenda": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1396,plainText=false)",
+      "minutes": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1401,plainText=false)",
+      "archive": null,
+      "agendaItems": [
+        "4. Ordinance 2026-23 An Ordinance of the City of Salida, Colorado, Amending Chapter 18 of the Salida Municipal Code by Amending the Adoption by Reference of the 2021 International Energy Conservation Code Amendments. Approve on first reading and set second reading and public hearing for September 15, 2026",
+        "7. Resolution 2026-23 A Resolution of the City Council of the City of Salida, Colorado Approving Citizen Appointments to the Planning Commission Pursuant to Section 2-7-10 of the Salida Municipal Code."
+      ],
+      "motions": [
+        [2, "moved to approve Resolution 2026-23 appointing Don Reimer, Laura Pomerenke, Yelena Onnen as regular members and Hank Jenkins and Jeff Gwaltney as alternate members of the Planning Commission. The motion was seconded by Council Member Pappenfort. Voting Yea: Council Member Pappenfort, Council Member Fontana, Council Member Stephens, Council Member Martin, Council Member Schreiner, Council Member Rovinsky MOTION PASSED"],
+        [3, "moved to approve Ordinance 2026-23 on first reading and set second reading and public hearing for September 15, 2026. The motion was seconded by Council Member Schreiner. Voting Yea: Council Member Pappenfort, Council Member Martin, Council Member Schreiner, Council Member Rovinsky Voting Nay: Council Member Fontana, Council Member Stephens MOTION PASSED"]
+      ],
+      "area": "co-city-salida",
+      "votes": {
+        "co-city-salida-alisa-pappenfort": [
+          [0, "Yes"],
+          [1, "Yes"]
+        ],
+        "co-city-salida-suzanne-fontana": [
+          [0, "Yes"],
+          [1, "No"]
+        ],
+        "co-city-salida-aaron-stephens": [
+          [0, "Yes"],
+          [1, "No"]
+        ],
+        "co-city-salida-wayles-martin": [
+          [0, "Yes"],
+          [1, "Yes"]
+        ],
+        "co-city-salida-shelley-schreiner": [
+          [0, "Yes"],
+          [1, "Yes"]
+        ],
+        "co-city-salida-joey-rovinsky": [
+          [0, "Yes"],
+          [1, "Yes"]
+        ]
+      }
+    }
+  ]
+}

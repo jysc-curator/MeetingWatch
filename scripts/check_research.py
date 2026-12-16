@@ -1,5 +1,6 @@
 """Exercise the static preview with simulated data, without contacting any services."""
 import argparse
+import json
 from mimetypes import guess_type
 from pathlib import Path
 
@@ -45,7 +46,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "watchlist.js", "issues.js", "research.css", "range.svg", "index.html"}:
+        if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
@@ -116,6 +117,7 @@ def check(browser, width):
     assert "El Paso County, TX" in page.inner_text("article h3")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     check_issues(page, payload)
+    check_explanation(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
@@ -156,6 +158,7 @@ def check_issues(page, payload):
     assert page.inner_text("#issue-total") == "3 issues"
     click('.directory-row[data-issue="ordinance-2026-23"]')
     assert "issue=ordinance-2026-23" in page.url
+    assert not page.locator(".guide").count()
     assert page.locator(".event").count() == 2
     assert "Appointments" not in page.inner_text("#issue-view")
     assert "Sidewalk" not in page.inner_text("#issue-view")
@@ -223,6 +226,54 @@ def check_issues(page, payload):
     assert page.is_hidden("#unread")
     click("#close")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def check_explanation(page, payload):
+    """Selected public records from the December 15 archive, with no external requests."""
+    city = "co-city-salida"
+    payload.update(json.loads((ROOT.parent / "tests/salida_2026_23.json").read_text(encoding="utf-8")))
+    payload["upcoming"] = []
+    issue = SITE+"?area="+city+"&issue=ordinance-2026-23"
+    page.goto(issue)
+    page.wait_for_selector(".guide")
+    assert "Adopted 5–1" in page.inner_text(".issue-hero")
+    assert "Advanced 4–2" in page.inner_text(".vote-panel")
+    for topic in ("builders", "scope", "code", "debate", "votes", "fontana"):
+        selector = f'[data-topic="{topic}"]'
+        page.locator(selector+" summary").press("Enter")
+        page.wait_for_url("**&guide="+topic)
+        assert page.locator(".guide details[open]").count() == 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.select_option("#earlier", "0")
+    assert "compare=" in page.url and "guide=fontana" in page.url
+    page.reload()
+    page.wait_for_selector('[data-topic="fontana"][open] .answer')
+    assert page.input_value("#earlier") == "0"
+    page.click(".event button")
+    page.click("#close")
+    page.click('[data-topic="fontana"] .guide-profile')
+    assert page.inner_text("#count") == "2 meetings"
+    assert page.locator("#results .vote-context").count() == 2
+    assert page.locator('#results a[href*="t=2768s"]').count() == 1
+    page.click('#results [data-guide="fontana"]')
+    page.wait_for_selector('[data-topic="fontana"][open]')
+    page.click('[data-topic="votes"] summary')
+    assert page.locator(".vote-panel tbody tr").count() == 6
+    page.click('.vote-panel [data-member$="stephens"]')
+    assert page.locator("#results .vote-context").count() == 2
+    assert "Eagle County" not in page.inner_text("#results")
+    page.click("#officials")
+    page.click('.person[data-member$="fontana"]')
+    page.click("#profile .guide-profile")
+    assert "Eagle County" in page.inner_text("#results")
+    page.goto(issue.replace("ordinance-", "resolution-"))
+    page.wait_for_selector(".event")
+    assert not page.locator(".guide").count()
+    payload["meetings"][0]["motions"][0][1] += " Revised"
+    page.goto(issue+"&guide=fontana")
+    page.wait_for_selector(".comparison")
+    assert not page.locator(".guide").count()
+    assert "explanation is unavailable" in page.inner_text("#issue-view")
 
 
 if __name__ == "__main__":

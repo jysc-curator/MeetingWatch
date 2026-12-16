@@ -5,6 +5,8 @@ into evidence-backed editorial briefings, and publishes a current/upcoming feed
 plus a 60-day history archive at
 [jysc-curator.github.io/MeetingWatch](https://jysc-curator.github.io/MeetingWatch/).
 
+See the [MeetingWatch roadmap and progress tracker](docs/ROADMAP.md) for shipped features, open coverage issues, and proposed work.
+
 ## What you get
 - **`/scraper`** — Python scrapers plus the structured, source-validating editorial pipeline.
 - **`/scripts/build_site.py`** — Static-site builder for ranked stories, key facts, and expandable source evidence.
@@ -180,6 +182,14 @@ Open **Issues** in Research to find recurring references. Turn off **Multiple me
 
 Run `node --test tests/issues.test.js` and `python -m scripts.check_research` to exercise matching, comparisons, offline fallback and alert behavior. Use `--channel chrome` for an installed Chrome browser.
 
+### Plain-language pilot
+
+Open [Salida Ordinance 2026-23](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23) in Research. Under **Help me understand**, open a question or the council roll calls and choose **Share**. The link preserves the open section and any selected comparison. Choose a council member to see both motions in their voting history. [Fontana’s question](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=fontana) shows how the guide separates recorded comments from a voter’s reasons.
+
+The guide is a dated, manually prepared explanation. It uses the [September packet](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1418,plainText=false)#page=109), both sets of minutes and the [city recording](https://www.youtube.com/watch?v=q8sn4PRtohE&t=2768s). The before-and-after example describes one residential option. The automatic captions have incomplete speaker labels. Verify any quotation in the recording.
+
+`research/explainers.js` checks the jurisdiction, issue, meeting IDs, dates, document references, normalized excerpt fingerprints and named roll calls. A mismatch leaves the ordinary comparison available. The checks only cover indexed evidence. They cannot detect a document replaced at the same URL without an index change. Before revising a guide, read the source pages, check speaker attribution and review any new events. Update the review date, the expected evidence and the selected public records in `tests/salida_2026_23.json` together. Keep editorial text out of the archived excerpts and watchlist comparisons. The pilot has no model calls, paid services or additional stored user data.
+
 ### Watchlists and votes
 
 Use **Save search** to follow a topic, jurisdiction or official. Existing matches are marked seen. A saved historical query can also alert on upcoming meetings. Date and document filters still apply. **Watchlist** lets readers open a search, view changes, pause alerts, mark matches seen or remove a search. Paused changes are skipped. The browser compares matched text and record status, so a new mention or a correction can trigger an alert. An alert alone does not establish an outcome.
@@ -199,6 +209,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-phase45-20261215 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-phase45-20261215) pins the preview before the Salida explanation. To roll back this pilot, restore only the `research/` directory from that tag and revert the matching pilot checks in `scripts/check_research.py` and `tests/issues.test.js`. Include `[no-paid-ai]` in the deployment commit message. Keep the archive, earlier watchlists and issue links. Older previews ignore the optional `guide` parameter.
 
 The [pre-phase4-20261215 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-phase4-20261215) pins the version before issue tracking. Revert the Phase 4 feature commit on main and include `[no-paid-ai]` in the deployment commit message. Leave the archive branch intact. Issue watches have their own browser storage key and remain inactive on the earlier preview. General search watches use the same storage as before.
 

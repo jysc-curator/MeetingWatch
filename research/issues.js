@@ -81,14 +81,22 @@ function buildIssues(records) {
     item.subject=(texts.find(e=>e.type==='agenda')||texts[0]).text.replace(/^(?:\d+\.|[A-Z]\d+)\s+/,'');
     item.search=plain([item.name,areaName(item.area),...texts.map(e=>e.text)].join(' '));
   }
+  // The comparisons still work if the optional pilot script is unavailable.
+  if (typeof reviewedGuide==='function') for (const item of result.values()) {
+    item.guide=reviewedGuide(item,result);
+    if (item.guide) item.search+=' '+plain(item.guide.title+' '+item.guide.summary);
+  }
   return result;
 }
 function issueScope(area,issue) {
   return {area,issue,period:'all',q:'',state:'',member:'',choice:'',mode:'timeline',sort:'asc',
     from:'',to:'',agendas:false,minutes:false,motions:false};
 }
-function issueLink(area,slug,label) {
-  return '<button class="issue-link" data-area="'+esc(area)+'" data-issue="'+esc(slug)+'">'+
+function issueLink(area,slug,label,topic='') {
+  const guide=issueIndex.get(area+'/'+slug)?.guide;
+  if (guide && !label) label='Understand '+issueName(slug);
+  return '<button class="issue-link" data-area="'+esc(area)+'" data-issue="'+esc(slug)+'"'+
+    (topic?' data-guide="'+esc(topic)+'"':'')+'>'+
     esc(label||'Track '+issueName(slug))+icon('arrow')+'</button>';
 }
 function browseIssues() {
@@ -110,7 +118,7 @@ function browseIssues() {
       '<button class="directory-row" data-area="'+esc(item.area)+'" data-issue="'+esc(item.slug)+'">'+
       '<span class="bar"><b>'+esc(item.name)+'</b>'+icon('arrow')+'</span>'+
       '<small>'+esc(areaName(item.area))+' · '+plural(item.events.length,'meeting')+' · Latest '+stamp(item.events.at(-1).m.date)+'</small>'+
-      '<span>'+excerpt(item.subject,words,145)+'</span></button>').join('')+
+      '<span>'+(item.guide?icon('book')+' '+esc(item.guide.title)+' · Explained':excerpt(item.subject,words,145))+'</span></button>').join('')+
       (results.length>limit?'<button class="primary" id="more-issues">Show more issues</button>':'')+
       (!results.length?'<p class="note">Try a shorter term or include single meetings. For unnumbered topics, use the main search and save a watchlist.</p>':'');
     if ($('more-issues')) $('more-issues').onclick=()=>{limit+=20;list();};
@@ -187,10 +195,11 @@ function subjectLine(item) {
     .replace(/^(?:ordinance|resolution) (?:no\.? )?\d+(?:-\d+)?[,.\s]*/i,'');
   return excerpt(source,[],220);
 }
-function issueEvent({m,hits}) {
+function issueEvent({m,hits},step) {
   return '<article class="event" id="event-'+m.id+'"><div class="bar"><h3>'+esc(when(m))+'</h3>'+
     '<div class="tags">'+issueBadges(m)+'</div></div>'+
-    hits.map(e=>'<div class="evidence"><div class="bar"><strong>'+esc(issueStage(e).join(' · '))+'</strong>'+
+    hits.map(e=>'<div class="evidence"><div class="bar"><strong>'+esc(step && e.type==='minutes'?
+      step.stage+' · '+step.result:issueStage(e).join(' · '))+'</strong>'+
       '<span class="source-links">'+issueSource(m,e)+'</span></div><p>'+esc(e.text)+'</p></div>').join('')+
     '<button data-open="'+m.id+'">Full meeting record '+icon('arrow')+'</button></article>';
 }
@@ -222,7 +231,8 @@ function comparePanels(left,right,revision=false) {
 function renderComparison(events) {
   const choices=events.flatMap(({m,hits},event)=>hits.map((e,i)=>({
     m,e,event,key:m.id+'-'+textHash(e.type+e.text),
-    label:stamp(m.date)+' · '+(e.type==='agenda'?'Agenda':'Minutes')+(hits.length>1?' · '+(i+1):'')
+    label:stamp(m.date)+' · '+(e.type==='agenda'?'Agenda':'Minutes')+
+      (hits.filter(hit=>hit.type===e.type).length>1?' · '+(i+1):'')
   })));
   const a=$('earlier'),b=$('later');
   const option=(row,i)=>'<option value="'+i+'">'+esc(row.label)+'</option>';
@@ -272,23 +282,28 @@ function renderIssue(s) {
     return;
   }
   const events=item.events, count=events.length;
+  const guide=item.guide, final=guide?.steps.at(-1);
   const controls='<button class="primary" id="follow">'+icon('bell')+' Follow issue</button>'+
     '<button class="copy">'+icon('link')+' Share</button>';
   root.innerHTML='<div class="issue-hero"><div class="wrap">'+back+
-    '<div class="eyebrow">'+esc(areaName(item.area))+' · '+plural(count,'meeting')+'</div>'+
+    '<div class="eyebrow">'+esc(areaName(item.area))+' · '+plural(count,'meeting')+
+    (guide?' · '+esc(guide.title):'')+'</div>'+
     '<div class="bar"><h1>'+esc(item.name)+'</h1><div class="actions">'+controls+'</div></div>'+
-    '<p>'+subjectLine(item)+'</p></div></div>'+
+    '<p>'+(guide?'<strong>'+esc(final.result)+' · '+stamp(final.date)+'</strong> '+esc(guide.summary):subjectLine(item))+'</p></div></div>'+
     '<div class="wrap issue-layout"><div id="issue-warning"></div><div id="issue-alert"></div>'+
-    (count>1?'<section class="compare-box"><div class="bar"><h2>What changed</h2><div class="selectors">'+
+    (guide?renderGuide(item):s.guide?'<p class="note">The linked explanation is unavailable for these records. Check the sources below.</p>':'')+
+    (count>1?'<section class="compare-box"><div class="bar"><h2>'+(guide?'Compare meeting excerpts':'What changed')+'</h2><div class="selectors">'+
       '<label>From <select id="earlier"></select></label><label>To <select id="later"></select></label></div></div>'+
       '<div id="comparison-body" aria-live="polite"></div></section>':
       '<p class="note">One matching meeting so far. Follow this issue for new records and edits to its existing excerpts.</p>')+
     '<section class="issue-history"><div><h2>Issue timeline</h2>'+
     '<p>Grouped by jurisdiction, type and exact number. Only indexed excerpts with a source link are included.</p>'+
-    '<p>'+(events.some(row=>row.hits.some(e=>e.type==='minutes'))?
+    '<p>'+(guide?'The August vote set a hearing date. The September vote approved the ordinance after the public hearing.':
+      events.some(row=>row.hits.some(e=>e.type==='minutes'))?
       'A motion can address just one step. Verify hearings, amendments and final outcomes in the full minutes.':
       'Outcome unknown. These agenda excerpts describe proposals. No matching motion is indexed for this reference.')+'</p></div>'+
-    '<div class="chronology">'+events.map(issueEvent).join('')+'</div></section></div>';
+    '<div class="chronology">'+events.map((event,i)=>issueEvent(event,guide?.steps[i])).join('')+'</div></section></div>';
+  if (guide) bindGuide();
   if (count>1) renderComparison(events);
   $('follow').onclick=()=>followIssue(item);
   issueWatchStatus();
@@ -308,8 +323,8 @@ function bindIssues() {
     const d=btn.dataset;
     if ('browse' in d) browseIssues();
     if (d.issue) {
-      reset(issueScope(d.area,d.issue));
-      window.scrollTo(0,0);
+      reset({...issueScope(d.area,d.issue),guide:d.guide||''});
+      jump();
     }
   });
 }
