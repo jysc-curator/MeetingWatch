@@ -1,6 +1,6 @@
 # MeetingWatch roadmap and progress tracker
 
-**Updated December 15, 2026** · [Public meeting cards](https://jysc-curator.github.io/MeetingWatch/) · [Research preview](https://jysc-curator.github.io/MeetingWatch/research/)
+**Updated December 16, 2026** · [Public meeting cards](https://jysc-curator.github.io/MeetingWatch/) · [Research preview](https://jysc-curator.github.io/MeetingWatch/research/)
 
 MeetingWatch helps readers find an upcoming decision, follow its history, and verify what happened in the public record. Keep the public cards free and existing links working. Test new features in Research and keep development within the current budget.
 
@@ -10,10 +10,11 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 2. Historical search and timelines | Live in Research | Trace mentions of an issue across meetings |
 | 3. Watchlists, votes and local expansion | Live in Research, with a voting pilot | Save searches, see changes and check named votes |
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
-| 4.5. Understanding local government | Research pilot · Salida Ordinance 2026-23 | Understand a decision, check the debate and look up an official’s recorded votes |
+| 4.5. Understanding local government | Energy pilot live · housing next | Understand a decision, check the debate and look up an official’s recorded votes |
+| 4.6. On-demand research and shared knowledge | Planned · no public requests yet | Request an explanation once and reuse the reviewed answer across readers |
 | 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
 
-**Current focus** · Test the [Salida explanation](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23) with readers. Next, apply the approach to a housing decision and check how well it works when fewer sources are available. Reporting, exports and the Texas pilot remain on the Phase 4 list.
+**Next milestone** · [Explain a Salida housing decision](#salida-housing-pilot) in the existing Research preview. Keep the public cards and archive running on their normal schedule. Use the next three examples to learn which parts of an explanation can be prepared reliably at no additional cost. Reporting, exports and the Texas pilot remain on the Phase 4 list.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -73,15 +74,49 @@ The first release focuses on two reader tasks. Find an issue by its exact number
 
 ## Phase 4.5 · Understanding local government
 
-Start with one reviewed example in Research. A reader should be able to explain what changed for a new home, whether an existing gas furnace needs replacing and what the record establishes about an official’s vote.
+The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23) is the first reviewed example. Keep it available as a comparison while testing different decisions and gaps in the evidence.
 
 - [x] Explain the decision, [who it affects](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=scope), Chapter 18 and the International Energy Conservation Code. Compare [one residential construction option](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=builders) before and after the amendment.
 - [x] Show [both sides of the debate](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=debate), distinguish disputed costs from requirements, and link to packet pages and recording timestamps.
 - [x] Separate first reading from final adoption. Connect [all six officials](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=votes) to their voting histories and distinguish [Fontana’s recorded concerns](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=fontana) from inferred motives.
 - [x] Link earlier city and [county actions](https://jysc-curator.github.io/MeetingWatch/research/?area=co-county-chaffee-county&issue=ordinance-2026-01). Label the review date and evidence gaps. Withhold the explanation if the indexed evidence no longer matches.
 - [x] Exercise the pilot on desktop and mobile, including shared links, archive fallback and the same-number resolution. Rehearse rollback to [pre-phase45-20261215](https://github.com/jysc-curator/MeetingWatch/tree/pre-phase45-20261215). Use static content with no new paid services or model requests.
-- [ ] Test the same questions with readers. Check whether they can locate supporting evidence without help and tell what remains uncertain.
-- [ ] Try housing, zoning and spending examples with different source formats. Review attribution and missing evidence before considering automated expansion.
+- [ ] Collect reader feedback as it arrives while the next pilots proceed. Check whether readers can locate supporting evidence without help and tell what remains uncertain.
+
+### Salida housing pilot
+
+**Reader question** · What did Salida authorize for 233 E. First Street and 102 D Street, who would receive the property, and what still needs confirmation?
+
+**Deliverable** · Add one shareable **Help me understand** guide to [Ordinance 2026-28](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-28). Use a common format for the energy and housing guides so the next example can reuse the same display and evidence checks.
+
+- [ ] Check the [November 17 minutes, pp. 1–2](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1471,plainText=false)#page=1). The council approved the first reading as part of a group of consent items. Label the combined vote and keep the two South Ark transfers, 2026-26 and 2026-27, separate.
+- [ ] Follow [December 15 agenda item 9, p. 2](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=false)#page=2) to the packet and final action record. Check the proposed terms with the Chaffee Housing Authority. Report adoption, completed transfer and any housing commitments separately, each with its own evidence. Mark missing outcomes **unconfirmed**.
+- [ ] Save the plain-language summary, affected parties, dated actions, definitions, source pages, open questions and review date as reusable fields. Compare a rule-based draft with a manually checked version. Record errors, omissions and time spent reviewing. Keep publication under human review.
+- [ ] Test both guides on desktop and mobile. Open an existing shared link, replay a missing final record, change a cited passage and edit an unrelated item. Check that unsupported claims are withheld, unchanged material remains available and the public cards still work.
+
+**Ready to share when** · A reader can identify the parcels and proposed recipient, distinguish the combined first reading from any later decision, and verify each stated outcome. A second reader can open the same guide without a generation request. This slice uses local checks and static files. It adds no public request form or paid service.
+
+### Following milestones
+
+| Order | Candidate | What to prove |
+| --- | --- | --- |
+| 2 · Zoning | [Salida Ordinance 2026-18](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18) | Compare the zoning maps and ordinance. Explain which corrections, if any, changed permitted uses. Cite the applicable map and code version. |
+| 3 · Spending | [Pueblo sewer project 26-020](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020) | Separate the contract, contingency, transfers and later amendment. Distinguish proposals, authorizations and documented payments. Check for double counting. |
+| 4 · Automation review | Energy, housing, zoning and spending | Compare drafts with all four reviewed guides. Classify each field as safe to extract, needing review or unsupported. Measure corrections, missing citations, review time and use of free resources. |
+
+For each example, check dates, amounts, parties, motion type, outcome and attribution against the original sources. Keep disputed interpretations and speaker attribution under review. Withhold unsupported claims and never infer motives from a vote. A successful pilot allows testing on more examples before broader publication.
+
+## Phase 4.6 · On-demand research and shared knowledge
+
+**Goal** · Keep routine coverage automatic. Prepare selected high-interest guides in advance and let readers request others. A published explanation stays freely available to everyone while its evidence is current.
+
+- [ ] **Reuse before generating.** Store one public guide per jurisdiction, issue type, identifier and evidence version. Record the source passages each section depends on. Reuse definitions only where jurisdiction, code edition and dates match.
+- [ ] **Test the queue privately.** Simulate simultaneous requests, retries and interruptions. Two readers requesting the same version should create one job. Later readers should receive the published guide immediately. Start with local tests before choosing a hosting service.
+- [ ] **Protect the budget and reader privacy.** Accept supported public issue IDs, limit traffic and retries, and pause processing when free capacity is exhausted or uncertain. Keep paid fallback disabled for Research. Measure aggregate demand without publishing request histories or retaining personal searches.
+- [ ] **Review before release.** Verify source links and claims before sharing a new version. Preserve dated versions. When a source changes, flag affected sections for review and keep unrelated sections available. Recheck documents that may have changed at the same URL.
+- [ ] **Pilot requests in Research.** Show request, queued, in progress, available, updated and insufficient evidence states. Let readers follow completion through their existing browser watchlist. Test a service outage and demonstrate that requests can be paused while published guides and meeting cards remain readable.
+
+**Launch check** · Demonstrate one job for duplicate requests, zero generation calls for repeat views, no paid overrun at the free limit and no stale claim presented as current. Verify a rollback before enabling public requests.
 
 ## Phase 5 · MeetingWatch Pro feasibility
 
@@ -89,6 +124,7 @@ This is a possible business direction. No price, launch date or paid service has
 
 - [ ] Collect feedback as it arrives. Record which searches led to a story, which updates were missed and which tasks still took manual work.
 - [ ] Test interest in recurring digests, shared watchlists, cross-device access and professional reports. Compare time saved with the cost of delivery and support.
+- [ ] Evaluate priority requests, cross-jurisdiction comparisons and private impact assessments. Keep personal context separate from reusable public explanations.
 - [ ] Explore upcoming milestones and potential impacts using published dates and source evidence. Label estimates and uncertainty separately from recorded decisions.
 - [ ] Decide whether to pilot a paid tier based on repeat use, willingness to pay and operating cost. Preserve free access to the public meeting cards.
 
@@ -101,6 +137,7 @@ After a release, check off the items verified in the published product, update t
 | 2026-12-15 | [Deployment](https://github.com/jysc-curator/MeetingWatch/actions/runs/49651954874) and [archive refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/49652709902) passed. | Phases 1–3 shipped. Keep the voting pilot limited to verified records. |
 | 2026-12-15 | [Phase 4 deployment](https://github.com/jysc-curator/MeetingWatch/actions/runs/49658145695), [169 automated tests](https://github.com/jysc-curator/MeetingWatch/actions/runs/49658145854), [live checks](https://github.com/jysc-curator/MeetingWatch/actions/runs/49658993680) and [archive refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/49658993850) passed. | Tracking and change detection released. All verified briefings used the cache with paid AI disabled for this run. |
 | 2026-12-15 | The comparison showed two successful motions but left the practical effects and officials’ concerns unclear. | Prioritize the Salida explanation. Reporter feedback is still welcome. |
-| 2026-12-15 | [Phase 4.5 pilot](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23) checked against both minutes, the September packet and city recording. Local checks covered 163 Python and eight JavaScript tests, the published archive and the saved copy. | Limit coverage to one reviewed issue. Check the [review and rollback notes](../README.md#plain-language-pilot) before adding another. |
+| 2026-12-15 | [Phase 4.5 deployment](https://github.com/jysc-curator/MeetingWatch/actions/runs/49720804081), [tests](https://github.com/jysc-curator/MeetingWatch/actions/runs/49720804149), [live checks](https://github.com/jysc-curator/MeetingWatch/actions/runs/49721274923) and [archive refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/49721275129) passed. | One reviewed energy guide shipped. Check the [review and rollback notes](../README.md#plain-language-pilot) before adding another. |
+| 2026-12-16 | Adopted a plan to reuse reviewed explanations across readers. | Plan housing, zoning, spending and an automation review before opening a shared request queue. No new service or spending approved. |
 
 The [project README](../README.md#research-rollback) has rollback instructions. The Research preview and archive add no paid model calls. Routine public briefing runs can still use the optional [paid fallback](../README.md#editorial-providers).
