@@ -234,6 +234,10 @@ When December minutes appear, recheck the consent list, exclusions and final act
 
 The [Phase 4.5 evaluation](docs/AUTOMATION_EVALUATION.md) compares the four reviewed guides with a trial on 11 additional records, two neighboring transfer forms and two controls. It includes the source pages, omissions and limits on what can be automated. Run `python -m scripts.evaluate_research tmp/eval --details` with the pinned PDFs in place. Add `--fetch` to retrieve missing public copies once (about 250 MB). The evaluator has no model or publication step.
 
+### Private Research request trial
+
+Run `python -m scripts.simulate_research` from the repository root with Python and Node installed. The [Phase 4.6 trial](docs/PRIVATE_RESEARCH.md) uses four existing guides in a temporary SQLite database. It exercises concurrent requests, review, changed evidence, a worker restart and reuse at zero remaining capacity. It makes no network or model calls and does not enable public requests. See the [roadmap](docs/ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge) for the remaining launch checks.
+
 ### Watchlists and votes
 
 Use **Save search** to follow a topic, jurisdiction or official. Existing matches are marked seen. A saved historical query can also alert on upcoming meetings. Date and document filters still apply. **Watchlist** lets readers open a search, view changes, pause alerts, mark matches seen or remove a search. Paused changes are skipped. The browser compares matched text and record status, so a new mention or a correction can trigger an alert. An alert alone does not establish an outcome.
