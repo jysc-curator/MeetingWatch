@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal});
-  for (const file of ['explainers','issues','watchlist','research']) {
+  for (const file of ['explainers','housing','issues','watchlist','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -40,7 +40,7 @@ test('only the reviewed Salida ordinance gets context and both verified roll cal
   assert.equal(guide.steps.map(s=>s.votes.size).join('/'),'6/6');
   assert.match(guide.questions,/q8sn4PRtohE&amp;t=2768s/);
   assert.match(guide.topics[0].body,/fileId=1418,plainText=false\)#page=115/);
-  assert.match(guide.steps[1].minutes,/1431,plainText=false\)#page=2/);
+  assert.match(guide.steps[1].source,/1431,plainText=false\)#page=2/);
 });
 test('source changes, incomplete minutes or different votes suppress the explanation',()=>{
   for (const edit of [
@@ -58,6 +58,64 @@ test('source changes, incomplete minutes or different votes suppress the explana
     assert.ok(item);
     assert.equal(item.guide,undefined,String(edit));
   }
+});
+
+function housing(edit=()=>{}) {
+  const e=setup();
+  const data=structuredClone(require('./salida_2026_28.json'));
+  edit(data.meetings[0],data.upcoming[0],data);
+  e.fixture=data;
+  e.roster=require('./salida_2026_23.json').people;
+  return vm.runInContext(`
+    areas={'co-city-salida':{city:'Salida',kind:'city'}};
+    people=roster;
+    meetings=[...fixture.meetings.map(m=>makeIndex(m,false)),...fixture.upcoming.map(m=>makeIndex(m,true))];
+    issueIndex=buildIssues(meetings);
+    current={guide:'price'};
+    issueIndex`,e);
+}
+const house=salida+'/ordinance-2026-28';
+test('housing uses distinct evidence for the group vote, amended price and roll call',()=>{
+  const index=housing();
+  const g=index.get(house).guide;
+  assert.equal(index.get(salida+'/ordinance-2026-26').guide,undefined);
+  assert.equal(index.get(salida+'/ordinance-2026-27').guide,undefined);
+  assert.equal(g.steps[0].stage,'Consent agenda');
+  assert.equal(g.steps[1].result,'Approved as amended 6–0');
+  assert.equal(g.indexedVotes,false);
+  assert.equal(g.steps[1].votes.size,6);
+  assert.ok(index.get(house).events.every(({m})=>!m.votes));
+  const price=g.topics.find(t=>t.id==='price').body;
+  assert.match(price,/\$1\.5 million[\s\S]*\$1\.2 million[\s\S]*Unconfirmed/);
+  assert.match(price,/LjgcuAs1j_I&amp;t=2185s/);
+  assert.match(g.rollCall,/LjgcuAs1j_I&amp;t=2220s/);
+});
+test('moving into history and unrelated South Ark edits preserve the housing evidence',()=>{
+  const index=housing((first,last,data)=>{
+    first.agendaItems[0]+=' Revision';
+    last.agendaItems[2]='9. '+last.agendaItems[2];
+    data.meetings.push(data.upcoming.pop());
+  });
+  assert.equal(index.get(house).guide.steps.length,2);
+});
+test('withhold just the unverified step on missing or changed housing evidence',()=>{
+  for (const edit of [
+    (a,b,d)=>d.upcoming.pop(),
+    (a,b)=>b.agendaItems[2]+=' Revised',
+    (a,b)=>b.minutes='https://example.org/new-minutes',
+    (a,b)=>b.source='https://example.org/unrelated',
+    (a,b)=>b.motions.push([2,'moved to approve Ordinance 2026-28. Motion failed']),
+    (a,b)=>b.status='Canceled'
+  ]) {
+    const g=housing(edit).get(house).guide;
+    assert.equal(g.steps.length,1,String(edit));
+    assert.match(g.summary,/unconfirmed/);
+    assert.doesNotMatch(JSON.stringify(g),/1\.2 million|Approved as amended|LjgcuAs1j_I/);
+  }
+  const g=housing(first=>first.minutes=null).get(house).guide;
+  assert.equal(g.steps.length,1);
+  assert.equal(g.steps[0].stage,'Final vote');
+  assert.equal(housing((a,b)=>{a.minutes=null;b.draft=true;}).get(house).guide,undefined);
 });
 
 test('scope each number to its document type and local format',()=>{

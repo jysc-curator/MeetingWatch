@@ -1,0 +1,44 @@
+{
+  "meetings": [
+    {
+      "id": "c9047f1ff3b5db72",
+      "city": "Salida",
+      "date": "2026-11-17",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/658/overview/files",
+      "agenda": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1455,plainText=false)",
+      "minutes": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1471,plainText=false)",
+      "archive": null,
+      "agendaItems": [
+        "5. Ordinance 2026-26 An Ordinance of the City Council of the City of Salida, Colorado Approving the Transfer and Conveyance of Real Property, specifically Lots 33-51 and Tracts D & K of the South Ark Subdivision and Replat Phase 1: 1ST Admt, from the City of Salida to South Ark Homes, LLC (AKA “Rural Homes”), and Authorizing the Execution of Certain Agreements for Said Sale. Approve on first reading and set second reading and public hearing for December 15, 2026.",
+        "6. Ordinance 2026-27 An Ordinance of the City Council of the City of Salida, Colorado Approving the Transfer and Conveyance of Real Property, specifically Lots 2-32, 52, and 53, and Tracts C1 & E of the South Ark Subdivision and Replat Phase 1: 1ST Admt, from the City of Salida to Ground Story SA I Ltd. (AKA “By Chaffee For Chaffee”), and",
+        "7. Ordinance 2026-28 An Ordinance of the City Council of the City Of Salida, Colorado, Approving the Transfer and Conveyance of Real Property, Located at 233 E. First Street and 102 D Street, from the City of Salida to the Chaffee Housing Authority, and Authorizing the Execution of Certain Agreements for Said Sale. Approve on first reading and set second reading and public hearing for December 15, 2026."
+      ],
+      "motions": [],
+      "area": "co-city-salida"
+    }
+  ],
+  "upcoming": [
+    {
+      "id": "bdadd20ba7406a12",
+      "area": "co-city-salida",
+      "city": "Salida",
+      "date": "2026-12-15",
+      "time": "6:00 PM",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/659/overview/files",
+      "agenda": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=false)",
+      "archive": null,
+      "archived": false,
+      "agendaItems": [
+        "7. Ordinance 2026-26 An Ordinance of the City Council of the City of Salida, Colorado Approving the Transfer and Conveyance of Real Property, specifically Lots 33- 51 and Tracts D & K of the South Ark Subdivision and Replat Phase 1: 1ST Admt, from the City of Salida to South Ark Homes, LLC (AKA “Rural Homes”), and Authorizing the Execution of Certain Agreements for Said Sale. Second Reading in Public Hearing",
+        "Individuals with disabilities needing auxiliary aid(s) may request assistance by contacting the City Clerk at 448 E. 1st Street, Ste. 112, Salida, CO 81201, Ph.719-530-2626 at least 48 hours in advance. 8. Ordinance 2026-27 An Ordinance of the City Council of the City of Salida, Colorado Approving the Transfer and Conveyance of Real Property, specifically Lots 2- 32, 52, and 53, and Tracts C1 & E of the South Ark Subdivision and Replat Phase 1: 1ST Admt, from the City of Salida to Ground Story SA I Ltd. (AKA “By Chaffee For Chaffee”), and Authorizing the Execution of Certain Agreements for Said Sale. Second Reading and Public Hearing",
+        "Ordinance 2026-28 An Ordinance of the City Council of the City Of Salida, Colorado, Approving the Transfer and Conveyance of Real Property, Located at 233 E. First Street and 102 D Street, from the City of Salida to the Chaffee Housing Authority, and Authorizing the Execution of Certain Agreements for Said Sale. Second Reading and Public Reading"
+      ],
+      "motions": [],
+      "unconfirmed": false
+    }
+  ]
+}

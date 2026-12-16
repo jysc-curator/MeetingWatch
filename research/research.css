@@ -313,6 +313,10 @@ th:first-child,td:first-child{text-align:left}
 .topics details:last-child{border-bottom:1px solid var(--line)}
 .answer{color:#344e4b;padding-bottom:19px;line-height:1.6}
 .answer>*+*{margin-top:12px}
+.answer .definition{padding:10px 13px;background:#f4f6f2;border-radius:6px;font-size:14px}
+.definition a{white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+.definition svg{width:14px!important;height:14px!important}
+.vote-step a{white-space:nowrap}
 .guide table{margin-bottom:12px}
 .guide th,.guide td{padding:7px 4px}
 .guide thead{color:var(--quiet);font-size:13px}

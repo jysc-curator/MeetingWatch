@@ -172,7 +172,7 @@ function story(m,item, tokens, length) {
 function contextLink(m,entry) {
   if (!entry?.issue || entry.issue===current.issue) return '';
   const item=issueIndex.get(m.area+'/'+entry.issue);
-  if (item?.guide && current.member && entry.type==='minutes') return guideVote(item,m,current.member);
+  if (item?.guide?.indexedVotes && current.member && entry.type==='minutes') return guideVote(item,m,current.member);
   return issueLink(m.area,entry.issue);
 }
 function card({m,hits,needed},tokens) {
@@ -234,12 +234,16 @@ function profile() {
   const buttons=['','Yes','No'].map(value=>'<button data-choice="'+value+'" aria-pressed="'+(choice===value)+'">'+
     (value||'All')+' · '+votes.filter(([,v])=>!value||v===value).length+'</button>').join('');
   const example=!current.q && matches.flatMap(row=>row.hits)
-    .map(e=>e.issue && issueIndex.get(person.area+'/'+e.issue)).find(item=>item?.guide);
+    .map(e=>e.issue && issueIndex.get(person.area+'/'+e.issue)).find(item=>item?.guide?.indexedVotes);
+  const supplemental=!current.q && !choice && !current.from && !current.to && current.period==='history' &&
+    [...issueIndex.values()].find(item=>!item.guide?.indexedVotes && item.guide?.members.includes(member));
   $('profile').innerHTML='<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
     '<p>'+esc(areaName(person.area))+' City Council · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
     '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>'+
     '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p>'+
-    (example?guideProfile(example,member,'Explore both votes on '+example.name+' · '+example.guide.title):'')+'</div>';
+    (example?guideProfile(example,member,'Explore both votes on '+example.name+' · '+example.guide.title):'')+
+    (supplemental?'<div>'+issueLink(supplemental.area,supplemental.slug,
+      'Also reviewed · '+supplemental.guide.title+' (outside these totals)','votes')+'</div>':'')+'</div>';
 }
 function render() {
   current=read();
@@ -443,6 +447,7 @@ async function loadIndex() {
       people=payload.people||{};
       meetings=rows.map((m,i)=>makeIndex(m,i<payload.upcoming.length)).sort((a,b)=>b.date.localeCompare(a.date));
       issueIndex=buildIssues(meetings);
+      $('housing-example').hidden=!issueIndex.get('co-city-salida/ordinance-2026-28')?.guide;
       $('energy-example').textContent=issueIndex.get('co-city-salida/ordinance-2026-23')?.guide?
         'Salida energy code explained':'Salida energy code';
       indexedAt=version;

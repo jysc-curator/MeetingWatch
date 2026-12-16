@@ -46,7 +46,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "research.css", "range.svg", "index.html"}:
+        if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "housing.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
@@ -118,6 +118,7 @@ def check(browser, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     check_issues(page, payload)
     check_explanation(page, payload)
+    check_housing(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
@@ -274,6 +275,49 @@ def check_explanation(page, payload):
     page.wait_for_selector(".comparison")
     assert not page.locator(".guide").count()
     assert "explanation is unavailable" in page.inner_text("#issue-view")
+
+
+def check_housing(page, payload):
+    """Exercise an agenda-only match with votes checked separately against primary sources."""
+    payload.update(json.loads((ROOT.parent / "tests/salida_2026_28.json").read_text(encoding="utf-8")))
+    energy = json.loads((ROOT.parent / "tests/salida_2026_23.json").read_text(encoding="utf-8"))
+    payload["meetings"].extend(energy["meetings"])
+    page.goto(SITE)
+    page.click("#housing-example")
+    assert "Approved as amended 6–0" in page.inner_text(".issue-hero")
+    assert "Scheduled" not in page.inner_text(".issue-history")
+    assert "South Ark" not in page.inner_text(".comparison")
+    assert "August" not in page.inner_text(".issue-history")
+    for topic in ("homes", "property", "funding", "decision", "votes", "price"):
+        page.locator(f'[data-topic="{topic}"] summary').press("Enter")
+        page.wait_for_url("**&guide="+topic)
+        assert page.locator(".guide details[open]").count() == 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    link = page.url
+    page.reload()
+    page.wait_for_selector('[data-topic="price"][open] .answer')
+    assert page.locator('[data-topic="price"] a[href*="t=2185s"]').count() == 1
+    assert page.locator(".vote-panel tbody tr").count() == 6
+    page.click("#officials")
+    page.click('.person[data-member$="fontana"]')
+    page.click('#profile [data-issue="ordinance-2026-28"]')
+    page.wait_for_selector('[data-topic="votes"][open]')
+    assert page.locator(".vote-panel .guide-profile").count() == 0
+    payload["upcoming"][0]["agendaItems"][-1] += " Revised"
+    page.goto(link)
+    page.wait_for_selector(".guide")
+    assert "unconfirmed" in page.inner_text(".issue-hero")
+    assert "linked section is unavailable" in page.inner_text(".guide")
+    assert "Advanced 6–0" in page.inner_text(".vote-panel")
+    assert "$1.2 million" not in page.text_content(".guide")
+    assert page.locator(".comparison").count() == 1
+    payload["upcoming"] = []
+    page.reload()
+    page.wait_for_selector(".guide")
+    assert page.locator(".vote-step").count() == 1
+    page.goto(SITE+"?area=co-city-salida&issue=ordinance-2026-23&guide=fontana")
+    page.wait_for_selector('[data-topic="fontana"][open]')
+    assert "Adopted 5–1" in page.inner_text(".issue-hero")
 
 
 if __name__ == "__main__":

@@ -197,7 +197,7 @@ function subjectLine(item) {
 }
 function issueEvent({m,hits},step) {
   return '<article class="event" id="event-'+m.id+'"><div class="bar"><h3>'+esc(when(m))+'</h3>'+
-    '<div class="tags">'+issueBadges(m)+'</div></div>'+
+    '<div class="tags">'+(step && !step.motion?'<span class="tag">'+esc(step.stage)+'</span>':issueBadges(m))+'</div></div>'+
     hits.map(e=>'<div class="evidence"><div class="bar"><strong>'+esc(step && e.type==='minutes'?
       step.stage+' · '+step.result:issueStage(e).join(' · '))+'</strong>'+
       '<span class="source-links">'+issueSource(m,e)+'</span></div><p>'+esc(e.text)+'</p></div>').join('')+
@@ -298,11 +298,11 @@ function renderIssue(s) {
       '<p class="note">One matching meeting so far. Follow this issue for new records and edits to its existing excerpts.</p>')+
     '<section class="issue-history"><div><h2>Issue timeline</h2>'+
     '<p>Grouped by jurisdiction, type and exact number. Only indexed excerpts with a source link are included.</p>'+
-    '<p>'+(guide?'The August vote set a hearing date. The September vote approved the ordinance after the public hearing.':
+    '<p>'+(guide?esc(guide.timeline):
       events.some(row=>row.hits.some(e=>e.type==='minutes'))?
       'A motion can address just one step. Verify hearings, amendments and final outcomes in the full minutes.':
       'Outcome unknown. These agenda excerpts describe proposals. No matching motion is indexed for this reference.')+'</p></div>'+
-    '<div class="chronology">'+events.map((event,i)=>issueEvent(event,guide?.steps[i])).join('')+'</div></section></div>';
+    '<div class="chronology">'+events.map(event=>issueEvent(event,guide?.steps.find(step=>step.id===event.m.id))).join('')+'</div></section></div>';
   if (guide) bindGuide();
   if (count>1) renderComparison(events);
   $('follow').onclick=()=>followIssue(item);

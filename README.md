@@ -188,7 +188,21 @@ Open [Salida Ordinance 2026-23](https://jysc-curator.github.io/MeetingWatch/rese
 
 The guide is a dated, manually prepared explanation. It uses the [September packet](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1418,plainText=false)#page=109), both sets of minutes and the [city recording](https://www.youtube.com/watch?v=q8sn4PRtohE&t=2768s). The before-and-after example describes one residential option. The automatic captions have incomplete speaker labels. Verify any quotation in the recording.
 
-`research/explainers.js` checks the jurisdiction, issue, meeting IDs, dates, document references, normalized excerpt fingerprints and named roll calls. A mismatch leaves the ordinary comparison available. The checks only cover indexed evidence. They cannot detect a document replaced at the same URL without an index change. Before revising a guide, read the source pages, check speaker attribution and review any new events. Update the review date, the expected evidence and the selected public records in `tests/salida_2026_23.json` together. Keep editorial text out of the archived excerpts and watchlist comparisons. The pilot has no model calls, paid services or additional stored user data.
+The [First & D housing guide](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-28&guide=price) compares the proposed price with the minimum authorized in the [amended motion](https://www.youtube.com/watch?v=LjgcuAs1j_I&t=2185s). Its [vote table](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-28&guide=votes) draws on the [November consent vote](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1471,plainText=false)#page=1) and [December roll call](https://www.youtube.com/watch?v=LjgcuAs1j_I&t=2220s). Unfiltered official profiles link to the table separately. Neither the group vote nor the recording adds votes to the minutes-based totals.
+
+`research/explainers.js` checks jurisdiction, issue, meeting IDs, dates, document references and normalized excerpts. The energy guide also requires both indexed roll calls. `research/housing.js` checks each meeting separately. New December minutes or a changed agenda withhold the corresponding sections until reviewed. A new event for this ordinance requires review of the whole guide. Readers can still inspect available excerpts.
+
+These checks only cover indexed evidence. They cannot detect edits to an external recording or a document replaced at the same URL without an index change. Reopen the packet and recording, verify the votes against any new minutes and check for later action before revising a guide. Update its review date, expected evidence and the corresponding selection of public records in `tests/salida_2026_23.json` or `tests/salida_2026_28.json` together. Keep editorial text out of archived excerpts and watchlist comparisons. Reading a guide requires no model calls, paid services or additional stored user data.
+
+#### Reproduce the housing draft
+
+Save the [December packet](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1487,plainText=false)#page=49) as `1487.pdf` and the November minutes above as `1471.pdf`. With the project dependencies installed, run this from the repository root.
+
+```console
+python -m scripts.draft_transfer 1487.pdf 1471.pdf --start 49 --ordinance 2026-28
+```
+
+The local script reads the action form, adjacent contract and first two minutes pages. It prints candidate values with PDF page numbers for review. The rules depend on this packet layout and do not establish the amended terms, individual votes or a closing. Compare each field with the cited page and check the final action separately. The script does not publish or update the archive.
 
 ### Watchlists and votes
 
@@ -209,6 +223,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-housing-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-housing-20261216) preserves the energy guide. To withdraw only the housing release, restore `research/`, `scripts/check_research.py` and `tests/issues.test.js` from that tag, then run the preview checks and deploy with `[no-paid-ai]`. Keep the archive branch and browser watchlists intact. Shared housing links still open the ordinary issue in that version.
 
 The [pre-phase45-20261215 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-phase45-20261215) pins the preview before the Salida explanation. To roll back this pilot, restore only the `research/` directory from that tag and revert the matching pilot checks in `scripts/check_research.py` and `tests/issues.test.js`. Include `[no-paid-ai]` in the deployment commit message. Keep the archive, earlier watchlists and issue links. Older previews ignore the optional `guide` parameter.
 

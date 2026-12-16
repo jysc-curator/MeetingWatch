@@ -1,28 +1,66 @@
 'use strict';
 
-// A guide is a dated reading of specific public records. Never attach one by
-// number alone. Keep the source excerpts and watchlist fingerprints untouched.
+const salidaMembers=['suzanne-fontana','aaron-stephens','wayles-martin','alisa-pappenfort','joey-rovinsky','shelley-schreiner'];
+const salidaFile=file=>'https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+file+',plainText=false)';
+
+// A definition stays with its source and jurisdiction. Only include it in a
+// guide that has checked its applicability to the decision under review.
+const guideTerms={
+  'salida-consent':{term:'Consent agenda',definition:'Council takes one vote on several items together. A member can ask to discuss an item separately.',file:1471,page:1},
+  'salida-land-banking':{term:'Land banking',definition:'Here, a housing authority seeks grant money to buy land for future affordable housing.',file:1487,page:50},
+  'salida-ami':{term:'Area median income (AMI)',definition:'The income halfway up the local income range. Housing programs use a percentage of this figure as a benchmark.',file:1487,page:51},
+  'salida-closing':{term:'Closing',definition:'The step when the parties complete the sale and transfer ownership.',file:1487,page:63}
+};
+function guideTerm(id) {
+  const {term,definition,file,page}=guideTerms[id];
+  return '<p class="definition"><b>'+esc(term)+'</b> · '+esc(definition)+' '+
+    link('p. '+page,salidaFile(file)+'#page='+page,'file')+'</p>';
+}
+
+// Match the reviewed record separately from the editorial text. A newly
+// indexed motion or a replacement document needs review before reuse.
+function reviewedEvent(item,step) {
+  const row=item.events.find(({m})=>m.id===step.id);
+  if (!row) return;
+  const {m,hits}=row;
+  if (m.area!==item.area || m.date!==step.date || m.status!=='Scheduled' || m.unconfirmed || m.draft) return;
+  if ((m.minutes||null)!==(step.file?salidaFile(step.file):null)) return;
+  if (step.event && m.source!=='https://salidaco.portal.civicclerk.com/event/'+step.event+'/overview/files') return;
+  const agenda=hits.filter(e=>e.type==='agenda');
+  if (step.agenda) {
+    if (m.agenda!==salidaFile(step.agenda) || agenda.length!==1) return;
+    const text=plain(agenda[0].text);
+    // A briefing can omit the number printed in front of the agenda item.
+    const prefix=step.number+'. ';
+    if (textHash(step.number && text.startsWith(prefix)?text.slice(prefix.length):text)!==step.excerpt) return;
+  } else if (agenda.length) return;
+  // A motion without a source link is excluded from the public index, but
+  // its presence is enough to require another review of the recorded action.
+  const motions=m.entries.filter(e=>e.type==='minutes' && issueReference(m.area,e.text)===item.slug);
+  if (step.motion) {
+    if (m.upcoming || motions.length!==1 || motions[0].page!==step.page ||
+        textHash(plain(motions[0].text))!==step.motion) return;
+  } else if (motions.length) return;
+  return {m,entry:motions[0]};
+}
+
 function reviewedGuide(item,index) {
-  if (item.area!=='co-city-salida' || item.slug!=='ordinance-2026-23') return;
+  if (item.area!=='co-city-salida') return;
+  if (item.slug==='ordinance-2026-28' && typeof housingGuide==='function') return housingGuide(item);
+  if (item.slug!=='ordinance-2026-23') return;
   const steps=[
     {id:'fda9c15ce0edd21a',date:'2026-08-18',file:1401,page:3,motion:'tf2o17',
+      agenda:1396,excerpt:'oqcbnc',column:'First',
       stage:'First reading',result:'Advanced 4–2',no:['suzanne-fontana','aaron-stephens']},
     {id:'2a58cefaf7a247d4',date:'2026-09-15',file:1431,page:2,motion:'1190ioh',
-      stage:'Final vote',result:'Adopted 5–1',no:['suzanne-fontana']}
+      column:'Final',stage:'Final vote',result:'Adopted 5–1',no:['suzanne-fontana']}
   ];
-  const members=['suzanne-fontana','aaron-stephens','wayles-martin','alisa-pappenfort','joey-rovinsky','shelley-schreiner'];
-  const packet=file=>'https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+file+',plainText=false)';
+  const members=salidaMembers;
   if (item.events.length!==steps.length) return;
-  for (const [i,step] of steps.entries()) {
-    const {m,hits}=item.events[i];
-    const motions=hits.filter(e=>e.type==='minutes');
-    const [entry]=motions;
-    if (m.id!==step.id || m.date!==step.date || m.upcoming || m.status==='Canceled' ||
-        m.minutes!==packet(step.file) || motions.length!==1 || entry.page!==step.page ||
-        textHash(plain(entry.text))!==step.motion) return;
-    const agenda=hits.filter(e=>e.type==='agenda');
-    if (i===0 && (m.agenda!==packet(1396) || agenda.length!==1 || textHash(plain(agenda[0].text))!=='oqcbnc')) return;
-    if (i===1 && agenda.length) return; // A newly indexed source needs review.
+  for (const step of steps) {
+    const record=reviewedEvent(item,step);
+    if (!record) return;
+    const {m,entry}=record;
     const votes=Object.entries(m.votes||{}).flatMap(([id,rows])=>
       rows.filter(([index])=>index===entry.index).map(([,vote])=>[id,vote]));
     step.votes=new Map(votes);
@@ -31,15 +69,18 @@ function reviewedGuide(item,index) {
       return people[id]?.area===item.area && plain(people[id].name).replaceAll(' ','-')===name &&
         step.votes.get(id)===(step.no.includes(name)?'No':'Yes');
     })) return;
-    step.minutes=m.minutes+'#page='+step.page;
+    step.source=link('Minutes · p. '+step.page,m.minutes+'#page='+step.page,'file');
   }
   const video=(label,seconds)=>link(label,'https://www.youtube.com/watch?v=q8sn4PRtohE&t='+seconds+'s');
-  const page=(label,n)=>link(label,packet(1418)+'#page='+n,'file');
+  const page=(label,n)=>link(label,salidaFile(1418)+'#page='+n,'file');
   const concerns='Fontana questioned whether Eagle County’s cost estimates fit Salida and how long buyers would wait to recover higher upfront costs.';
   const questions=video('Construction costs · 46:08',2768)+video('Payback period · 48:15',2895);
   return {
     reviewed:'2026-12-15', steps, members:members.map(name=>item.area+'-'+name),
     title:'Building energy rules',
+    timeline:'The August vote set a hearing date. The September vote approved the ordinance after the public hearing.',
+    voteSummary:'Fontana voted no both times. Stephens voted no on advancing the proposal and yes after the public hearing.',
+    indexedVotes:true,
     summary:'Salida’s “Electric Preferred” rule makes it easier to meet the energy code with all-electric systems in new buildings. Builders can still use gas or propane with extra efficiency measures. Existing homes and businesses can keep their current systems.',
     speaker:'co-city-salida-suzanne-fontana', concerns, questions,
     rollCall:video('Watch the vote · 1:16:22',4582),
@@ -87,7 +128,9 @@ function guideProfile(item,id,label) {
 }
 
 function renderGuide(item) {
-  const {steps,members,topics,reviewed,rollCall}=item.guide;
+  const {steps,members,topics,reviewed,rollCall,voteSummary,indexedVotes}=item.guide;
+  const missing=current.guide && !topics.some(t=>t.id===current.guide) &&
+    !(current.guide==='votes' && members.length);
   const sections=topics.map(t=>`
     <details name="guide-topic" data-topic="${t.id}"${current.guide===t.id?' open':''}>
       <summary>${esc(t.title)}</summary>
@@ -96,25 +139,25 @@ function renderGuide(item) {
   const stages=steps.map(step=>`
     <div class="vote-step">
       <div><time datetime="${step.date}">${stamp(step.date)}</time> · ${esc(step.stage)}</div>
-      <div class="bar"><b>${esc(step.result)}</b>${link('Minutes · p. '+step.page,step.minutes,'file')}</div>
+      <div class="bar"><b>${esc(step.result)}</b>${step.source}</div>
     </div>`).join('');
-  const rows=members.map(id=>`<tr><th scope="row">${guideProfile(item,id,people[id].name)}</th>
+  const rows=members.map(id=>`<tr><th scope="row">${indexedVotes?guideProfile(item,id,people[id].name):esc(people[id].name)}</th>
     ${steps.map(step=>'<td>'+step.votes.get(id)+'</td>').join('')}</tr>`).join('');
   return `<section class="guide" aria-labelledby="guide-title">
     <div class="guide-head bar"><h2 id="guide-title">${icon('book')} Help me understand</h2>
       <small>Research pilot · Reviewed ${stamp(reviewed)}</small></div>
     <div class="guide-body">
-      <div class="topics">${sections}</div>
+      <div class="topics">${missing?'<p class="note">The linked section is unavailable for these records. Other reviewed sections are still available.</p>':''}${sections}</div>
       <div class="vote-panel">
         <h3>How the council voted</h3>${stages}
-        <p>Fontana voted no both times. Stephens voted no on advancing the proposal and yes after the public hearing.</p>
-        <details name="guide-topic" data-topic="votes"${current.guide==='votes'?' open':''}><summary>See all six council members</summary>
-          <table aria-label="Votes on the first reading and final adoption">
-            <thead><tr><th scope="col">Voting history</th><th scope="col">First</th><th scope="col">Final</th></tr></thead>
+        <p>${esc(voteSummary)}</p>
+        ${members.length?`<details name="guide-topic" data-topic="votes"${current.guide==='votes'?' open':''}><summary>See all six council members</summary>
+          <table aria-label="Council votes on ${esc(item.name)}">
+            <thead><tr><th scope="col">${indexedVotes?'Voting history':'Member'}</th>${steps.map(step=>'<th scope="col">'+esc(step.column)+'</th>').join('')}</tr></thead>
             <tbody>${rows}</tbody>
           </table>
           <div class="source-links">${rollCall}</div>
-        </details>
+        </details>`:''}
       </div>
     </div>
   </section>`;
@@ -127,6 +170,7 @@ function bindGuide() {
     if (!panel.isConnected) return;
     const topic=panels.find(el=>el.open)?.dataset.topic||'';
     if (topic===current.guide) return;
+    document.querySelector('.guide .topics > .note')?.remove();
     const url=new URL(location.href);
     if (topic) url.searchParams.set('guide',topic);
     else url.searchParams.delete('guide');

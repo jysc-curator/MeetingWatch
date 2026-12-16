@@ -10,11 +10,11 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 2. Historical search and timelines | Live in Research | Trace mentions of an issue across meetings |
 | 3. Watchlists, votes and local expansion | Live in Research, with a voting pilot | Save searches, see changes and check named votes |
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
-| 4.5. Understanding local government | Energy pilot live · housing next | Understand a decision, check the debate and look up an official’s recorded votes |
+| 4.5. Understanding local government | Energy live · housing in release checks · zoning next | Understand a decision, check the debate and look up an official’s recorded votes |
 | 4.6. On-demand research and shared knowledge | Planned · no public requests yet | Request an explanation once and reuse the reviewed answer across readers |
 | 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
 
-**Next milestone** · [Explain a Salida housing decision](#salida-housing-pilot) in the existing Research preview. Keep the public cards and archive running on their normal schedule. Use the next three examples to learn which parts of an explanation can be prepared reliably at no additional cost. Reporting, exports and the Texas pilot remain on the Phase 4 list.
+**Next milestone** · [Salida zoning, Ordinance 2026-18](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18). Find the dated maps, code text and final action. Pick one identifiable location and show what a property owner could do before and after the correction. Leave the effect open if the map versions or permitted uses cannot be verified. Compare an offline draft to the sources before adding the next guide to Research. Keep routine cards and archiving on their normal schedule.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -87,14 +87,15 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 
 **Reader question** · What did Salida authorize for 233 E. First Street and 102 D Street, who would receive the property, and what still needs confirmation?
 
-**Deliverable** · Add one shareable **Help me understand** guide to [Ordinance 2026-28](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-28). Use a common format for the energy and housing guides so the next example can reuse the same display and evidence checks.
+**First & D housing** · The [price guide](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-28&guide=price) separates the $1.5 million proposal from the $1.2 million negotiating minimum. The council authorized a grant-dependent sale to the Chaffee Housing Authority. The [19 apartments](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-28&guide=homes) are a design proposal. The records reviewed do not confirm a grant award, closing, final sale price or construction.
 
-- [ ] Check the [November 17 minutes, pp. 1–2](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1471,plainText=false)#page=1). The council approved the first reading as part of a group of consent items. Label the combined vote and keep the two South Ark transfers, 2026-26 and 2026-27, separate.
-- [ ] Follow [December 15 agenda item 9, p. 2](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=false)#page=2) to the packet and final action record. Check the proposed terms with the Chaffee Housing Authority. Report adoption, completed transfer and any housing commitments separately, each with its own evidence. Mark missing outcomes **unconfirmed**.
-- [ ] Save the plain-language summary, affected parties, dated actions, definitions, source pages, open questions and review date as reusable fields. Compare a rule-based draft with a manually checked version. Record errors, omissions and time spent reviewing. Keep publication under human review.
-- [ ] Test both guides on desktop and mobile. Open an existing shared link, replay a missing final record, change a cited passage and edit an unrelated item. Check that unsupported claims are withheld, unchanged material remains available and the public cards still work.
+- [x] Verified the [November 17 group vote, pp. 1–2](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1471,plainText=false)#page=1). The first reading advanced 6–0. The two South Ark transfers, 2026-26 and 2026-27, remain separate.
+- [x] Checked [December 15 item 9](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=false)#page=2) and the [packet](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1487,plainText=false)#page=49) against the [amended motion](https://www.youtube.com/watch?v=LjgcuAs1j_I&t=2185s) and [6–0 roll call](https://www.youtube.com/watch?v=LjgcuAs1j_I&t=2220s). The [vote table](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-28&guide=votes) sits outside the minutes-only profile totals.
+- [x] Shared the display and evidence checks across the energy and housing guides. Recorded the parties, summary, definitions, actions, sources, review date and open questions. Repeated views use the same reviewed content without generation.
+- [x] Tested desktop and mobile links, changed and missing evidence, unrelated edits, the saved archive and [rollback](../README.md#research-rollback). A change to one reviewed meeting withholds the affected sections while preserving the other verified step.
+- [ ] Check [December minutes](https://salidaco.portal.civicclerk.com/event/659/overview/files) when posted. Reconcile the amendment and names before restoring any withheld sections. Look separately for a grant decision, deed and permit.
 
-**Ready to share when** · A reader can identify the parcels and proposed recipient, distinguish the combined first reading from any later decision, and verify each stated outcome. A second reader can open the same guide without a generation request. This slice uses local checks and static files. It adds no public request form or paid service.
+**Automation result** · The [offline draft](../README.md#reproduce-the-housing-draft) returned nine candidates with source pages. All nine matched this example on review, including the proposed price and grant condition. The rules were tailored to these documents. This is one case, with no independent accuracy estimate. The draft missed the negotiating minimum and final vote because the motion changed during the meeting. Source review took roughly 6–7 minutes of elapsed time including retrieval and recording checks. Allow separate time for writing, testing and editorial sign-off. Keep final decisions and publication under review.
 
 ### Following milestones
 
