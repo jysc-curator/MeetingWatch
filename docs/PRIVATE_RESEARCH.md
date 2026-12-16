@@ -2,6 +2,25 @@
 
 **December 16, 2026** · The [Phase 4.6](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge) trial ran locally. It made zero model requests and used no hosted queue, paid credits or personal searches. The public meeting cards and Research preview continue to work independently.
 
+## Try the reader and reviewer screens
+
+On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20trial.cmd) in the project’s scripts folder. Alternatively, run `python -m scripts.research_workbench --open` from the repository root with the project environment and Node available. The [studio](http://127.0.0.1:8765/studio) and [reader view](http://127.0.0.1:8765/) share one temporary database. The links only work on the computer running the trial. The existing [Research preview](https://jysc-curator.github.io/MeetingWatch/research/) is still the link to share with a friend.
+
+### A two-minute walkthrough
+
+1. In the studio, start on **Zoning at 505 Oak Street**. The trial simulates a revision to the 2023 staff report that omits the home and lot counts. The original source has not changed. The reader can still open four unaffected answers.
+2. Choose **Follow** and **Request update**. Watch the status move from queued to preparing to review. Open a second reader tab to see what another reader would get. Repeated requests share one job.
+3. Switch to **Reviewer**. Compare the original passage with the trial revision. Open **Edit text**, choose **Use suggested correction**, adjust the wording and save. The suggestion is prewritten. The original evidence links stay attached. A saved correction clears the checks for this draft.
+4. To test rejection, choose **Return draft**, enter a private reason and return it. Readers see that changes are needed. Only the review desk shows the reason. Choose **Reopen draft** to resume.
+5. Verify both **Homes** and **Overview** against their sources. Check each box and choose **Approve guide**. The corrected version becomes available locally. The reader tab updates automatically. Approval of an older edit or a superseded source is refused.
+6. Use the sliders button for **Trial controls**. Try a missing report, restore the original, or pause new requests. First & D housing starts without a guide. The energy and Pueblo guides remain readable with the queue paused.
+
+**Reset trial** starts over for all tabs. **Stop trial** closes the server and discards the session. Followed issue IDs remain in this browser’s local storage until unfollowed. This list is independent of the public watchlist. The server keeps no reader profiles or request logs. Opening an original source link takes you to the external source.
+
+**Privacy boundary** · The [server](../scripts/research_workbench.py) listens only on 127.0.0.1. The reader page receives approved sections and status. The studio simulates both roles for one trusted operator. Anyone with local access to the studio can review or reset the trial. Keep it on the local machine. Real reviewer authentication and public hosting remain open work.
+
+**Evidence boundary** · The zoning example deliberately removes figures from a local excerpt. The check for those figures applies only to this exercise. Reviewers check the meaning of the text. The other examples use saved guide templates. Editing changes headings and ordinary paragraphs while preserving tables, diagrams, citations and vote data. No live monitoring or paid generation runs in the background.
+
 ## What would a reader see?
 
 Eight readers ask about the same ordinance. The first request creates one job. The other seven share its status. A worker assembles a draft from existing material and a reviewer checks the evidence. Only after sign-off can everyone read that version. A later reader gets the approved guide even when the work allowance is zero.
@@ -43,6 +62,6 @@ python -m pytest tests/test_private_research.py -q
 
 ## Before a public pilot
 
-This tests coordination using previously reviewed text. Approval was simulated. The trial cannot generate a new explanation, authenticate reviewers, monitor live sources, measure actual provider capacity or handle public traffic. It assumes one local database and trusted operators. The existing website has no dependency on this code.
+Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · Rehearse the request and review screens privately. Show what changed, let a reviewer correct or reject an answer, and test what a reader sees when evidence is missing or requests are paused. Keep public requests off until live source checks, request limits, privacy, service failure and rollback have been demonstrated.
+**Next step** · Test one new issue privately, from source selection to a reviewed explanation. Salida Ordinance 2026-22 offers a useful test because the [approved motion](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1419,plainText=false)#page=2) retained one amendment and removed another. Check that distinction, the source pages and actual review time. Keep public requests off until live source checks, access controls, spending limits, service failure and rollback have been demonstrated.

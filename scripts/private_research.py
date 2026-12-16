@@ -4,7 +4,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from hashlib import sha256
+import html
 import json
+import re
+import secrets
 import sqlite3
 import time
 from urllib.parse import urlsplit
@@ -13,6 +16,33 @@ from urllib.parse import urlsplit
 LEASE_SECONDS = 30
 MAX_ATTEMPTS = 3
 MAX_PENDING = 4
+
+
+# Only ordinary paragraphs in the trusted guide templates are editable.
+# Tables, diagrams, definitions, citations and the roll calls remain intact.
+PROSE = re.compile(r"<p>((?:(?:</?b>)|[^<])*)</p>")
+
+
+def paragraphs(name, section):
+    if name == "overview":
+        return [section["body"]]
+    return [html.unescape(re.sub(r"</?b>", "", text)) for text in PROSE.findall(section["body"])]
+
+
+def revise(name, section, title, lines):
+    old = paragraphs(name, section)
+    if (not isinstance(title, str) or not title.strip() or len(title) > 200 or not isinstance(lines, list)
+            or len(old) != len(lines) or any(not isinstance(s, str) or not s.strip() or len(s) > 3000 for s in lines)):
+        raise ValueError("Check the title and each paragraph before saving.")
+    changes = iter(zip(old, lines, strict=True))
+
+    def replace(match):
+        before, after = next(changes)
+        return match[0] if before == after else "<p>" + html.escape(after.strip()) + "</p>"
+
+    # The overview is always rendered as plain text.
+    body = lines[0].strip() if name == "overview" else PROSE.sub(replace, section["body"])
+    return dict(section, title=title.strip(), body=body)
 
 
 def encode(value):
@@ -124,7 +154,7 @@ class Store:
         with self.transaction() as db:
             if not db.execute("UPDATE sources SET digest=? WHERE url=?", (digest, url)).rowcount:
                 raise ValueError("Unknown evidence")
-            pending = db.execute("SELECT issue,version FROM jobs WHERE state IN ('queued','working','review')").fetchall()
+            pending = db.execute("SELECT issue,version FROM jobs WHERE state IN ('queued','working','review','returned')").fetchall()
             for issue, version in pending:
                 if self._snapshot(db, issue)[0] != version:
                     db.execute("UPDATE jobs SET state='superseded',packet=NULL WHERE issue=? AND version=?",
@@ -221,19 +251,49 @@ class Store:
             version, stamps, template = self._snapshot(db, ticket.issue)
             if version != ticket.version or None in stamps.values():
                 raise ValueError("Evidence changed")
-            packet = dict(template, stamps=stamps)
+            current = self._read(db, ticket.issue)
+            # Carry forward reviewed corrections when a different section changes.
+            template["sections"].update(current["sections"])
+            packet = dict(template, stamps=stamps, revision=secrets.token_hex(16))
             db.execute("UPDATE jobs SET state='review',packet=? WHERE issue=? AND version=?",
                        (encode(packet), *key))
 
-    def for_review(self, issue, version):
+    def for_review(self, issue, version, *, include_returned=False):
         """Only the reviewer sees unapproved text. The worker cannot release it."""
         with self.transaction(write=False) as db:
             job = self._job(db, issue, version)
-            if not job or job["state"] != "review":
+            if not job or not (job["state"] == "review" or (include_returned and job["state"] == "returned")):
                 raise ValueError("No pending review")
             return json.loads(job["packet"])
 
-    def approve(self, issue, version, checked, reviewed):
+    def edit(self, issue, version, revision, action, *, name=None, title=None, lines=None, reason=None):
+        """Edit or return a pending packet. Never change a released version."""
+        with self.transaction() as db:
+            job = self._job(db, issue, version)
+            current = self._read(db, issue)
+            expected = "returned" if action == "reopen" else "review"
+            if not job or job["state"] != expected or current["version"] != version:
+                raise ValueError("This draft is no longer open. Refresh the review desk.")
+            packet = json.loads(job["packet"])
+            if packet["revision"] != revision:
+                raise ValueError("Another edit was saved. Refresh before continuing.")
+            state = "review"
+            if action == "save":
+                if name not in current["withheld"]:
+                    raise ValueError("Only pending sections can be edited.")
+                packet["sections"][name] = revise(name, packet["sections"][name], title, lines)
+            elif action == "return":
+                if not isinstance(reason, str) or not reason.strip() or len(reason) > 500:
+                    raise ValueError("Enter a short reason for returning this draft.")
+                packet["note"] = reason.strip()
+                state = "returned"
+            elif action != "reopen":
+                raise ValueError("Unknown review action.")
+            packet["revision"] = secrets.token_hex(16)
+            db.execute("UPDATE jobs SET packet=?,state=? WHERE issue=? AND version=?",
+                       (encode(packet), state, issue, version))
+
+    def approve(self, issue, version, checked, reviewed, *, revision=None):
         """Simulate explicit confirmation of the supplied text against this exact evidence."""
         with self.transaction() as db:
             job = self._job(db, issue, version)
@@ -241,12 +301,16 @@ class Store:
             if not job or job["state"] != "review" or current["version"] != version:
                 raise ValueError("No current review for this version")
             packet = json.loads(job["packet"])
+            if revision is not None and packet["revision"] != revision:
+                raise ValueError("This draft was edited. Refresh and check it again.")
             if set(checked) != set(current["withheld"]):
                 raise ValueError("Confirm all affected sections")
             dates = current["section_reviews"]
             if date.fromisoformat(reviewed) < max(map(date.fromisoformat, [packet["reviewed"], *dates.values()])):
                 raise ValueError("Review predates template or retained sections")
             packet["section_reviews"] = dates | {name: reviewed for name in current["withheld"]}
+            packet.pop("note", None)
+            packet.pop("revision")
             db.execute("UPDATE jobs SET state='available',reviewed=?,packet=? WHERE issue=? AND version=?",
                        (reviewed, encode(packet), issue, version))
 

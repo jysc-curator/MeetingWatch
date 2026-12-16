@@ -1,0 +1,333 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const key = $('meta[name=trial-desk]').content;
+const esc = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const icon = id => '<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
+const day = iso => new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const zone = 'co-city-salida/ordinance-2026-18';
+const params = new URLSearchParams(location.search);
+let issue = params.get('issue') || zone;
+let reviewer = !!key && params.get('view') === 'review';
+let data, selected, followingOnly = false, sequence = 0, busy = false, polling = false, timer;
+let checked = new Set(), following = new Set();
+try { following = new Set(JSON.parse(localStorage.getItem('trial-following') || '[]')); } catch {}
+const states = {available:'Available', unrequested:'On request', queued:'Queued', working:'Preparing',
+  review:'In review', returned:'Needs changes', paused:'Paused', insufficient_evidence:'Source missing', exhausted:'On hold'};
+const label = a => a.updated ? 'Updated' : a.partial && a.state === 'unrequested' ? 'Update needed' : states[a.state];
+const status = a => '<span class="status '+a.state+'">'+label(a)+'</span>';
+function meta(a) {
+  const [area,type] = a.key.split('/');
+  return [area.endsWith('pueblo') ? 'Pueblo' : 'Salida',
+    type.replace('ordinance-', 'Ordinance ').replace('project-', 'Project ')];
+}
+function toast(message) {
+  clearTimeout(timer);
+  $('#notice').textContent = message;
+  $('#notice').hidden = false;
+  timer = setTimeout(()=>$('#notice').hidden = true, 3500);
+}
+function syncUrl() {
+  const url = new URL(location.href);
+  url.searchParams.set('issue',issue);
+  if (reviewer) url.searchParams.set('view','review');
+  else url.searchParams.delete('view');
+  history.replaceState(null,'',url);
+}
+function sidebar() {
+  const rows = data.rows, n = rows.filter(a=>a.state==='review').length;
+  for (const k of following) if (!rows.some(r=>r.key===k)) following.delete(k);
+  $('#tools').hidden = !key;
+  $('#count').hidden = !n;
+  $('#count').textContent = n;
+  for (const id of ['reader','reviewer']) {
+    $('[data-action="'+id+'"]').setAttribute('aria-pressed', (id==='reviewer')===reviewer);
+  }
+  $('#list-label').textContent = reviewer ? 'Review desk' : 'Issues';
+  $('#filter').hidden = reviewer || !following.size;
+  $('#filter').textContent = followingOnly ? 'All issues' : 'Following ('+following.size+')';
+  const visible = rows.filter(a=>!followingOnly || following.has(a.key));
+  $('#issues').innerHTML = visible.map(a=>'<button class="issue" data-action="choose" data-id="'+a.key+
+    '" aria-pressed="'+(issue===a.key)+'">'+icon(a.icon)+'<span><b>'+a.title+'</b><small>'+meta(a).join(' · ')+
+    '</small>'+status(a)+'</span>'+(following.has(a.key) ? icon('bell') : '')+'</button>').join('');
+  $('#mobile').innerHTML = visible.map(a=>'<option value="'+a.key+'" '+(issue===a.key?'selected':'')+
+    '>'+a.title+' · '+label(a)+'</option>').join('');
+  $('#note').innerHTML = reviewer ?
+    'Approval shares a draft only inside this trial. <a href="/?issue='+issue+'" target="_blank" rel="noopener">Open reader view '+icon('external')+'</a>' :
+    'Follow an issue to keep it in your list on this browser. Status updates appear here while the trial is open.';
+}
+function hero(a) {
+  const [city,number] = meta(a);
+  return '<div class="hero"><div class="eyebrow">'+city+', CO · City Council</div><h1>'+a.title+
+    '</h1><div class="sub">'+number+'<span>·</span>'+status(a)+'</div>'+
+    (reviewer ? '' : '<button class="follow" data-action="follow" aria-pressed="'+following.has(issue)+'">'+
+    icon(following.has(issue)?'check':'bell')+(following.has(issue)?'Following':'Follow')+'</button>')+'</div>';
+}
+function progress(a) {
+  if (a.state==='available') return '';
+  const info = {
+    unrequested: a.partial ? ['A source has changed','The earlier housing figures need another check. Four answers remain available.'] :
+      ['Request an explanation','Ask for a plain-language guide to this decision. One review serves everyone.'],
+    queued:['Request received','This issue is in the shared queue. You can come back to it at any time.'],
+    working:['Preparing the guide','Collecting the saved meeting records and source links for review.'],
+    review:['Waiting for review',key?'Open the Reviewer tab to check the draft.':'A reviewer will check the answers and sources before release.'],
+    returned:['The draft needs changes','A reviewer returned the draft. It will stay private until approved.'],
+    paused:['New work is paused','The local work allowance is unavailable. You can still read approved answers.'],
+    insufficient_evidence:['A source is missing','The 2023 staff report is unavailable in this trial. The history and overview are on hold.'],
+    exhausted:['Preparation stopped','The retry limit was reached. The request needs attention.']
+  }[a.state];
+  let button = '';
+  if (a.state==='unrequested') button = reviewer ? '<button data-action="reader">Go to reader '+icon('arrow')+'</button>' :
+    '<button class="primary" data-action="request">'+(a.partial?'Request update':'Request explanation')+icon('arrow')+'</button>';
+  if (a.state==='review' && key) button = '<button data-action="reviewer">Review draft '+icon('arrow')+'</button>';
+  const step = ['queued','working','review'].indexOf(a.state);
+  const steps = step<0 ? '' : '<ol class="steps">'+['Queued','Preparing','Review','Available'].map((s,i)=>
+    '<li class="'+(i<=step?'done':'')+'">'+s+'</li>').join('')+'</ol>';
+  return '<div class="banner"><div class="message">'+icon(a.partial?'change':'book')+'<div><strong>'+info[0]+
+    '</strong><p>'+info[1]+'</p></div>'+button+'</div>'+steps+'</div>';
+}
+function answer(name, s) {
+  // Only template markup and server-escaped paragraphs reach this container.
+  if (name!=='overview') {
+    const body = document.createElement('template');
+    body.innerHTML = s.body;
+    body.content.querySelectorAll('button').forEach(b=>b.remove());
+    return '<div class="answer">'+body.innerHTML+'</div>';
+  }
+  return '<div class="answer"><p>'+esc(s.body)+'</p><div class="votes">'+s.steps.map(step=>
+    '<div><small>'+day(step.date)+' · '+esc(step.stage)+'</small><strong>'+esc(step.result)+'</strong>'+
+    step.source+'</div>').join('')+'</div><p>'+esc(s.voteSummary)+'</p></div>';
+}
+function reader(a) {
+  const all = a.sections, ids = Object.keys(all).filter(id=>id!=='overview');
+  const rank = ['map','price','cost','builders','homes','uses','funding','scope','city','decision'];
+  const order = name => rank.includes(name)?rank.indexOf(name):100;
+  ids.sort((x,y)=>order(x)-order(y));
+  let html = progress(a);
+  if (all.overview) html+='<section class="intro"><div class="row"><h2>What happened</h2><small>Reviewed '+
+    day(a.reviewed)+'</small></div>'+answer('overview',all.overview)+'</section>';
+  if (ids.length) html+='<div class="row heading"><h2>Questions &amp; answers</h2><small>'+ids.length+' available</small></div>'+
+    ids.map((id,i)=>'<details class="question" data-id="'+id+'" '+(!i?'open':'')+'><summary>'+
+      esc(all[id].title)+icon('down')+'</summary>'+answer(id,all[id])+
+      '<small>Reviewed '+day(a.section_reviews[id])+'</small></details>').join('');
+  if (a.partial) html+='<p class="muted">The overview and project history are withheld until their evidence is confirmed.</p>';
+  if (!ids.length && a.icon==='home') html+='<section class="intro"><h2>Questions for this guide</h2><ul>'+
+    '<li>What did the council authorize for First and D?</li><li>How does the proposed price compare with the negotiating limit?</li>'+
+    '<li>What still has to happen before a sale can close?</li></ul><small>Saved meeting records · November and December 2026</small></section>';
+  return html;
+}
+
+const documents = {
+  251:'2023 staff report', 1090:'2025 code draft', 1339:'June agenda', 1363:'July agenda',
+  1364:'July zoning packet', 1369:'June minutes', 1384:'July minutes', 1396:'August agenda',
+  1401:'August minutes', 1418:'Energy packet', 1431:'September minutes', 1455:'November agenda',
+  1471:'November minutes', 1485:'December agenda', 1487:'Housing packet', 6008:'April agenda',
+  6009:'April award packet', 6102:'April minutes', 7478:'December agenda', 7479:'Amendment packet'
+};
+function cite(url) {
+  const u = new URL(url);
+  let name = u.hostname.replace('www.','');
+  const page = u.hash.match(/page=(\d+)/)?.[1], file = url.match(/fileId=(\d+)/)?.[1];
+  if (file) name = documents[file] || 'File '+file;
+  if (page) name += ' · p. '+page;
+  const t = parseInt(u.searchParams.get('t') || u.searchParams.get('entrytime'));
+  if (t) name = 'Recording · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+icon('file')+esc(name)+icon('external')+'</a>';
+}
+function evidence(s) {
+  let change = '';
+  if (data.change) {
+    const c = data.change;
+    change = '<div class="delta"><span class="eyebrow">Simulated change</span><h3>2023 staff report</h3>'+
+      '<small>Original · page 205</small><p class="before">'+esc(c.before)+'</p><small>Trial revision</small><p class="after">'+
+      esc(c.after)+'</p><p>The revision omits the home and lot counts. Remove both before approving.</p>'+cite(c.url)+'</div>';
+  }
+  return '<div class="evidence">'+change+'<h3>Source links</h3><small>Original records · opens a new tab</small>'+
+    '<div class="citations">'+s.sources.filter(url=>url!==data.change?.url).map(cite).join('')+'</div></div>';
+}
+function review(a) {
+  const draft = data.draft, returned = a.state==='returned';
+  if (!draft) return reader(a);
+  const ids = Object.keys(draft.sections);
+  if (!ids.includes(selected)) selected = ids[0];
+  const s = draft.sections[selected], complete = ids.every(id=>checked.has(id));
+  const note = draft.note ? '<div class="note"><strong>Reviewer note</strong><p>'+esc(draft.note)+'</p></div>' : '';
+  const buttons = returned ? '<button class="primary" data-action="reopen">Reopen draft</button>' :
+    '<button class="danger" data-action="return">Return draft</button><button class="primary" data-action="approve" '+
+    (complete?'':'disabled')+'>Approve guide '+icon('check')+'</button>';
+  return '<div class="row review-tools"><div><h2>Review draft</h2><small>'+checked.size+' of '+ids.length+
+    ' sections checked</small></div><div class="buttons">'+buttons+'</div></div>'+note+
+    '<div class="section-tabs">'+ids.map(id=>'<button data-action="section" data-id="'+id+
+    '" aria-pressed="'+(id===selected)+'">'+(checked.has(id)?icon('check'):'')+
+    (id==='overview'?'Overview':id[0].toUpperCase()+id.slice(1))+'</button>').join('')+'</div>'+
+    '<div class="columns"><section class="draft"><div class="row"><span class="eyebrow">Private draft</span>'+
+    (returned?'':'<button data-action="edit">'+icon('edit')+' Edit text</button>')+'</div><h3>'+esc(s.title)+'</h3>'+
+    answer(selected,s)+(returned?'':'<label class="verify"><input type="checkbox" id="verify" '+(checked.has(selected)?'checked':'')+
+    '>I checked this section against its sources.</label>')+'</section>'+evidence(s)+'</div>';
+}
+function render() {
+  const a = data.active;
+  sidebar();
+  $('#main').innerHTML = hero(a)+(reviewer ? review(a) : reader(a));
+  if (issue===zone && data.mode!=='original') {
+    $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('change')+' Trial scenario · '+
+      (data.mode==='missing'?'Staff report unavailable':'Simulated revision to the 2023 staff report')+'</div>');
+  }
+}
+function dialog(title, contents, submit, label) {
+  const m = $('#modal');
+  m.innerHTML = '<div class="row"><h2 id="dialog-title">'+title+'</h2><button aria-label="Close" data-action="close">'+
+    icon('close')+'</button></div>'+contents+'<p role="alert" id="problem"></p>'+
+    (submit?'<div class="buttons"><button data-action="close">Cancel</button><button class="primary" data-action="'+submit+'">'+label+'</button></div>':'');
+  if (!m.open) m.showModal();
+}
+function controls() {
+  dialog('Trial controls','<p>Changes apply only to this local session, including any open reader tabs.</p>'+
+    '<h3>505 Oak staff report</h3><div class="options">'+[['original','Original report'],['revised','Revised excerpt'],['missing','Missing report']].map(
+      ([id,name])=>'<button data-action="source" data-id="'+id+'" aria-pressed="'+(data.mode===id)+'">'+name+'</button>').join('')+
+    '</div><p>Changing a source cancels pending reviews for that version.</p><h3>Shared queue</h3><div class="row"><span>'+
+    (data.paused?'Requests paused':'Local work enabled')+'</span><button data-action="'+(data.paused?'resume':'pause')+'">'+
+    (data.paused?'Resume requests':'Pause requests')+'</button></div><hr><div class="row"><a target="_blank" rel="noopener" href="/?issue='+
+    issue+'">Reader link '+icon('external')+'</a><button class="danger" data-action="restart">Reset trial</button>'+
+    '<button class="danger" data-action="stopPrompt">Stop trial</button></div>');
+}
+function edit() {
+  const s = data.draft.sections[selected];
+  dialog('Edit section','<p>Only the prose changes. The evidence, tables and diagrams stay attached.</p>'+
+    (data.change && selected==='homes'?'<button class="suggest" data-action="suggest">'+icon('edit')+' Use suggested correction</button>':'')+
+    '<label>Heading<input id="title" maxlength="200" value="'+esc(s.title)+'"></label>'+
+    s.lines.map((line,i)=>'<label>Paragraph '+(i+1)+'<textarea class="line" rows="4" maxlength="3000">'+esc(line)+'</textarea></label>').join(''),
+    'save','Save draft');
+}
+function problem(message) {
+  if ($('#modal').open) $('#problem').textContent = message;
+  else {
+    $('#error').hidden = false;
+    $('#error').textContent = message+' ';
+    $('#error').insertAdjacentHTML('beforeend','<button data-action="refresh">Refresh</button>');
+  }
+}
+function accept(result, force) {
+  const same = data && data.run===result.run && data.active.key===result.active.key &&
+    data.active.version===result.active.version && data.draft?.revision===result.draft?.revision;
+  if (!same) {
+    checked.clear();
+    if (data?.active.version!==result.active.version) selected = null;
+  }
+  if (same && !force && JSON.stringify(data)===JSON.stringify(result)) return;
+  const mainChanged = !same || force || data.active.state!==result.active.state;
+  data = result;
+  if (mainChanged) render(); else sidebar();
+}
+async function load(action='view', extra={}, force=false) {
+  if (busy || (polling && !force && action==='view')) return;
+  const write = action!=='view', id = ++sequence;
+  busy = write || force;
+  polling = !busy;
+  if (busy) {
+    $('#mobile').disabled = true;
+    document.body.setAttribute('aria-busy','true');
+  }
+  const headers = {'Content-Type':'application/json'};
+  if (reviewer || (write && action!=='request')) headers['X-Trial-Desk'] = key;
+  try {
+    const response = await fetch('/trial',{method:'POST',headers,signal:AbortSignal.timeout(6000),
+      body:JSON.stringify({issue,action,run:data?.run,version:data?.active.version,revision:data?.draft?.revision,...extra})});
+    const result = await response.json();
+    if (id!==sequence) return;
+    if (!response.ok) throw new Error(result.error || 'Refresh to reconnect to the trial.');
+    if (write) $('#modal').close();
+    if (result.stopped) {
+      clearInterval(refreshTimer);
+      document.body.innerHTML='<main class="wrap"><h2>Local trial stopped</h2><p>Your temporary workspace is closed. You can close this tab.</p></main>';
+      return;
+    }
+    if (!reviewer) { delete result.draft; delete result.change; delete result.remaining; }
+    if (force || write || !data) $('#error').hidden = true;
+    accept(result, force || write);
+    if (write) {
+      const messages = {request:'Request recorded',save:'Draft saved. Check the sections again.',approve:'Approved for local readers',
+        return:'Draft returned for changes',reopen:'Draft reopened',reset:'Trial reset',pause:'Work paused',resume:'Work resumed',
+        source:'Trial source updated'};
+      toast(messages[action]);
+    }
+  } catch(e) {
+    if (id===sequence) problem(e.name==='TypeError'||e.name==='TimeoutError' ?
+      'Local workspace unavailable. Any visible answers are from the last successful check.' : e.message);
+  } finally {
+    if (id===sequence && $('#mobile')) {
+      busy = false;
+      polling = false;
+      $('#mobile').disabled = false;
+      document.body.removeAttribute('aria-busy');
+    }
+  }
+}
+
+function choose(id, role=reviewer) {
+  if (busy) return;
+  issue = id;
+  reviewer = role;
+  if (role) followingOnly = false;
+  checked.clear();
+  selected = null;
+  syncUrl();
+  window.scrollTo(0,0);
+  $('#main').innerHTML = '<p role="status">Opening issue…</p>';
+  load('view',{},true);
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-action]');
+  if (!b || busy) return;
+  const {action,id} = b.dataset;
+  switch (action) {
+    case 'reader': return choose(issue,false);
+    case 'reviewer': return choose(issue,true);
+    case 'refresh': return choose(issue);
+    case 'choose': return choose(id);
+    case 'section': selected=id; render(); return;
+    case 'close': return $('#modal').close();
+    case 'settings': return controls();
+    case 'edit': return edit();
+    case 'return': return dialog('Return for changes',
+      '<label>Private note<textarea id="reason" rows="4" maxlength="500" placeholder="What needs to be corrected?"></textarea></label>'+
+      '<p>The draft stays private. Readers see only its status.</p>','reject','Return draft');
+    case 'reject': return load('return',{reason:$('#reason').value});
+    case 'approve': return load('approve',{checked:[...checked]});
+    case 'save': return load('save',{name:selected,title:$('#title').value,lines:Array.from(document.querySelectorAll('.line'),e=>e.value)});
+    case 'suggest':
+      $('#title').value = data.change.suggestion.title;
+      document.querySelectorAll('.line').forEach((e,i)=>e.value=data.change.suggestion.lines[i]);
+      return;
+    case 'source': return load('source',{mode:id});
+    case 'restart': return dialog('Reset trial?','<p>This clears all local edits, requests and reviews in this trial. The published guides stay unchanged.</p>','reset','Reset trial');
+    case 'stopPrompt': return dialog('Stop this local trial?','<p>This closes the server for all trial tabs and discards temporary edits and reviews. Published guides stay unchanged.</p>','stop','Stop trial');
+    case 'stop': return load('stop');
+    case 'pause': case 'resume': case 'request': case 'reopen': case 'reset': return load(action);
+    case 'follow':
+      if (following.has(issue)) following.delete(issue); else following.add(issue);
+      if (!following.has(issue)) followingOnly=false;
+      try { localStorage.setItem('trial-following',JSON.stringify([...following])); }
+      catch { toast('Following for this tab only'); }
+      render(); return;
+    case 'filter':
+      followingOnly=!followingOnly;
+      if (followingOnly && !following.has(issue)) return choose([...following][0]);
+      sidebar();
+  }
+});
+document.addEventListener('change',e=>{
+  if (e.target.id==='mobile') choose(e.target.value);
+  if (e.target.id==='verify') {
+    if (e.target.checked) checked.add(selected); else checked.delete(selected);
+    const next = Object.keys(data.draft.sections).find(id=>!checked.has(id));
+    if (e.target.checked && next) selected=next;
+    render();
+    const target = next ? $('.section-tabs [aria-pressed=true]') : $('[data-action=approve]');
+    target.focus({preventScroll:true});
+    if (target.getBoundingClientRect().top<0) target.scrollIntoView({block:'center'});
+  }
+});
+if (!/^co-city-(salida\/ordinance-2026-(18|23|28)|pueblo\/project-26-020)$/.test(issue)) issue=zone;
+load('view',{},true);
+const refreshTimer=setInterval(()=>{ if (!document.hidden && !$('#modal').open && !busy) load(); },1600);
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden && $('#modal') && !$('#modal').open) load(); });

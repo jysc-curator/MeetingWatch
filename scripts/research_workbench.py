@@ -1,0 +1,273 @@
+"""Serve the disposable Phase 4.6 demonstration on this computer only."""
+
+import argparse
+from contextlib import contextmanager
+from datetime import date
+from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import re
+import secrets
+from tempfile import TemporaryDirectory
+import threading
+from urllib.parse import urlsplit
+
+from .private_research import Store, encode, paragraphs
+from .simulate_research import HISTORY, ROOT, ZONING, fixtures
+
+
+ASSETS = Path(__file__).with_name("workbench")
+FILES = {"/app.js": (ASSETS / "app.js", "text/javascript"),
+         "/app.css": (ASSETS / "app.css", "text/css"),
+         "/range.svg": (ROOT / "research/range.svg", "image/svg+xml")}
+LABELS = {
+    ZONING: ("Zoning at 505 Oak Street", "map"),
+    "co-city-salida/ordinance-2026-28": ("First & D housing", "home"),
+    "co-city-salida/ordinance-2026-23": ("Building energy rules", "bolt"),
+    "co-city-pueblo/project-26-020": ("Carl Sitter Parkway sewer", "water"),
+}
+# Scenario text only. The city's actual report has not been modified.
+PASSAGES = {
+    "original": "The 505 Oak Street PD and Major Subdivision is a 18 lot, 44-unit residential project on 2.09 acres.",
+    "revised": "The 505 Oak Street planned development is a residential project on 2.09 acres.",
+    "missing": None,
+}
+SUGGESTION = {
+    "title": "When did the city approve the earlier plan?",
+    "lines": ["City staff traced the approval of the residential project at 505 Oak Street to December 6, 2022, "
+              "under Ordinance 2022-21. The revised excerpt gives the site area as 2.09 acres.",
+              "The July 2026 vote replaced the citywide zoning map. These records do not confirm how many homes "
+              "were built or whether a later amendment changed the plan."],
+}
+
+
+def source_bytes(mode):
+    return PASSAGES[mode].encode() if PASSAGES[mode] else None
+
+
+class Trial:
+    """The only inputs are the four fixtures, scenario settings and local review actions."""
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.catalog, self.baselines = fixtures()
+        self.baselines[HISTORY] = sha256(source_bytes("original")).hexdigest()
+        self.lock = threading.RLock()
+        self.wake = threading.Event()
+        self.stop = threading.Event()
+        self.reset()
+
+    def reset(self):
+        self.run = secrets.token_hex(8)
+        self.store = Store(self.directory / (self.run + ".sqlite"))
+        self.store.initialize(self.catalog, self.baselines)
+        self.store.capacity(3)
+        for issue in LABELS:
+            if issue.endswith("2026-28"):
+                continue
+            guide = self.catalog[issue]
+            version = self.store.request(issue)["version"]
+            self.store.finish(self.store.claim())
+            self.store.approve(issue, version, guide["sections"], guide["reviewed"])
+        self.mode = "revised"
+        self.store.observe(HISTORY, source_bytes(self.mode))
+        self.store.capacity(12)
+        self.saved_limit = 12
+
+    def worker(self):
+        # Small delays make both transient states visible. No provider is involved.
+        while not self.stop.is_set():
+            self.wake.wait()
+            self.wake.clear()
+            while not self.stop.wait(1):
+                with self.lock:
+                    store = self.store
+                    ticket = store.claim()
+                if not ticket:
+                    break
+                if self.stop.wait(2):
+                    return
+                with self.lock:
+                    if self.store is store:
+                        try:
+                            store.finish(ticket)
+                        except ValueError:
+                            # A simulated replacement can invalidate an in-flight ticket.
+                            if store.read(ticket.issue)["version"] == ticket.version:
+                                self.wake.set()
+
+    def view(self, issue, desk=False):
+        with self.lock:
+            if issue not in LABELS:
+                raise ValueError("Choose one of the four trial issues.")
+            store = self.store
+            stats = store.stats()
+            rows = []
+            for key, (title, icon) in LABELS.items():
+                item = store.read(key)
+                state = item["state"]
+                if state in ("unrequested", "superseded"):
+                    state = "unrequested" if stats["remaining"] else "paused"
+                rows.append(dict(key=key, title=title, icon=icon, state=state,
+                                 partial=bool(item["sections"] and item["withheld"]),
+                                 updated=key == ZONING and state == "available" and self.mode == "revised"))
+                if key == issue:
+                    active = dict(item, **rows[-1])
+            result = dict(run=self.run, rows=rows, active=active, mode=self.mode,
+                          paused=not stats["remaining"])
+            if desk:
+                result["remaining"] = stats["remaining"]
+                if active["state"] in ("review", "returned"):
+                    packet = store.for_review(issue, active["version"], include_returned=True)
+                    pending = {name: dict(section, lines=paragraphs(name, section))
+                               for name, section in packet["sections"].items() if name in active["withheld"]}
+                    result["draft"] = dict(sections=pending, revision=packet["revision"],
+                                           note=packet.get("note", ""), edition=packet["edition"])
+                    if issue == ZONING and self.mode == "revised":
+                        result["change"] = dict(before=PASSAGES["original"], after=PASSAGES["revised"],
+                                                url=HISTORY + "#page=205", suggestion=SUGGESTION)
+            return result
+
+    def action(self, data, desk=False):
+        with self.lock:
+            issue, action = data.get("issue"), data.get("action")
+            if issue not in LABELS or data.get("run") != self.run:
+                raise ValueError("This trial has changed. Refresh to continue.")
+            store = self.store
+            if action == "request":
+                store.request(issue)
+                self.wake.set()
+            elif not desk:
+                raise PermissionError
+            elif action == "reset":
+                self.reset()
+            elif action == "pause":
+                self.saved_limit = store.stats()["remaining"] or self.saved_limit
+                store.capacity(None)
+            elif action == "resume":
+                store.capacity(self.saved_limit)
+                self.wake.set()
+            elif action == "source" and data.get("mode") in PASSAGES:
+                self.mode = data["mode"]
+                store.observe(HISTORY, source_bytes(self.mode))
+            else:
+                version, revision = data.get("version"), data.get("revision")
+                if not isinstance(version, str) or not isinstance(revision, str):
+                    raise ValueError("Select a current draft.")
+                if action == "approve":
+                    checked = data.get("checked")
+                    if not isinstance(checked, list) or not all(isinstance(s, str) for s in checked):
+                        raise ValueError("Check each pending section.")
+                    if issue == ZONING and self.mode == "revised":
+                        draft = store.for_review(issue, version)["sections"]
+                        for name in ("homes", "overview"):
+                            text = " ".join([draft[name]["title"], *paragraphs(name, draft[name])])
+                            if re.search(r"(?<![\w-])(?:44|18)\b", text):
+                                raise ValueError("Remove the unsupported home and lot counts before approval.")
+                    store.approve(issue, version, checked, date.today().isoformat(), revision=revision)
+                else:
+                    store.edit(issue, version, revision, action, name=data.get("name"), title=data.get("title"),
+                               lines=data.get("lines"), reason=data.get("reason"))
+            return self.view(issue, desk)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # No request histories.
+
+    def send(self, code, content, mime="application/json"):
+        body = content if isinstance(content, bytes) else content.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; "
+                         "frame-ancestors 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def local(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        return self.headers.get("Host") == host and (self.command == "GET" or
+                self.headers.get("Origin") == "http://" + host)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if not self.local():
+            return self.send(403, "{}")
+        if path == "/favicon.ico":
+            return self.send(204, b"")
+        if path in ("/", "/studio"):
+            key = self.server.key if path == "/studio" else ""
+            page = (ASSETS / "index.html").read_text(encoding="utf-8")
+            return self.send(200, page.replace("TRIAL_KEY", key), "text/html")
+        if path in FILES:
+            file, mime = FILES[path]
+            return self.send(200, file.read_bytes(), mime)
+        self.send(404, "{}")
+
+    def do_POST(self):
+        if not self.local() or self.path != "/trial" or self.headers.get_content_type() != "application/json":
+            return self.send(403, "{}")
+        key = self.headers.get("X-Trial-Desk", "")
+        if key and not secrets.compare_digest(key.encode(), self.server.key.encode()):
+            return self.send(403, encode({"error": "This session ended. Reload the page."}))
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            if not 0 < size <= 65536:
+                return self.send(413, "{}")
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise TypeError
+            trial = self.server.trial
+            if data.get("action") == "stop" and key and data.get("run") == trial.run:
+                self.send(200, encode({"stopped": True}))
+                self.server.shutdown()
+                return
+            if data.get("action") == "view":
+                result = trial.view(data.get("issue"), bool(key))
+            else:
+                result = trial.action(data, bool(key))
+            self.send(200, encode(result))
+        except PermissionError:
+            self.send(403, encode({"error": "Use the local review desk for that action."}))
+        except (TypeError, UnicodeError, json.JSONDecodeError, KeyError):
+            self.send(400, encode({"error": "Invalid trial request."}))
+        except ValueError as exc:
+            self.send(409, encode({"error": str(exc)}))
+
+
+@contextmanager
+def workbench(port=0):
+    with TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
+        with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+            server.key = secrets.token_hex(24)
+            server.trial = Trial(folder)
+            worker = threading.Thread(target=server.trial.worker, daemon=True)
+            worker.start()
+            try:
+                yield server
+            finally:
+                server.trial.stop.set()
+                server.trial.wake.set()
+                worker.join()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--open", action="store_true", help="Open the local studio in your default browser")
+    args = parser.parse_args()
+    with workbench(args.port) as server:
+        print(f"Private workspace  http://127.0.0.1:{server.server_port}/studio", flush=True)
+        print(f"Reader view        http://127.0.0.1:{server.server_port}/", flush=True)
+        if args.open:
+            import webbrowser
+            webbrowser.open(f"http://127.0.0.1:{server.server_port}/studio")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
