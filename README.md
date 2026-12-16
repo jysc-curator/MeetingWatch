@@ -230,6 +230,10 @@ The offline script checks April Q1 and December M2 for project 26-020, account W
 
 When December minutes appear, recheck the consent list, exclusions and final action. Update `tests/pueblo_26_020.json` and the expected record references alongside the review date. The preview withholds totals when either meeting changes and keeps any independently verified step. A new project meeting withholds the whole guide for review. The index cannot detect changes to files at unchanged URLs. Keep payment claims open until a project ledger, paid invoices or settlement records support them.
 
+#### Evaluate Research automation
+
+The [Phase 4.5 evaluation](docs/AUTOMATION_EVALUATION.md) compares the four reviewed guides with a trial on 11 additional records, two neighboring transfer forms and two controls. It includes the source pages, omissions and limits on what can be automated. Run `python -m scripts.evaluate_research tmp/eval --details` with the pinned PDFs in place. Add `--fetch` to retrieve missing public copies once (about 250 MB). The evaluator has no model or publication step.
+
 ### Watchlists and votes
 
 Use **Save search** to follow a topic, jurisdiction or official. Existing matches are marked seen. A saved historical query can also alert on upcoming meetings. Date and document filters still apply. **Watchlist** lets readers open a search, view changes, pause alerts, mark matches seen or remove a search. Paused changes are skipped. The browser compares matched text and record status, so a new mention or a correction can trigger an alert. An alert alone does not establish an outcome.

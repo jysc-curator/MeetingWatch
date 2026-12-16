@@ -10,11 +10,11 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 2. Historical search and timelines | Live in Research | Trace mentions of an issue across meetings |
 | 3. Watchlists, votes and local expansion | Live in Research, with a voting pilot | Save searches, see changes and check named votes |
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
-| 4.5. Understanding local government | Four guides live in Research · automation review next | Understand a decision, check the debate and look up an official’s recorded votes |
-| 4.6. On-demand research and shared knowledge | Planned · no public requests yet | Request an explanation once and reuse the reviewed answer across readers |
+| 4.5. Understanding local government | Four guides live · [automation evaluated](AUTOMATION_EVALUATION.md) | Understand a decision, check the debate and look up an official’s recorded votes |
+| 4.6. On-demand research and shared knowledge | Private test next · no public requests yet | Request an explanation once and reuse the reviewed answer across readers |
 | 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
 
-**Next milestone** · Review automation across the four [Phase 4.5 examples](#phase-45--understanding-local-government). Test extraction on additional records that were not used to design the rules. Compare citations, omitted facts, corrections and review time. Decide what can be extracted reliably, what needs editorial review and when to withhold a claim. Continue using the existing budget and Research preview.
+**Next milestone** · Test [Phase 4.6](#phase-46--on-demand-research-and-shared-knowledge) locally with the four reviewed guides. Simulate two readers requesting the same issue, a retry and a source change at an unchanged URL. Verify one job per version, immediate reuse, no generation calls and review of affected sections before release. Keep the existing preview and meeting cards available throughout.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -81,7 +81,7 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 - [x] Separate first reading from final adoption. Connect [all six officials](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=votes) to their voting histories and distinguish [Fontana’s recorded concerns](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-23&guide=fontana) from inferred motives.
 - [x] Link earlier city and [county actions](https://jysc-curator.github.io/MeetingWatch/research/?area=co-county-chaffee-county&issue=ordinance-2026-01). Label the review date and evidence gaps. Withhold the explanation if the indexed evidence no longer matches.
 - [x] Exercise the pilot on desktop and mobile, including shared links, archive fallback and the same-number resolution. Rehearse rollback to [pre-phase45-20261215](https://github.com/jysc-curator/MeetingWatch/tree/pre-phase45-20261215). Use static content with no new paid services or model requests.
-- [ ] Collect reader feedback as it arrives while the next pilots proceed. Check whether readers can locate supporting evidence without help and tell what remains uncertain.
+- [ ] Collect reader feedback as it arrives. Check whether readers can locate supporting evidence without help and tell what remains uncertain.
 
 ### Salida housing pilot
 
@@ -124,13 +124,14 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 
 **Automation result** · The [offline draft](../README.md#reproduce-the-spending-draft) recovered eight dollar amounts with page references. All eight matched the reviewed example to the cent. Both calculations reach the same total. These rules depend on the source layout. The recording, consent scope, scanned estimate and payment evidence still require review. Source retrieval and inspection took about seven minutes of elapsed time, excluding writing and tests.
 
-### Following milestones
+### Automation review
 
-| Order | Candidate | What to prove |
-| --- | --- | --- |
-| 4 · Automation review | Energy, housing, zoning and spending | Compare drafts with all four reviewed guides. Classify each field as safe to extract, needing review or unsupported. Measure corrections, missing citations, review time and use of free resources. |
+**Decision** · Automate evidence gathering and arithmetic. Keep explanations and publication under editorial review. The [September 1 motion, p. 2](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1419,plainText=false)#page=2) illustrates why. Council approved the residency amendment and removed the active-use amendment. The vote count alone misses that change.
 
-For each example, check dates, amounts, parties, motion type, outcome and attribution against the original sources. Keep disputed interpretations and speaker attribution under review. Withhold unsupported claims and never infer motives from a vote. A successful pilot allows testing on more examples before broader publication.
+- [x] Reproduced 31 selected fields across the four guides with their source pages. The same housing draft missed all six tested fields on two neighboring forms.
+- [x] Checked seven other Salida ordinances and four Pueblo awards. The trial recovered 19 of 31 selected fields. All 19 matched the required values and pages. Twelve were missing due to scanned minutes, a split identifier and a title with a page break and whole-dollar amount. Neither control produced an unsupported claim.
+- [x] Recorded [source links, timing, costs and field decisions](AUTOMATION_EVALUATION.md). The local evaluation made no model calls. Scans, consent votes, amendments, map interpretation and attribution still need review. Withhold motives and unconfirmed outcomes.
+- [ ] Before widening coverage, retest document layouts, rejected motions and conflicting amounts on new records. Measure human review time before projecting savings.
 
 ## Phase 4.6 · On-demand research and shared knowledge
 
@@ -168,5 +169,6 @@ After a release, check off the items verified in the published product, update t
 | 2026-12-16 | [Housing deployment](https://github.com/jysc-curator/MeetingWatch/actions/runs/49743232468), [tests](https://github.com/jysc-curator/MeetingWatch/actions/runs/49743232379), [live checks](https://github.com/jysc-curator/MeetingWatch/actions/runs/49743859455) and [archive refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/49743859319) passed. | [First & D](#salida-housing-pilot) is live. Keep the recording and written proposal distinct. Test a zoning map correction next. |
 | 2026-12-16 | [Zoning deployment](https://github.com/jysc-curator/MeetingWatch/actions/runs/49753307883), [183 tests](https://github.com/jysc-curator/MeetingWatch/actions/runs/49753307845), [live checks](https://github.com/jysc-curator/MeetingWatch/actions/runs/49753885762) and [archive refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/49753885382) passed. | [505 Oak Street](#salida-zoning-pilot) is live. Keep map interpretation under review. Test spending on Pueblo project 26-020 next. |
 | 2026-12-16 | [Pueblo deployment](https://github.com/jysc-curator/MeetingWatch/actions/runs/49877960070), [196 tests](https://github.com/jysc-curator/MeetingWatch/actions/runs/49877960221), [live checks](https://github.com/jysc-curator/MeetingWatch/actions/runs/49878781386) and [archive refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/49878781329) passed. | [Project 26-020](#pueblo-spending-pilot) is live. Keep actual payments open. Evaluate automation across the four examples before piloting on-demand requests. |
+| 2026-12-16 | Completed the [Phase 4.5 evaluation](AUTOMATION_EVALUATION.md). All 202 local tests passed, along with preview checks at 320 and 1366 pixels. No site deployment. | Prepare drafts for review. Test reuse and duplicate requests privately before accepting public requests. |
 
 The [project README](../README.md#research-rollback) has rollback instructions. The Research preview and archive add no paid model calls. Routine public briefing runs can still use the optional [paid fallback](../README.md#editorial-providers).
