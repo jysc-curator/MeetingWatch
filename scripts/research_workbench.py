@@ -1,7 +1,7 @@
-"""Serve the disposable Phase 4.6 demonstration on this computer only."""
+"""Serve a private Phase 4.6 workspace on this computer, optionally saving approved editions."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import date
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +14,7 @@ import threading
 from urllib.parse import urlsplit
 
 from .private_research import Store, encode, paragraphs
+from .research_library import Library, LibraryError
 from . import rental_guide as rental
 from .source_watch import Watch, MODES
 from .replacement_review import EditionReview
@@ -53,8 +54,11 @@ def source_bytes(mode):
 class Trial:
     """Local fixtures, the Salida case, scenario settings and local review actions."""
 
-    def __init__(self, directory, *, restore_rental=False, watch=None):
+    def __init__(self, directory, *, restore_rental=False, watch=None, library=None):
         self.directory = Path(directory)
+        self.library = library
+        if self.library and watch is None:
+            raise LibraryError("A saved library requires --watch with the Salida source folder.")
         self.watch = Watch(watch) if watch is not None else None
         self.catalog, self.baselines = fixtures()
         self.catalog[rental.ISSUE], pins = rental.build()
@@ -66,28 +70,56 @@ class Trial:
         self.reset(restore_rental=restore_rental)
 
     def reset(self, *, restore_rental=False):
+        if self.library and hasattr(self, "store"):
+            raise ValueError("A saved library cannot be reset. Stop and reopen to clear temporary work.")
         self.run = secrets.token_hex(8)
         self.store = Store(self.directory / (self.run + ".sqlite"))
         catalog = self.catalog.copy()
-        if restore_rental:
+        if restore_rental or self.library:
             catalog[rental.ISSUE] = rental.reviewed_copy(catalog[rental.ISSUE])
         self.store.initialize(catalog, self.baselines)
-        self.store.capacity(4 if restore_rental else 3)
-        for issue in LABELS:
-            if (issue == rental.ISSUE and not restore_rental) or issue.endswith("2026-28"):
-                continue
-            guide = catalog[issue]
-            version = self.store.request(issue)["version"]
-            self.store.finish(self.store.claim())
-            self.store.approve(issue, version, guide["sections"], guide["reviewed"])
-        self.mode = "revised"
+        saved = self.library.load(catalog, self.baselines) if self.library else None
+        if saved:
+            self.store.restore_approved(saved)
+        else:
+            self.store.capacity(4)
+            for issue in LABELS:
+                if (issue == rental.ISSUE and not (restore_rental or self.library)) or issue.endswith("2026-28"):
+                    continue
+                guide = catalog[issue]
+                version = self.store.request(issue)["version"]
+                self.store.finish(self.store.claim())
+                self.store.approve(issue, version, guide["sections"], guide["reviewed"])
+        self.mode = "original" if self.library else "revised"
         self.store.observe(HISTORY, source_bytes(self.mode))
         self.store.capacity(12)
         self.saved_limit = 12
         self.scenario = "observed"
         self.report = []
-        self.editions = EditionReview(self.store, self.watch) if self.watch else None
+        events = saved["events"] if saved else []
+        self.editions = EditionReview(self.store, self.watch, events) if self.watch else None
+        if self.library:
+            self.store.on_approval = self.save_approved
+            self.saved_events = len(events)
+            if not saved:
+                self.save_approved()
         self.check_sources()
+
+    def save_approved(self, rows=None):
+        if rows is None:
+            with self.store.transaction(write=False) as db:
+                rows = self.store.approved_rows(db)
+        self.library.save(rows, self.editions.events)
+        self.saved_events = len(self.editions.events)
+
+    def save_history(self):
+        if self.library and self.saved_events != len(self.editions.events):
+            try:
+                self.save_approved()
+            except LibraryError:
+                # Never leave the wrong source active because a history write failed.
+                # Retry on the next scan and show a warning until it succeeds.
+                self.library.status["pending"] = True
 
     def check_sources(self):
         if not self.watch:
@@ -101,10 +133,10 @@ class Trial:
                                reason="Source check failed") for f in self.watch.files]
             if not any("scenario" in r for r in report):
                 self.scenario = "observed"
-            if report == self.report:
-                return
-            self.editions.observe(report)
-            self.report = report
+            if report != self.report:
+                self.editions.observe(report)
+                self.report = report
+            self.save_history()
 
     def monitor(self):
         while not self.stop.wait(10):
@@ -153,6 +185,9 @@ class Trial:
                     active = dict(item, **rows[-1])
             result = dict(run=self.run, rows=rows, active=active, mode=self.mode,
                           paused=not stats["remaining"])
+            if self.library:
+                result["library"] = self.library.status.copy() if desk else True
+                result["recovered"] = self.library.recovered
             if issue == rental.ISSUE and self.watch:
                 result["sources"] = dict(scenario=next((r["scenario"] for r in alerts if "scenario" in r), "observed"),
                                          count=len(alerts))
@@ -197,6 +232,10 @@ class Trial:
                 else:
                     self.report = self.editions.rollback(data)
                     self.scenario = "observed"
+                    self.save_history()
+            elif action == "backup" and self.library:
+                self.save_history()
+                self.library.check_backup()
             elif action == "inspect":
                 scenario = data.get("scenario")
                 if issue != rental.ISSUE or not self.watch or scenario not in MODES or scenario == "observed":
@@ -324,6 +363,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, encode(result))
         except PermissionError:
             self.send(403, encode({"error": "Use the local review desk for that action."}))
+        except LibraryError as exc:
+            self.send(503, encode({"error": str(exc)}))
         except (TypeError, UnicodeError, json.JSONDecodeError, KeyError):
             self.send(400, encode({"error": "Invalid trial request."}))
         except ValueError as exc:
@@ -331,11 +372,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def workbench(port=0, *, restore_rental=False, watch=None):
-    with TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
+def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover_from=None):
+    if recover_from and not library:
+        raise LibraryError("Choose a new --library folder for the recovered copy.")
+    if library and watch is None:
+        raise LibraryError("A saved library requires --watch with the Salida source folder.")
+    session = Library(library, recover_from).open() if library else nullcontext()
+    with session as archive, TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
         with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
             server.key = secrets.token_hex(24)
-            server.trial = Trial(folder, restore_rental=restore_rental, watch=watch)
+            server.trial = Trial(folder, restore_rental=restore_rental, watch=watch, library=archive)
             worker = threading.Thread(target=server.trial.worker, daemon=True)
             worker.start()
             if watch is not None:
@@ -351,19 +397,30 @@ def workbench(port=0, *, restore_rental=False, watch=None):
                     monitor.join()
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--watch", type=Path, help="Automatically check a local Salida source folder every ten seconds")
+    parser.add_argument("--library", type=Path, help="Save approved editions and history in this private folder")
+    parser.add_argument("--recover-from", type=Path, help="Verify a backup and open it in a new --library folder")
     parser.add_argument("--open", action="store_true", help="Open the local studio in your default browser")
     args = parser.parse_args()
-    with workbench(args.port, restore_rental=True, watch=args.watch) as server:
+    with workbench(args.port, restore_rental=True, watch=args.watch, library=args.library,
+                   recover_from=args.recover_from) as server:
         print(f"Private workspace  http://127.0.0.1:{server.server_port}/studio", flush=True)
         print(f"Reader view        http://127.0.0.1:{server.server_port}/", flush=True)
         if args.open:
             import webbrowser
-            webbrowser.open(f"http://127.0.0.1:{server.server_port}/studio")
+            query = f"?issue={rental.ISSUE}&view=review" if args.library else ""
+            webbrowser.open(f"http://127.0.0.1:{server.server_port}/studio{query}")
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (LibraryError, OSError) as exc:
+        raise SystemExit(str(exc)) from exc

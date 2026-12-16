@@ -50,4 +50,4 @@ python -m scripts.check_source_watch data/cache/salida-snapshot
 
 ## Next decision
 
-An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. The [replacement review trial](REPLACEMENT_REVIEW.md) now demonstrates citation updates, a fictional change in outcome, dated history and rollback. Recheck the saved files again when adding support for restarts.
+An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. The [replacement review trial](REPLACEMENT_REVIEW.md) demonstrates citation updates, a fictional change in outcome, dated history and rollback. The [private library](LOCAL_LIBRARY.md) repeats these checks before showing a saved guide on startup or after backup recovery. Recurring downloads from the city remain future work.

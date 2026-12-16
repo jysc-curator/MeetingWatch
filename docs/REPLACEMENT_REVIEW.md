@@ -38,6 +38,8 @@ If a real file is unavailable or has changed, investigate the alert under **Sour
 
 Starting an already approved test deliberately reuses that exact edition. The chooser warns you before you start it. Ending a test keeps the session history. **Reset entire trial** clears the session for every issue and returns the rental guide to the original request workflow. Stopping the trial also discards custom wording and history. The original guide and the saved files remain.
 
+Those reset instructions apply to the temporary trial on port 8769. In the [private library](LOCAL_LIBRARY.md) on port 8770, **Stop workspace** retains approved editions and history. Reopening checks the saved documents again. Practice scenarios always start inactive.
+
 ## What the checks established
 
 | Case | Result |
@@ -64,6 +66,6 @@ python -m scripts.research_workbench --watch data/cache/salida-snapshot --port 8
 
 The [browser test](../scripts/check_replacements.py) covers desktop and phone widths of 1366, 375 and 320 pixels, including canceling a preview of a previously approved scenario. It also opens a second reviewer tab to check that an outdated selection cannot restart a finished test. The trial uses no model calls or paid services.
 
-## Next milestone
+## Saving approved editions
 
-Test saving approved editions locally across restarts. On reopening, verify the source files before showing a current guide. Keep drafts and reviewer notes private, recover from an interrupted save and test restoring a backup in a separate folder.
+The [local storage and recovery walkthrough](LOCAL_LIBRARY.md) covers interrupted saves, reopening with a missing file and restoring a separate copy. Use **End test & restore original** for a practice scenario. Backup recovery is for a damaged or lost library.

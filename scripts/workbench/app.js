@@ -37,6 +37,7 @@ function syncUrl() {
   history.replaceState(null,'',url);
 }
 function sidebar() {
+  $('.private').textContent = data.recovered ? 'Recovery copy' : data.library ? 'Private library' : 'Private trial';
   const rows = data.rows, n = rows.filter(a=>['review','source_review','insufficient_evidence'].includes(a.state)).length;
   for (const k of following) if (!rows.some(r=>r.key===k)) following.delete(k);
   $('#tools').hidden = !key;
@@ -55,7 +56,8 @@ function sidebar() {
   $('#mobile').innerHTML = visible.map(a=>'<option value="'+a.key+'" '+(issue===a.key?'selected':'')+
     '>'+a.title+' · '+label(a)+'</option>').join('');
   $('#note').innerHTML = reviewer ?
-    'Approval shares a draft only inside this trial. <a href="/?issue='+issue+'" target="_blank" rel="noopener">Open reader view '+icon('external')+'</a>' :
+    (data.library?'Only approved copies and history survive a restart. ':'Approval shares a draft only inside this trial. ')+
+    '<a href="/?issue='+issue+'" target="_blank" rel="noopener">Open reader view '+icon('external')+'</a>' :
     'Follow an issue to keep it in your list on this browser. Status updates appear here while the trial is open.';
 }
 function hero(a) {
@@ -358,10 +360,19 @@ function archivedDialog(edition) {
     (edition.change?'<p>'+esc(edition.change.summary)+'</p>':'')+reader({...edition,state:'available'}));
   $('#modal').scrollTop=0;
 }
+function storage() {
+  if (!data.library) return '';
+  const info = data.library;
+  const example = issue!==rental ? '<span>Saved example · No live source checks</span>' : '';
+  if (!reviewer) return example ? '<div class="storage">'+example+'</div>' : '';
+  const warning = info.pending ? 'History save pending' : !info.backup ? 'Backup needs attention' : '';
+  return '<div class="storage'+(warning?' warning':'')+'"><button data-action="settings">'+
+    icon(warning?'change':'check')+(warning || 'Saved on this computer · Backup verified')+'</button>'+example+'</div>';
+}
 function render() {
   const a = data.active;
   sidebar();
-  $('#main').innerHTML = hero(a)+(data.sources?currentGuide(a):'')+(reviewer && data.sources?.report ? sourcePanel(a) : '')+
+  $('#main').innerHTML = hero(a)+storage()+(data.sources?currentGuide(a):'')+(reviewer && data.sources?.report ? sourcePanel(a) : '')+
     (a.change && !reviewer?'<div class="note"><b>'+(a.change.kind==='decision'?'Private simulation':'Citation updated')+
       ' · '+stamp(a.change.at)+'</b><p>'+esc(a.change.summary)+'</p></div>':'')+
     editions(a)+(reviewer ? review(a) : reader(a));
@@ -381,7 +392,13 @@ function dialog(title, contents, submit, label) {
   if (!m.open) m.showModal();
 }
 function controls() {
-  dialog('Trial controls','<p>Changes apply only to this local session, including any open reader tabs.</p>'+
+  const info = data.library;
+  const saved = info && reviewer ? '<h3>Saved on this computer</h3><p>'+info.count+' approved editions across all issues, including any approved tests. Last saved '+
+    stamp(info.saved)+'. Drafts and private notes disappear when you stop.</p>'+
+    (info.pending?'<p role="alert">The latest history could not be saved. Check disk space and folder access before closing.</p>':'')+
+    '<div class="row"><b>'+(info.backup?'Backup verified':'Backup out of date')+'</b><button data-action="backup">Check backup</button></div>'+
+    '<p>The backup is a second copy on this computer. Each approval updates it automatically.</p><hr>' : '';
+  dialog('Trial controls',saved+'<p>Changes apply to all tabs in this workspace. Nothing is published.</p>'+
     (data.sources?.scenario && data.sources.scenario!=='observed'?
       '<div class="note">To finish the rental test and keep your history, close this window. In Reviewer, choose <b>End test &amp; restore original</b>.</div>':'')+
     '<h3>505 Oak staff report</h3><div class="options">'+[['original','Original report'],['revised','Revised excerpt'],['missing','Missing report']].map(
@@ -389,8 +406,8 @@ function controls() {
     '</div><p>Changing a source cancels pending reviews for that version.</p><h3>Shared queue</h3><div class="row"><span>'+
     (data.paused?'Requests paused':'Local work enabled')+'</span><button data-action="'+(data.paused?'resume':'pause')+'">'+
     (data.paused?'Resume requests':'Pause requests')+'</button></div><hr><div class="row"><a target="_blank" rel="noopener" href="/?issue='+
-    issue+'">Reader link '+icon('external')+'</a><button class="danger" data-action="restart">Reset entire trial</button>'+
-    '<button class="danger" data-action="stopPrompt">Stop trial</button></div>');
+    issue+'">Reader link '+icon('external')+'</a>'+(info?'':'<button class="danger" data-action="restart">Reset entire trial</button>')+
+    '<button class="danger" data-action="stopPrompt">'+(info?'Stop workspace':'Stop trial')+'</button></div>');
 }
 function edit() {
   const s = data.draft.sections[selected];
@@ -419,7 +436,7 @@ function accept(result, force) {
   }
   if (same && !force && JSON.stringify(data)===JSON.stringify(result)) return;
   const mainChanged = !same || force || data.active.state!==result.active.state || data.updates?.length!==result.updates?.length ||
-    JSON.stringify(data.sources)!==JSON.stringify(result.sources);
+    JSON.stringify(data.sources)!==JSON.stringify(result.sources) || JSON.stringify(data.library)!==JSON.stringify(result.library);
   data = result;
   if (mainChanged) render(); else sidebar();
 }
@@ -449,7 +466,9 @@ async function load(action='view', extra={}, force=false) {
     if (write) $('#modal').close();
     if (result.stopped) {
       clearInterval(refreshTimer);
-      document.body.innerHTML='<main class="wrap"><h2>Local trial stopped</h2><p>Your temporary workspace is closed. You can close this tab.</p></main>';
+      document.body.innerHTML=data.library?
+        '<main class="wrap"><h2>Workspace stopped</h2><p>Your approved editions are on this computer. Reopen the same library and reload this page to continue.</p></main>':
+        '<main class="wrap"><h2>Local trial stopped</h2><p>Your temporary workspace is closed. You can close this tab.</p></main>';
       return;
     }
     if (!reviewer) {
@@ -459,6 +478,11 @@ async function load(action='view', extra={}, force=false) {
     if (force || write || !data) $('#error').hidden = true;
     accept(result, force || write);
     if (write) {
+      if (action==='backup') {
+        controls();
+        toast(result.library.backup?'Backup verified':'Backup failed. Check disk space and folder access.');
+        return;
+      }
       if (['inspect','release','rollback'].includes(action) && $('.current-guide')) {
         trialTabs?.postMessage('refresh');
         $('.current-guide').focus({preventScroll:true});
@@ -469,6 +493,8 @@ async function load(action='view', extra={}, force=false) {
         source:'Trial source updated',inspect:result.sources?.scenario==='observed'?'Test ended':'Test started in all trial tabs',
         release:result.sources?.scenario==='observed'?'Approved for this private trial':'Test approved. End the test to return to the original.',
         rollback:'Test ended. Original restored in all trial tabs.'};
+      if (result.library && action==='save') messages.save='Draft saved for this session. Approve to keep it.';
+      if (result.library && action==='approve') messages.approve='Approved and saved on this computer';
       toast(messages[action]);
     }
   } catch(e) {
@@ -542,7 +568,11 @@ document.addEventListener('click', e=>{
       return;
     case 'source': return load('source',{mode:id});
     case 'restart': return dialog('Reset the entire trial?','<p>This clears all local edits, requests, reviews and edition history for every issue in every tab of this trial. The published guides stay unchanged.</p>','reset','Reset entire trial');
-    case 'stopPrompt': return dialog('Stop this local trial?','<p>This closes the server for all trial tabs and discards temporary edits and reviews. Published guides stay unchanged.</p>','stop','Stop trial');
+    case 'stopPrompt': return data.library ?
+      dialog('Stop this workspace?','<p>All tabs will disconnect. Approved editions stay on this computer. Any active test ends. Pending requests, drafts and private notes will be discarded.</p>'+
+        (data.library.pending?'<p role="alert">Recent history is still unsaved.</p>':''),'stop','Stop workspace') :
+      dialog('Stop this local trial?','<p>This closes the server for all trial tabs and discards temporary edits and reviews. Published guides stay unchanged.</p>','stop','Stop trial');
+    case 'backup': return load('backup');
     case 'stop': return load('stop');
     case 'pause': case 'resume': case 'request': case 'reopen': case 'reset': return load(action);
     case 'follow':

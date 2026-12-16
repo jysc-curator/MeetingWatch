@@ -88,10 +88,10 @@ def proposal(report, original):
 class EditionReview:
     """One local issue. Trial holds its lock across source checks, edits and releases."""
 
-    def __init__(self, store, watch):
+    def __init__(self, store, watch, events=None):
         self.store = store
         self.watch = watch
-        self.events = []
+        self.events = list(events or [])
         self.report = []
         self.token = None
         self.candidate = None
@@ -105,7 +105,7 @@ class EditionReview:
                                 version=current["version"], summary=summary))
 
     def observe(self, report):
-        previous = self.store.read(ISSUE)
+        previous = self.events[-1] if not self.report and self.events else self.store.read(ISSUE)
         self.store.observe_batch(observations(report, self.watch.files))
         self.report = report
         self.token = secrets.token_hex(16)
@@ -165,9 +165,14 @@ class EditionReview:
                                                                      if "scenario" in r), "observed"))
         evidence = {BASE.format(r["found"]): self.watch.files[r["file"]] if r.get("scenario") == "motion"
                     else r.get("sha256") or self.watch.files[r["file"]] for r in self.report}
-        self.store.approve_replacement(ISSUE, current["version"], sections, checked,
-                                       now.date().isoformat(), change, evidence)
         self.record(current, edit["summary"])
+        try:
+            # Include the entry in the same library write as the new edition.
+            self.store.approve_replacement(ISSUE, current["version"], sections, checked,
+                                           now.date().isoformat(), change, evidence)
+        except Exception:
+            self.events.pop()
+            raise
         self.token = secrets.token_hex(16)
         self.candidate = None
 

@@ -64,6 +64,17 @@ def document(citation):
     return url._replace(query=query, fragment="").geturl()
 
 
+def section_versions(issue, template, observed):
+    """Keep each answer tied to its source bytes and the exact reviewed template."""
+    versions, evidence = {}, {}
+    for name, section in template["sections"].items():
+        docs = {url: observed[url] for url in map(document, section["sources"])}
+        evidence.update(docs)
+        versions[name] = None if None in docs.values() else fingerprint(
+            [issue, template["edition"], template["reviewed"], name, section, docs])
+    return versions, evidence
+
+
 @dataclass(frozen=True)
 class Ticket:
     issue: str
@@ -99,6 +110,7 @@ class Store:
     def __init__(self, path, clock=time.time):
         self.path = path
         self.clock = clock
+        self.on_approval = None
 
     @contextmanager
     def transaction(self, write=True):
@@ -143,13 +155,7 @@ class Store:
             raise ValueError("Unsupported public issue")
         template = json.loads(row["template"])
         observed = dict(db.execute("SELECT url,digest FROM sources"))
-        versions, evidence = {}, {}
-        for name, section in template["sections"].items():
-            docs = {url: observed[url] for url in map(document, section["sources"])}
-            evidence.update(docs)
-            # Definitions stay inside their jurisdiction, edition, review date and topic.
-            versions[name] = None if None in docs.values() else fingerprint(
-                [issue, template["edition"], template["reviewed"], name, section, docs])
+        versions, evidence = section_versions(issue, template, observed)
         return fingerprint([issue, versions]), versions, dict(template, evidence=evidence)
 
     def observe(self, citation, content):
@@ -226,6 +232,31 @@ class Store:
             editions = db.execute("SELECT reviewed,version FROM editions WHERE issue=? ORDER BY rowid", (issue,))
             return [dict(row) for rows in (originals, editions) for row in rows]
 
+    @staticmethod
+    def approved_rows(db):
+        """Export only published fields, never the working database or pending packets."""
+        def rows(query, fields):
+            for issue, version, reviewed, raw in db.execute(query):
+                packet = json.loads(raw)
+                yield dict(issue=issue, version=version, reviewed=reviewed,
+                           packet={key: packet[key] for key in fields})
+
+        common = ("sections", "section_reviews", "evidence")
+        return dict(guides=list(rows("SELECT issue,version,reviewed,packet FROM jobs "
+                                    "WHERE state='available' ORDER BY rowid", (*common, "stamps"))),
+                    editions=list(rows("SELECT issue,version,reviewed,packet FROM editions ORDER BY rowid",
+                                       (*common, "change"))))
+
+    def restore_approved(self, snapshot):
+        """Populate an empty session. Source observations and queue state always start fresh."""
+        with self.transaction() as db:
+            for name, sql in (
+                ("guides", "INSERT INTO jobs(issue,version,reviewed,packet,state) VALUES (?,?,?,?,'available')"),
+                ("editions", "INSERT INTO editions(issue,version,reviewed,packet) VALUES (?,?,?,?)"),
+            ):
+                for row in snapshot[name]:
+                    db.execute(sql, (row["issue"], row["version"], row["reviewed"], encode(row["packet"])))
+
     def archived(self, issue, version):
         """Read a specific approved edition separately, for the local review desk only."""
         with self.transaction(write=False) as db:
@@ -257,6 +288,8 @@ class Store:
             packet = dict(sections=combined, change=change, evidence=evidence,
                           section_reviews=dates | {name: reviewed for name in sections})
             db.execute("INSERT INTO editions VALUES (?,?,?,?)", (issue, version, reviewed, encode(packet)))
+            if self.on_approval:
+                self.on_approval(self.approved_rows(db))
 
     def request(self, issue):
         with self.transaction() as db:
@@ -367,6 +400,8 @@ class Store:
             packet.pop("revision")
             db.execute("UPDATE jobs SET state='available',reviewed=?,packet=? WHERE issue=? AND version=?",
                        (reviewed, encode(packet), issue, version))
+            if self.on_approval:
+                self.on_approval(self.approved_rows(db))
 
     def stats(self):
         with self.transaction(write=False) as db:

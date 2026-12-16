@@ -4,6 +4,8 @@
 
 ## Try the reader and reviewer screens
 
+Use the [private library](LOCAL_LIBRARY.md) on port 8770 to keep approvals across restarts. It checks the Salida files before serving readers and saves a second copy automatically. The walkthrough below uses the disposable workspace for practice.
+
 On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20trial.cmd) in the project’s scripts folder. Alternatively, run `python -m scripts.research_workbench --open` from the repository root with the project environment and Node available. The [studio](http://127.0.0.1:8765/studio) and [reader view](http://127.0.0.1:8765/) share one temporary database. The links only work on the computer running the trial. The existing [Research preview](https://jysc-curator.github.io/MeetingWatch/research/) is still the link to share with a friend.
 
 ### A two-minute walkthrough
@@ -74,4 +76,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · [Test local recovery across restarts](REPLACEMENT_REVIEW.md#next-milestone). Keep public requests off until recurring source checks, access controls, spending limits, service failure and rollback have been demonstrated.
+**Next step** · [Test request limits and free capacity privately](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until recurring source checks, access controls, spending limits, service failure and rollback have been demonstrated.

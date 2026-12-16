@@ -36,7 +36,11 @@ nav{margin-left:auto;gap:18px}
 .switch button{border:0;background:transparent;color:var(--quiet);padding:8px 16px}
 .switch button[aria-pressed=true]{background:white;color:var(--deep);box-shadow:0 1px 4px #18343524}
 #count{font-size:12px;background:var(--teal);color:white;min-width:20px;border-radius:12px}
-[data-action=settings]{padding:10px}
+nav [data-action=settings]{padding:10px}
+.storage{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;margin:12px 0;color:var(--quiet);font-size:13px}
+.storage button{background:transparent;border:0;padding:3px 0;font-size:13px;text-align:left}
+.storage button:hover{text-decoration:underline;text-underline-offset:3px}
+.storage.warning button{color:#993e29}
 .layout{display:grid;grid-template-columns:264px minmax(0,1fr);gap:42px;padding:34px 0 54px;align-items:start;min-height:85vh}
 .row{justify-content:space-between}
 aside{position:sticky;top:18px}

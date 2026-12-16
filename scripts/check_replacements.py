@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
@@ -159,22 +160,64 @@ def check(browser, base, width, screenshots):
     print(f"{width}px citation, changed decision, history and rollback passed", flush=True)
 
 
-def exercise(folder, screenshots=None):
+def check_recovery(browser, folder, library, width, screenshots):
+    for target, backup in [(library, None), (library.parent / "recovered", library / "backup.json")]:
+        with workbench(watch=folder, library=target, recover_from=backup) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            ctx = browser.new_context(viewport={"width": width, "height": 900})
+            try:
+                desk, reader = ctx.new_page(), ctx.new_page()
+                desk.goto(base + "/studio?issue=" + ISSUE + "&view=review")
+                reader.goto(base + "/?issue=" + ISSUE)
+                reader.locator(".intro").get_by_text(REVIEWED_SUMMARY, exact=True).wait_for()
+                assert not reader.locator(".library, .storage button").count()
+                desk.locator(".current-guide.ready").wait_for()
+                assert desk.inner_text(".private") == ("RECOVERY COPY" if backup else "PRIVATE LIBRARY")
+                assert "Backup verified" in desk.inner_text(".storage")
+                assert desk.locator(".library button").count() == 3
+                assert "Fictional decision" in desk.text_content(".library")
+                assert server.trial.store.stats()["attempts"] == 0
+                assert desk.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                desk.locator(".storage button").click()
+                assert not desk.locator('[data-action="restart"]').count()
+                assert "6 approved editions" in desk.inner_text("dialog")
+                desk.get_by_role("button", name="Check backup").click()
+                desk.locator("body[aria-busy=true]").wait_for(state="detached")
+                assert "Backup verified" in desk.inner_text("dialog")
+                assert desk.locator("dialog").evaluate("el => el.scrollWidth <= el.clientWidth+1")
+                if screenshots and backup:
+                    desk.screenshot(path=screenshots / f"backup-{width}.png")
+                desk.get_by_role("button", name="Stop workspace").click()
+                assert "Approved editions stay" in desk.inner_text("dialog")
+                desk.get_by_role("button", name="Stop workspace").click()
+                desk.get_by_role("heading", name="Workspace stopped").wait_for()
+            finally:
+                ctx.close()
+                server.shutdown()
+    print(f"{width}px reopened and restored from backup with zero new work", flush=True)
+
+
+def exercise(folder, screenshots=None, saved=False):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
         for width in (1366, 375, 320):
-            with workbench(watch=folder, restore_rental=True) as server:
-                Thread(target=server.serve_forever, daemon=True).start()
-                try:
-                    trial = server.trial
-                    stats = trial.store.stats()
-                    original = trial.store.read(ISSUE)
-                    check(browser, f"http://127.0.0.1:{server.server_port}", width, screenshots)
-                    assert trial.store.read(ISSUE) == original
-                    assert len(trial.store.history(ISSUE)) == 3
-                    assert trial.store.stats() == stats
-                finally:
-                    server.shutdown()
+            with TemporaryDirectory() as scratch:
+                library = Path(scratch) / "library" if saved else None
+                with workbench(watch=folder, restore_rental=True, library=library) as server:
+                    Thread(target=server.serve_forever, daemon=True).start()
+                    try:
+                        trial = server.trial
+                        stats = trial.store.stats()
+                        original = trial.store.read(ISSUE)
+                        check(browser, f"http://127.0.0.1:{server.server_port}", width, screenshots)
+                        assert trial.store.read(ISSUE) == original
+                        assert len(trial.store.history(ISSUE)) == 3
+                        assert trial.store.stats() == stats
+                    finally:
+                        server.shutdown()
+                if saved:
+                    check_recovery(browser, folder, library, width, screenshots)
         browser.close()
 
 
@@ -182,5 +225,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--saved", action="store_true", help="Exercise a temporary library and its recovery copy")
     args = parser.parse_args()
-    exercise(args.folder, args.screenshots)
+    exercise(args.folder, args.screenshots, args.saved)

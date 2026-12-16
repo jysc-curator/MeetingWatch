@@ -238,6 +238,8 @@ The [Phase 4.5 evaluation](docs/AUTOMATION_EVALUATION.md) compares the four revi
 
 Open [the private workspace](docs/PRIVATE_RESEARCH.md#try-the-reader-and-reviewer-screens) locally with `python -m scripts.research_workbench --open` or double-click [Open research trial.cmd](scripts/Open%20research%20trial.cmd) on Windows with the project environment installed. It serves the studio and reader screens on this computer only. Requests and edits use disposable data. Stop the server from **Trial controls**.
 
+To keep approved research, use the separate [private library](docs/LOCAL_LIBRARY.md) with a saved Salida capture. [Open saved research.cmd](scripts/Open%20saved%20research.cmd) starts it on port 8770. Approvals and history are saved automatically. [Recovery](docs/LOCAL_LIBRARY.md#recover-a-backup) opens a separate copy and leaves the original intact. Drafts and private notes remain temporary.
+
 Select **Short-term rental licenses** in the studio to read [Salida Ordinance 2026-22](docs/SALIDA_2026_22.md). The case study links to the official records and explains how to replay the request, return, corrections and approval in a separate session.
 
 The optional [source monitoring trial](docs/SOURCE_CHECKS.md) checks saved Salida PDFs automatically. Reviewers can compare two real agendas, try a simulated change to a motion and open an earlier approved copy. An explicit download command refreshes the records in a new local folder.
