@@ -1,7 +1,9 @@
 'use strict';
 
 const salidaMembers=['suzanne-fontana','aaron-stephens','wayles-martin','alisa-pappenfort','joey-rovinsky','shelley-schreiner'];
-const salidaFile=file=>'https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+file+',plainText=false)';
+const guidePortals=new Map([['co-city-salida','salidaco'],['co-city-pueblo','puebloco']]);
+const guideFile=(portal,file)=>'https://'+portal+'.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+file+',plainText=false)';
+const salidaFile=file=>guideFile('salidaco',file);
 
 // A definition stays with its source and jurisdiction. Only include it in a
 // guide that has checked its applicability to the decision under review.
@@ -20,15 +22,17 @@ function guideTerm(id) {
 // Match the reviewed record separately from the editorial text. A newly
 // indexed motion or a replacement document needs review before reuse.
 function reviewedEvent(item,step) {
+  const portal=guidePortals.get(item.area);
+  if (!portal) return;
   const row=item.events.find(({m})=>m.id===step.id);
   if (!row) return;
   const {m,hits}=row;
   if (m.area!==item.area || m.date!==step.date || m.status!=='Scheduled' || m.unconfirmed || m.draft) return;
-  if ((m.minutes||null)!==(step.file?salidaFile(step.file):null)) return;
-  if (step.event && m.source!=='https://salidaco.portal.civicclerk.com/event/'+step.event+'/overview/files') return;
+  if ((m.minutes||null)!==(step.file?guideFile(portal,step.file):null)) return;
+  if (step.event && m.source!=='https://'+portal+'.portal.civicclerk.com/event/'+step.event+'/overview/files') return;
   const agenda=hits.filter(e=>e.type==='agenda');
   if (step.agenda) {
-    if (m.agenda!==salidaFile(step.agenda) || agenda.length!==1) return;
+    if (m.agenda!==guideFile(portal,step.agenda) || agenda.length!==1) return;
     const text=plain(agenda[0].text);
     // A briefing can omit the number printed in front of the agenda item.
     const prefix=step.number+'. ';
@@ -45,6 +49,7 @@ function reviewedEvent(item,step) {
 }
 
 function reviewedGuide(item,index) {
+  if (item.area==='co-city-pueblo' && item.slug==='project-26-020' && typeof sewerGuide==='function') return sewerGuide(item);
   if (item.area!=='co-city-salida') return;
   if (item.slug==='ordinance-2026-18' && typeof zoningGuide==='function') return zoningGuide(item,index);
   if (item.slug==='ordinance-2026-28' && typeof housingGuide==='function') return housingGuide(item);

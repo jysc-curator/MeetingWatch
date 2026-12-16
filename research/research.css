@@ -326,6 +326,17 @@ th:first-child,td:first-child{text-align:left}
 .guide th,.guide td{padding:7px 4px}
 .guide thead{color:var(--quiet);font-size:13px}
 .guide tbody th{font-weight:500}
+.guide .ledger{font-variant-numeric:tabular-nums;line-height:1.4}
+.ledger tr>:last-child{text-align:right;white-space:nowrap}
+.ledger tbody th span{display:block;color:var(--quiet);font-size:13px}
+.ledger tfoot{background:#edf5f1;color:var(--ink);font-weight:700;border-top:2px solid var(--teal)}
+.ledger tfoot th{text-align:left}
+.funding-split{border:1px solid var(--line);border-radius:8px;padding:14px;font-variant-numeric:tabular-nums}
+.funding-split p{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:14px}
+.funding-split p+p{margin-top:5px}
+.funding-split span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:2px;background:#b36a27}
+.funding-split p+p span:before{background:var(--teal)}
+.funding-split svg{width:100%;height:14px;display:block;margin:9px 0 12px;border-radius:4px}
 .guide .source-links,.vote-context .source-links{gap:7px 16px}
 .vote-panel{border-radius:9px;background:#edf5f1;padding:17px 20px;font-size:14px;color:#344e4b}
 .vote-panel h3{font-size:17px;color:var(--ink);margin:0 0 10px}

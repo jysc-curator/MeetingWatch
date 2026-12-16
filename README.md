@@ -216,6 +216,20 @@ python -m scripts.draft_zoning 1364.pdf 1384.pdf 251.pdf
 
 Read the page references in the output. The rules cover this document layout. Compare the July packet's earlier map on p. 159 and the proposed update on p. 152 at Oak Street and Dreamers Circle. Verify both legends, the staff list on p. 146, the operative text on p. 149 and the [June consent vote](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1369,plainText=false)#page=1) visually. Check [Chapter 16](https://www.cityofsalida.com/media/20556#page=48), effective December 22, 2025, §§16-2-50(a) and 16-2-70(f). A map label by itself cannot establish new development rights. The draft stays local and never publishes votes or permit advice.
 
+#### Reproduce the spending draft
+
+The [Pueblo contract table](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020&guide=cost) and [funding table](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020&guide=funding) cover the same sewer work. Check them independently and never add the totals together. The [payment question](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020&guide=paid) requires evidence of disbursements.
+
+Save the [April packet](https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=6009,plainText=false)#page=632), [April minutes](https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=6102,plainText=false)#page=8) and [December packet](https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=7479,plainText=false)#page=25) under their file numbers. Run from the repository root.
+
+```console
+python -m scripts.draft_spending 6009.pdf 6102.pdf 7479.pdf
+```
+
+The offline script checks April Q1 and December M2 for project 26-020, account WW2608. It compares eight amounts in integer cents and stops on missing, ambiguous or conflicting evidence. Verify the source pages, the itemized estimate on p. 35 and the [December recording](https://pueblo.granicus.com/player/clip/1016?view_id=2&entrytime=1948) separately. Use the index at M2 (32:28) for the reading and O (38:27) for the group vote. Compare the draft to `research/spending.js`. The script does not publish, assign votes or infer payments.
+
+When December minutes appear, recheck the consent list, exclusions and final action. Update `tests/pueblo_26_020.json` and the expected record references alongside the review date. The preview withholds totals when either meeting changes and keeps any independently verified step. A new project meeting withholds the whole guide for review. The index cannot detect changes to files at unchanged URLs. Keep payment claims open until a project ledger, paid invoices or settlement records support them.
+
 ### Watchlists and votes
 
 Use **Save search** to follow a topic, jurisdiction or official. Existing matches are marked seen. A saved historical query can also alert on upcoming meetings. Date and document filters still apply. **Watchlist** lets readers open a search, view changes, pause alerts, mark matches seen or remove a search. Paused changes are skipped. The browser compares matched text and record status, so a new mention or a correction can trigger an alert. An alert alone does not establish an outcome.
@@ -235,6 +249,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-spending-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-spending-20261216) preserves all three Salida guides. Restore `research/`, `scripts/check_research.py` and `tests/issues.test.js` from this tag to withdraw the Pueblo spending guide. Run the tests and browser checks and deploy with `[no-paid-ai]`. A shared spending link still opens the project comparison. Keep the archive and existing watchlists intact.
 
 The [pre-zoning-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-zoning-20261216) preserves the housing and energy guides. Restore `research/`, `scripts/check_research.py` and `tests/issues.test.js` from it to withdraw the zoning preview. Run the tests and browser checks, then deploy with `[no-paid-ai]`. The offline scripts can remain in place. A shared zoning link still opens the issue, and existing watchlists and archive data stay intact.
 

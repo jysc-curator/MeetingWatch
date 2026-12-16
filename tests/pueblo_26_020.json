@@ -1,0 +1,39 @@
+{
+  "meetings": [
+    {
+      "id": "e7c31b498d70e074",
+      "city": "Pueblo",
+      "date": "2026-12-14",
+      "session": "Council Meeting",
+      "status": "Scheduled",
+      "source": "https://puebloco.portal.civicclerk.com/event/1680/overview/files",
+      "agenda": "https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=7478,plainText=false)",
+      "minutes": null,
+      "archive": null,
+      "agendaItems": [
+        "M1 A Resolution transferring funds in the amount of $100,000 from Project Account HUAN01, Street Resurfacing to Project Account HUAN06",
+        "M2 A Resolution transferring funds in the amount of $62,719.65 from WW1402 to WW2608, approving Contract Amendment No.1 in the amount of $77,050.00 to Tony J. Beltramo & Sons, Inc., for Project No. 26-020 (WW2608), 2026 Carl Sitter Parkway Sanitary Sewer Project, and authorizing the Purchasing Agent to execute the same",
+        "M3 A Resolution ratifying the award of an emergency construction contract in the amount of $76,011.42 to Russ Grading & Excavating LLC, A Colorado Limited Liability Company, for emergency storm sewer point repair at the intersection of St. Clair Avenue and Quillian Ave, Project No. 25-012 (SWAN03) and approving a change order in the amount of $2,182.52 for additional work and materials, and authorizing and approving the Purchasing Agent's execution of the same"
+      ],
+      "motions": [],
+      "area": "co-city-pueblo"
+    },
+    {
+      "id": "f286641069f43f15",
+      "city": "Pueblo",
+      "date": "2026-04-13",
+      "session": "Council Meeting",
+      "status": "Scheduled",
+      "source": "https://puebloco.portal.civicclerk.com/event/1492/overview/files",
+      "agenda": "https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=6008,plainText=false)",
+      "minutes": "https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=6102,plainText=false)",
+      "archive": null,
+      "agendaItems": [
+        "Q1 A Resolution transferring funds in the amount of $592,341.60 from the account of 525 41800 56901 – Projects to be Determined to account project WW2608; and awarding a construction contract in the amount of $493,618.60 to Tony J Beltramo & Sons, Inc., for Project No. 26-020 (WW2608) 2026 Carl Sitter Parkway Sanitary Sewer Project, setting forth $98,723.00 for contingencies, and authorizing the Purchasing Agent to execute the same",
+        "Q2 A Resolution authorizing payment from the council contingencies account in the 2026 general fund budget to Pueblo Latino Veterans Association in the amount of $2,500 to sponsor the Hispanic Heritage Exhibit at the El Pueblo History Museum and Sangre de Cristo Arts and Conference Center from September 15 - October 14, 2026"
+      ],
+      "motions": [],
+      "area": "co-city-pueblo"
+    }
+  ]
+}

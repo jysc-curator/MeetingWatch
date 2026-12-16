@@ -10,11 +10,11 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 2. Historical search and timelines | Live in Research | Trace mentions of an issue across meetings |
 | 3. Watchlists, votes and local expansion | Live in Research, with a voting pilot | Save searches, see changes and check named votes |
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
-| 4.5. Understanding local government | Energy, housing and zoning live in Research · spending next | Understand a decision, check the debate and look up an official’s recorded votes |
+| 4.5. Understanding local government | Three guides live · spending in release checks · automation review next | Understand a decision, check the debate and look up an official’s recorded votes |
 | 4.6. On-demand research and shared knowledge | Planned · no public requests yet | Request an explanation once and reuse the reviewed answer across readers |
 | 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
 
-**Next milestone** · [Pueblo sewer project 26-020](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020). Build a dated table of the original contract, contingency, budget transfers and amendment. Trace each amount to the proposal, council action or payment record. Check whether a later figure replaces an earlier one and count each dollar only once. Mark actual spending unconfirmed where payment evidence is missing. Test an offline draft and publish the reviewed guide in Research within the existing budget.
+**Next milestone** · Review automation across the four [Phase 4.5 examples](#phase-45--understanding-local-government). Test extraction on additional records that were not used to design the rules. Compare citations, omitted facts, corrections and review time. Decide what can be extracted reliably, what needs editorial review and when to withhold a claim. Continue using the existing budget and Research preview.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -111,11 +111,22 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 
 **Automation result** · The [local draft](../README.md#reproduce-the-zoning-draft) returned ten fields with page references. All ten matched this case, including the earlier map date, project size, proposed district and July motion result. The script uses this packet layout and has no independent accuracy estimate. The scanned June vote, map colors, boundaries, individual positions and legal effect still require review. Source retrieval and inspection took about five minutes of elapsed time, excluding writing and tests.
 
+### Pueblo spending pilot
+
+**Reader question** · Why did a [sewer contract](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020&guide=cost) grow by $161,442.65 when council transferred only $62,719.65 more? Pueblo had already reserved $98,723 for unexpected costs. The approved total is $655,061.25. [Actual payments](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020&guide=paid) remain unconfirmed.
+
+- [x] Verified the [April 13 award, Q1](https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=6102,plainText=false)#page=8). Resolution 16304 passed 6–1. The original $592,341.60 transfer covered the $493,618.60 contract and reserve.
+- [x] Traced the [October 29 change order](https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=7479,plainText=false)#page=26) of $84,392.65. The remaining $14,330.35 and the Otero Boulevard Extension transfer covered the [December amendment](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020&guide=funding) of $77,050.
+- [x] Verified the [December 14 reading of M2](https://pueblo.granicus.com/player/clip/1016?view_id=2&entrytime=1948) and [6–1 consent vote](https://pueblo.granicus.com/player/clip/1016?view_id=2&entrytime=2307) in the recording. A vote on the group does not establish any member's position on the sewer work alone.
+- [x] Tested both tables, one-cent errors, unrelated projects, revised evidence, shared links, the saved copy and [rollback](../README.md#research-rollback).
+- [ ] Check the [December minutes](https://puebloco.portal.civicclerk.com/event/1680/overview/files) when available. Look for the executed amendment, project ledger, paid invoices or settlement. The annual and monthly [Pueblo expense reports](https://puebloco.opengov.com/transparency) did not identify a payment under WW2608 or Sitter during review.
+
+**Automation result** · The [offline draft](../README.md#reproduce-the-spending-draft) recovered eight dollar amounts with page references. All eight matched the reviewed example to the cent. Both calculations reach the same total. These rules depend on the source layout. The recording, consent scope, scanned estimate and payment evidence still require review. Source retrieval and inspection took about seven minutes of elapsed time, excluding writing and tests.
+
 ### Following milestones
 
 | Order | Candidate | What to prove |
 | --- | --- | --- |
-| 3 · Spending | [Pueblo sewer project 26-020](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020) | Separate the contract, contingency, transfers and later amendment. Distinguish proposals, authorizations and documented payments. Check for double counting. |
 | 4 · Automation review | Energy, housing, zoning and spending | Compare drafts with all four reviewed guides. Classify each field as safe to extract, needing review or unsupported. Measure corrections, missing citations, review time and use of free resources. |
 
 For each example, check dates, amounts, parties, motion type, outcome and attribution against the original sources. Keep disputed interpretations and speaker attribution under review. Withhold unsupported claims and never infer motives from a vote. A successful pilot allows testing on more examples before broader publication.

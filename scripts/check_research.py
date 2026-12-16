@@ -47,7 +47,7 @@ def check(browser, width):
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
         if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "housing.js",
-                        "zoning.js", "research.css", "range.svg", "index.html"}:
+                        "zoning.js", "spending.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
@@ -121,6 +121,7 @@ def check(browser, width):
     check_explanation(page, payload)
     check_housing(page, payload)
     check_zoning(page, payload)
+    check_spending(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
@@ -357,6 +358,43 @@ def check_zoning(page, payload):
     page.wait_for_selector(".event")
     assert "Museum Day" in page.inner_text(".issue-history")
     assert not page.locator(".guide").count()
+
+
+def check_spending(page, payload):
+    rows = json.loads((ROOT.parent / "tests/pueblo_26_020.json").read_text(encoding="utf-8"))["meetings"]
+    payload["meetings"].extend(rows)
+    payload["areas"]["co-city-pueblo"] = dict(city="Pueblo", state="CO", kind="city")
+    page.goto(SITE)
+    page.click("#spending-example")
+    page.wait_for_selector('[data-topic="cost"][open]')
+    page.wait_for_url("**&guide=cost")
+    cost = page.url
+    assert page.locator('[data-topic="cost"] .ledger tbody tr').count() == 3
+    assert page.locator('[data-topic="funding"] .ledger tbody tr').count() == 2
+    assert page.inner_text('[data-topic="cost"] .ledger tfoot td') == "$655,061.25"
+    assert "Actual payments remain unconfirmed" in page.inner_text(".issue-hero")
+    assert "25-012" not in page.inner_text(".issue-history")
+    assert page.locator(".vote-step").count() == 2
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for topic in ("decision", "award", "work", "paid", "funding"):
+        page.locator(f'[data-topic="{topic}"] summary').press("Enter")
+        page.wait_for_url("**&guide="+topic)
+        assert page.locator(".guide details[open]").count() == 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.reload()
+    page.wait_for_selector(".funding-split")
+    assert page.inner_text('[data-topic="funding"] .ledger tfoot td') == "$655,061.25"
+    assert page.locator(".funding-split p b").all_inner_texts() == ["$14,330.35", "$62,719.65"]
+    page.goto(cost.split("&guide=")[0])
+    page.wait_for_selector(".comparison")
+    assert not page.locator(".guide details[open]").count()
+    rows[0]["minutes"] = "https://example.org/new-december-minutes"
+    page.goto(cost)
+    page.wait_for_selector(".guide")
+    assert "linked section is unavailable" in page.inner_text(".guide")
+    assert "655,061" not in page.text_content("#issue-view")
+    assert "Approved 6–1" in page.inner_text(".vote-panel")
+    assert page.locator(".comparison").count() == 1
 
 
 if __name__ == "__main__":

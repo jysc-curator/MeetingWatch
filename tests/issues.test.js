@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal});
-  for (const file of ['explainers','housing','zoning','issues','watchlist','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -168,6 +168,62 @@ test('a changed background report only removes the historical claim',()=>{
   assert.ok(!g.topics.some(t=>t.id==='homes'));
   const updated=zoning((m,n,o)=>o.agendaItems[0]+=' Revised').get(zone).guide;
   assert.doesNotMatch(updated.topics.find(t=>t.id==='homes').body,/data-issue=/);
+});
+
+const sewer=pueblo+'/project-26-020';
+function spending(edit=()=>{}) {
+  const e=setup();
+  e.fixture=structuredClone(require('./pueblo_26_020.json'));
+  edit(e.fixture.meetings);
+  return vm.runInContext(`
+    areas={'co-city-pueblo':{city:'Pueblo',kind:'city'}};
+    meetings=fixture.meetings.map(m=>makeIndex(m,false));
+    issueIndex=buildIssues(meetings);
+    current={guide:'cost'};
+    issueIndex`,e);
+}
+test('the contract and funding must reconcile to the penny',()=>{
+  const e=setup();
+  const cents={contract:49361860,reserve:9872300,allocation:59234160,change:8439265,
+    left:1433035,amendment:7705000,transfer:6271965,total:65506125};
+  assert.equal(e.sewerBalance(cents),true);
+  for (const [key,value] of Object.entries(cents)) {
+    assert.equal(e.sewerBalance({...cents,[key]:value+1}),false,key);
+  }
+  assert.equal(e.sewerBalance({...cents,total:cents.total+cents.transfer}),false);
+  assert.equal(e.sewerBalance({...cents,total:cents.total+cents.reserve}),false);
+});
+test('Pueblo labels the separate award, group vote, two increases and unknown payments',()=>{
+  const index=spending();
+  const g=index.get(sewer).guide;
+  assert.equal(index.get(pueblo+'/project-25-012').guide,undefined);
+  assert.equal(g.steps[0].result,'Approved 6–1');
+  assert.equal(g.steps[1].result,'Group approved 6–1');
+  assert.equal(g.members.length,0);
+  assert.match(g.summary,/655,061\.25.*62,719\.65.*payments remain unconfirmed/);
+  const topic=id=>g.topics.find(t=>t.id===id).body;
+  for (const n of ['493,618.60','84,392.65','77,050.00','161,442.65','32.7%','10.6%']) assert.ok(topic('cost').includes(n));
+  for (const n of ['592,341.60','98,723.00','14,330.35','62,719.65','655,061.25']) assert.ok(topic('funding').includes(n));
+  assert.match(topic('decision'),/fileId=6102,plainText=false\)#page=8/);
+  assert.match(topic('decision'),/clip\/1016.*entrytime=1948.*entrytime=2307/);
+  assert.equal(spending(([m])=>m.agendaItems[0]+=' Updated').get(sewer).guide.steps.length,2);
+});
+test('revisit the project when a reviewed source changes, without exposing stale totals',()=>{
+  for (const edit of [
+    rows=>rows.shift(), ([m])=>m.minutes='https://example.org/new',
+    ([m])=>m.agendaItems[1]=m.agendaItems[1].replace('62,719.65','62,719.66'),
+    ([m])=>m.source=m.source.replace('puebloco','salidaco'),
+    ([m])=>m.motions.push([2,'Project No. 26-020 motion failed']),
+    ([,m])=>m.minutes=null, ([,m])=>m.agenda=m.agenda.replace('puebloco','salidaco')
+  ]) {
+    const g=spending(edit).get(sewer).guide;
+    assert.equal(g.steps.length,1,String(edit));
+    assert.doesNotMatch(JSON.stringify(g),/655,061|161,442|32\.7%|10\.6%|14,330/);
+    if (g.steps[0].date==='2026-04-13') assert.doesNotMatch(JSON.stringify(g),/Group approved|77,050|62,719|clip\/1016/);
+    else assert.doesNotMatch(JSON.stringify(g),/493,618|16304|Councilor Gomez/);
+  }
+  assert.equal(spending(rows=>rows.push({...rows[0],id:'eeeeeeeeeeeeeeee'})).get(sewer).guide,undefined);
+  assert.equal(spending(rows=>rows.forEach(m=>m.draft=true)).get(sewer).guide,undefined);
 });
 
 test('scope each number to its document type and local format',()=>{
