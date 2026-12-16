@@ -244,7 +244,7 @@ In Reviewer, choose **Trial controls → Request limits** to check [local cost p
 
 Select **Short-term rental licenses** in the studio to read [Salida Ordinance 2026-22](docs/SALIDA_2026_22.md). The case study links to the official records and explains how to replay the request, return, corrections and approval in a separate session.
 
-The optional [source monitoring trial](docs/SOURCE_CHECKS.md) checks saved Salida PDFs automatically. Reviewers can compare two real agendas, try a simulated change to a motion and open an earlier approved copy. An explicit download command refreshes the records in a new local folder.
+The saved workspace [checks Salida’s two official meetings](docs/SOURCE_CHECKS.md#automatic-city-checks) for Ordinance 2026-22 once a day while running. It flags new attachments, compares all six PDF hashes and withholds answers that need verification. The temporary trial still supports local practice with two agendas, a fictional motion change and the original approved copy.
 
 The [replacement review walkthrough](docs/REPLACEMENT_REVIEW.md) covers citation updates, revised explanations, reader history and rollback. [Check which guide is active](docs/REPLACEMENT_REVIEW.md#how-to-tell-which-guide-is-active) before starting a practice scenario. **End test & restore original** returns the trial to verified records. Approved copies remain available until the trial stops or resets.
 

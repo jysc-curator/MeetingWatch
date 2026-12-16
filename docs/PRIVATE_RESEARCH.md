@@ -21,7 +21,7 @@ On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20
 
 **Privacy boundary** · The [server](../scripts/research_workbench.py) listens only on 127.0.0.1. The reader page receives approved sections and status. The studio simulates both roles for one trusted operator. Anyone with local access to the studio can review or reset the trial. Keep it on the local machine. Real reviewer authentication and public hosting remain open work.
 
-**Evidence boundary** · The zoning example deliberately removes figures from a local excerpt. The check for those figures applies only to this exercise. Reviewers check the meaning of the text. The other examples use saved guide templates. Editing changes headings and ordinary paragraphs while preserving tables, diagrams, citations and vote data. No live monitoring or paid generation runs in the background.
+**Evidence boundary** · The zoning example deliberately removes figures from a local excerpt. The check for those figures applies only to this exercise. Reviewers check the meaning of the text. The other examples use saved guide templates. Editing changes headings and ordinary paragraphs while preserving tables, diagrams, citations and vote data. The disposable trial runs offline. The saved launcher also enables a daily [check of Salida’s public records](SOURCE_CHECKS.md#automatic-city-checks). Neither uses paid generation.
 
 ### Salida Ordinance 2026-22
 
@@ -76,4 +76,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · [Test bounded checks for new official documents](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until recurring source checks, access controls, real free capacity, service failure and rollback have been demonstrated.
+**Next step** · [Test reviewer access privately](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until access controls, real free capacity, service failure and rollback have been demonstrated.

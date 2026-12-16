@@ -127,6 +127,9 @@ class Watch:
         if not found:
             return dict(status="unavailable", reason="Missing or ambiguous calendar entry")
         raw = read_file(self.folder / f"{found}.pdf")
+        return self.check_bytes(file, found, raw)
+
+    def check_bytes(self, file, found, raw):
         if not raw or not raw.startswith(b"%PDF-"):
             return dict(status="unavailable", reason="PDF missing or unreadable")
         checksum = digest(raw)
@@ -169,6 +172,9 @@ class Watch:
             for role, file in zip(ROLES, files, strict=True):
                 found = ids[file]
                 report.append(dict(file=file, found=found, label=f"{day} · {role}", **self.check(file, found)))
+        return self.apply_scenario(report, mode)
+
+    def apply_scenario(self, report, mode):
         if mode != "observed" and all(r["status"] == "verified" for r in report):
             if mode == "earlier":
                 report[3].update(found=1402, **self.check(1413, 1402))

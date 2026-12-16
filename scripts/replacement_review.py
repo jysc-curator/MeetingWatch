@@ -106,6 +106,10 @@ class EditionReview:
 
     def observe(self, report):
         previous = self.events[-1] if not self.report and self.events else self.store.read(ISSUE)
+        # A routine verification is not a new edition or a reviewer rollback.
+        if self.report and all(r.get("reason") in ("Checking city documents", "A new city check is due")
+                               for r in self.report):
+            previous = self.events[-1] if self.events else self.original() or previous
         self.store.observe_batch(observations(report, self.watch.files))
         self.report = report
         self.token = secrets.token_hex(16)

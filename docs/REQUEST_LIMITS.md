@@ -50,4 +50,4 @@ python -m scripts.check_request_limits
 
 ## Before public requests
 
-Keep the pilot private until real free capacity can be verified and reserved safely across workers. Test aggregate traffic limits ahead of the public service, reviewer authentication and an outage with the paid path disabled. Static pages and status reads share the connection limits and are exempt from the eight-submission limit. The next private evidence test will check for newer official documents within a strict download budget.
+Keep the pilot private until real free capacity can be verified and reserved safely across workers. Test aggregate traffic limits ahead of the public service, reviewer authentication and an outage with the paid path disabled. Static pages and status reads share the connection limits and are exempt from the eight-submission limit. The [automatic Salida check](SOURCE_CHECKS.md#automatic-city-checks) uses a separate download limit and no preparation attempts.

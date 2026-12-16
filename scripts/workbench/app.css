@@ -113,6 +113,14 @@ aside h2{font-size:24px}
 .inventory{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:14px;margin-bottom:8px;gap:2px 8px}
 .monitor [data-action=archive]{margin-top:10px}
 .monitor button.primary{margin-top:12px}
+.city-check{background:#f2f7f4;border-radius:8px;padding:14px 16px;margin:14px 0;font-size:14px}
+.city-check h3{font-size:16px}
+.city-check p,.city-check dt{color:var(--quiet)}
+.city-check dl{display:flex;flex-wrap:wrap;gap:10px 24px;margin:14px 0 6px}
+.city-check dt{font-size:12px}
+.city-check dd{margin:2px 0;font-weight:600}
+.city-check .inspection{margin:12px 0 0;overflow-wrap:anywhere}
+.current-guide small{display:block;margin-top:5px}
 .timeline{margin-top:16px;border:1px solid var(--line);border-radius:10px;background:white;padding:0 16px}
 .timeline summary{padding:12px 0;font-size:15px;color:var(--teal)}
 .timeline details+details{border-top:1px solid var(--line)}

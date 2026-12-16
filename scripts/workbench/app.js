@@ -16,7 +16,13 @@ try { following = new Set(JSON.parse(localStorage.getItem('trial-following') || 
 const states = {available:'Available', unrequested:'On request', queued:'Queued', working:'Preparing',
   review:'In review', returned:'Needs changes', paused:'Paused', insufficient_evidence:'Source missing', exhausted:'On hold',
   source_review:'Check sources'};
-const label = a => a.testing ? 'Test active' : a.updated ? 'Updated' : a.partial && a.state === 'unrequested' ? 'Update needed' : states[a.state];
+function label(a) {
+  if (a.checking) return 'Checking city';
+  if (a.verificationHold) return 'Verification on hold';
+  if (a.testing) return 'Test active';
+  if (a.updated) return 'Updated';
+  return a.partial && a.state==='unrequested' ? 'Update needed' : states[a.state];
+}
 const status = a => '<span class="status '+a.state+(a.testing?' practice-status':'')+'">'+label(a)+'</span>';
 function meta(a) {
   const [area,type] = a.key.split('/');
@@ -80,7 +86,7 @@ const holds = {
 function progress(a) {
   if (a.state==='available') return '';
   if (issue===rental && data.sources?.count) {
-    if (reviewer) return '';
+    if (reviewer || data.sources.city?.problem) return '';
     const n = Object.keys(a.sections).length;
     const reason = a.state==='source_review' ? 'A meeting document changed' : 'A meeting document could not be verified';
     return '<div class="banner"><div class="message">'+icon('change')+'<div><strong>'+reason+'</strong><p>'+
@@ -252,12 +258,16 @@ const tests = {
   missing:['Missing minutes','See what happens when the final vote cannot be verified. No approval is possible.']
 };
 function currentGuide(a) {
-  const {scenario,count} = data.sources;
+  const {scenario,count,city} = data.sources;
   const test = tests[scenario];
   const original = !count && a.state==='available';
   const restored = original && data.updates?.[0]?.version===a.version;
   let title, detail, control='';
-  if (test) {
+  if (city?.problem) {
+    title=city.checking?'Checking Salida’s records':'City verification on hold';
+    detail=city.checking?'Checking two council meetings and six documents. This page will update automatically.':
+      'We couldn’t verify the city records. The approved copy is preserved. Current answers are on hold.';
+  } else if (test) {
     title='Test active · '+test[0];
     detail=a.change ? 'This approved test edition is showing in all tabs of this trial.' :
       scenario==='missing' ? 'The guide is on hold in all tabs for this missing-file exercise.' :
@@ -272,12 +282,18 @@ function currentGuide(a) {
     title='Updated guide active';
     detail=a.change.summary;
   } else {
-    title=count?'Saved sources need attention':'Original guide awaiting approval';
-    detail=count?'Check the saved documents before starting a test.':'Tests are available after the guide is approved.';
+    title=count?(city?'Documents need review':'Saved sources need attention'):'Original guide awaiting approval';
+    detail=count?(city?'Answers that rely on changed or unverified records are on hold.':
+      'Check the saved documents before starting a test.'):'Tests are available after the guide is approved.';
   }
+  const date = city && !test ? (city.problem || (count && !a.change) ?
+    (city.lastMatch?'Last full match with the original · '+stamp(city.lastMatch):'') :
+    'Checked with Salida · '+stamp(city.last)) : '';
+  const note = city && !reviewer ? [date,city.enabled?'':'Automatic checks off',
+    city.problem && city.next?'Next attempt · '+stamp(city.next):''].filter(Boolean).join(' · ') : '';
   return '<section class="current-guide '+(test?'testing':original || a.change?'ready':'waiting')+
     '" tabindex="-1" aria-label="Current guide"><div class="guide-description" role="status">'+icon(test?'flask':original || a.change?'check':'file')+
-    '<div><h2>'+esc(title)+'</h2><p>'+esc(detail)+'</p></div></div>'+control+'</section>';
+    '<div><h2>'+esc(title)+'</h2><p>'+esc(detail)+'</p>'+(note?'<small>'+esc(note)+'</small>':'')+'</div></div>'+control+'</section>';
 }
 function scenarioDialog() {
   const options = Object.entries(tests).map(([id,[name,description]])=>{
@@ -294,8 +310,24 @@ function scenarioDialog() {
   $('#modal').dataset.startToken=data.sources.token;
   $('#modal [data-action=inspect]').disabled=true;
 }
+function cityPanel(city) {
+  if (!city) return '';
+  const link=(event,day)=>'<a href="https://salidaco.portal.civicclerk.com/event/'+event+
+    '/overview/files" target="_blank" rel="noopener noreferrer">'+day+' meeting '+icon('external')+'</a>';
+  const notices=(city.notices || []).map(n=>'<div class="inspection"><b>Attachment needs review</b><p>'+
+    esc(n.day)+' · '+esc(n.kind)+(n.file?' · File '+n.file:'')+'</p>'+
+    (n.file?'<a target="_blank" rel="noopener noreferrer" href="https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+
+      n.file+',plainText=false)">Open city file '+icon('external')+'</a>':'')+'</div>').join('');
+  const item=(label,time)=>time?'<div><dt>'+label+'</dt><dd>'+stamp(time)+'</dd></div>':'';
+  return '<section class="city-check"><h3>City records · Salida</h3><p>'+
+    (!city.enabled?'Automatic checks are off. ':city.checking?'Checking the city now. ':'Automatic checks run while this workspace is open. ')+
+    (city.problem && !city.checking?esc(city.problem)+'.':'')+'</p>'+
+    '<dl>'+item('Last attempt',city.last)+item('Last match with original',city.lastMatch)+
+    item('Next check',city.checking?null:city.next)+'</dl>'+
+    '<div class="citations">'+link(642,'Aug 4')+link(643,'Sep 1')+'</div>'+notices+'</section>';
+}
 function sourcePanel(a) {
-  const {scenario,count,report} = data.sources;
+  const {scenario,count,report,city} = data.sources;
   const approved = !!a.change, testing = scenario!=='observed';
   const affected = a.withheld.map(k=>({overview:'Overview',residency:'Proof of residency',nights:'Minimum nights',
     context:'Staff reasoning',readings:'Two readings'})[k]);
@@ -303,12 +335,12 @@ function sourcePanel(a) {
     '<p>Try a change without affecting the public site.</p></div><button data-action="scenarios">'+
     icon('flask')+'Choose a test</button></section>' : '';
   return '<section class="monitor"><div class="row"><h2>'+(testing?'Test review':'Source review')+'</h2><b>'+
-    (approved?(testing?'Test approved':'Replacement approved'):(report.length-count)+' of '+report.length+' verified')+
-    '</b></div><p class="muted">'+(approved?esc(a.change.summary):count?
-      (data.replacement?'Check the evidence below before approving the revised guide.':'Approval is on hold until the source is available.'):
+    (city?.checking?'Checking…':approved?(testing?'Test approved':'Replacement approved'):(report.length-count)+' of '+report.length+' verified')+
+    '</b></div>'+cityPanel(city)+'<p class="muted">'+(city?.checking?'':approved?esc(a.change.summary):count?
+      (data.replacement?'Check the evidence below before approving the revised guide.':'Approval is on hold until the records can be verified.'):
       'Saved files are checked every 10 seconds. No changes need review.')+'</p>'+
     (approved ? '' :
-      count ? report.filter(row=>row.status!=='verified').map(sourceAlert).join('')+
+      count ? (city?.problem?'':report.filter(row=>row.status!=='verified').map(sourceAlert).join(''))+
       '<p><b>On hold</b> · '+affected.join(' · ')+'</p>'+
       (data.replacement?'<button class="primary" data-action="replacement">'+
         (data.replacement.kind==='citation'?'Review citation update':'Review revised explanation')+icon('arrow')+'</button>' : '')+
