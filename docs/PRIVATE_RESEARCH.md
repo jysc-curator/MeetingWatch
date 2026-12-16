@@ -21,6 +21,12 @@ On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20
 
 **Evidence boundary** · The zoning example deliberately removes figures from a local excerpt. The check for those figures applies only to this exercise. Reviewers check the meaning of the text. The other examples use saved guide templates. Editing changes headings and ordinary paragraphs while preserving tables, diagrams, citations and vote data. No live monitoring or paid generation runs in the background.
 
+### Salida Ordinance 2026-22
+
+Choose **Short-term rental licenses** to see the [first new guide reviewed in the studio](SALIDA_2026_22.md). Expand **Read the motion and roll calls** to compare August 4 with September 1. Four questions explain what changed for applicants, the conflicting night counts, staff’s reasoning and the two votes. The guide uses six official documents.
+
+A fresh launch includes the checked version. **Reset trial** clears all temporary work on that server and puts the rental guide back on request. To preserve a session, [replay on a separate port](SALIDA_2026_22.md#repeat-the-review). The reviewer must edit the opening, confirm both amendment outcomes and check every section after the last edit. The studio does not verify the meaning of edited prose automatically.
+
 ## What would a reader see?
 
 Eight readers ask about the same ordinance. The first request creates one job. The other seven share its status. A worker assembles a draft from existing material and a reviewer checks the evidence. Only after sign-off can everyone read that version. A later reader gets the approved guide even when the work allowance is zero.
@@ -46,7 +52,7 @@ The initial counter reads 65 requests including the opening pause. Two more requ
 ## How the trial works
 
 - The [fixture adapter](../scripts/reviewed_guides.js) runs the existing preview code against saved public records. It retains source pages, timestamps and the council actions supporting each answer. The overview depends on all sections.
-- The [local store](../scripts/private_research.py) accepts only the four supported issue keys. Its version includes jurisdiction, issue type and number, edition, review date, section content and source fingerprints. Definitions stay with their section. Separate reviews retain their dates. A matching URL alone is insufficient.
+- The [local store](../scripts/private_research.py) accepts only issue keys in its catalog. The original simulation has four guides. The studio adds the rental case as a fifth. Each version includes jurisdiction, issue type and number, edition, review date, section content and source fingerprints. Definitions stay with their section. Separate reviews retain their dates. A matching URL alone is insufficient.
 - A worker can prepare a review packet. Approval is a separate local operation tied to the current version and every affected section. Source changes supersede pending work. The trial stores aggregate counters and issue-level work records without reader identities or search text.
 - The 28 underlying sources include ten PDFs with hashes from the [earlier evaluation](AUTOMATION_EVALUATION.md). The remaining 18 use simulated versions. The optional PDF run compares actual file bytes with the recorded hash, changes a copy in memory and restores the original. The default run substitutes simulated bytes for that file too.
 
@@ -64,4 +70,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · Test one new issue privately, from source selection to a reviewed explanation. Salida Ordinance 2026-22 offers a useful test because the [approved motion](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1419,plainText=false)#page=2) retained one amendment and removed another. Check that distinction, the source pages and actual review time. Keep public requests off until live source checks, access controls, spending limits, service failure and rollback have been demonstrated.
+**Next step** · Compare the [two September agenda files](SALIDA_2026_22.md#what-needs-another-test) for this ordinance. Test the effect of a changed motion on the guide and its prior review. Keep public requests off until live source checks, access controls, spending limits, service failure and rollback have been demonstrated.

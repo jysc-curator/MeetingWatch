@@ -14,6 +14,7 @@ import threading
 from urllib.parse import urlsplit
 
 from .private_research import Store, encode, paragraphs
+from . import rental_guide as rental
 from .simulate_research import HISTORY, ROOT, ZONING, fixtures
 
 
@@ -23,6 +24,7 @@ FILES = {"/app.js": (ASSETS / "app.js", "text/javascript"),
          "/range.svg": (ROOT / "research/range.svg", "image/svg+xml")}
 LABELS = {
     ZONING: ("Zoning at 505 Oak Street", "map"),
+    rental.ISSUE: (rental.TITLE, "key"),
     "co-city-salida/ordinance-2026-28": ("First & D housing", "home"),
     "co-city-salida/ordinance-2026-23": ("Building energy rules", "bolt"),
     "co-city-pueblo/project-26-020": ("Carl Sitter Parkway sewer", "water"),
@@ -47,26 +49,31 @@ def source_bytes(mode):
 
 
 class Trial:
-    """The only inputs are the four fixtures, scenario settings and local review actions."""
+    """Local fixtures, the Salida case, scenario settings and local review actions."""
 
-    def __init__(self, directory):
+    def __init__(self, directory, *, restore_rental=False):
         self.directory = Path(directory)
         self.catalog, self.baselines = fixtures()
+        self.catalog[rental.ISSUE], pins = rental.build()
+        self.baselines.update(pins)
         self.baselines[HISTORY] = sha256(source_bytes("original")).hexdigest()
         self.lock = threading.RLock()
         self.wake = threading.Event()
         self.stop = threading.Event()
-        self.reset()
+        self.reset(restore_rental=restore_rental)
 
-    def reset(self):
+    def reset(self, *, restore_rental=False):
         self.run = secrets.token_hex(8)
         self.store = Store(self.directory / (self.run + ".sqlite"))
-        self.store.initialize(self.catalog, self.baselines)
-        self.store.capacity(3)
+        catalog = self.catalog.copy()
+        if restore_rental:
+            catalog[rental.ISSUE] = rental.reviewed_copy(catalog[rental.ISSUE])
+        self.store.initialize(catalog, self.baselines)
+        self.store.capacity(4 if restore_rental else 3)
         for issue in LABELS:
-            if issue.endswith("2026-28"):
+            if (issue == rental.ISSUE and not restore_rental) or issue.endswith("2026-28"):
                 continue
-            guide = self.catalog[issue]
+            guide = catalog[issue]
             version = self.store.request(issue)["version"]
             self.store.finish(self.store.claim())
             self.store.approve(issue, version, guide["sections"], guide["reviewed"])
@@ -100,7 +107,7 @@ class Trial:
     def view(self, issue, desk=False):
         with self.lock:
             if issue not in LABELS:
-                raise ValueError("Choose one of the four trial issues.")
+                raise ValueError("Choose a supported trial issue.")
             store = self.store
             stats = store.stats()
             rows = []
@@ -127,6 +134,11 @@ class Trial:
                     if issue == ZONING and self.mode == "revised":
                         result["change"] = dict(before=PASSAGES["original"], after=PASSAGES["revised"],
                                                 url=HISTORY + "#page=205", suggestion=SUGGESTION)
+                    if issue == rental.ISSUE:
+                        result["motion"] = dict(quote=pending["overview"]["motion"],
+                                                suggestion=dict(title=rental.TITLE, lines=[rental.REVIEWED_SUMMARY]),
+                                                needsEdit=pending["overview"]["body"] ==
+                                                self.catalog[issue]["sections"]["overview"]["body"])
             return result
 
     def action(self, data, desk=False):
@@ -165,6 +177,12 @@ class Trial:
                             text = " ".join([draft[name]["title"], *paragraphs(name, draft[name])])
                             if re.search(r"(?<![\w-])(?:44|18)\b", text):
                                 raise ValueError("Remove the unsupported home and lot counts before approval.")
+                    if issue == rental.ISSUE:
+                        overview = store.for_review(issue, version)["sections"]["overview"]
+                        if overview["body"] == self.catalog[issue]["sections"]["overview"]["body"]:
+                            raise ValueError("Edit the overview to explain which amendment survived the vote.")
+                        if data.get("outcomes") != [row["result"] for row in overview["amendments"]]:
+                            raise ValueError("Compare both outcomes with the September motion on page 2.")
                     store.approve(issue, version, checked, date.today().isoformat(), revision=revision)
                 else:
                     store.edit(issue, version, revision, action, name=data.get("name"), title=data.get("title"),
@@ -241,11 +259,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def workbench(port=0):
+def workbench(port=0, *, restore_rental=False):
     with TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
         with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
             server.key = secrets.token_hex(24)
-            server.trial = Trial(folder)
+            server.trial = Trial(folder, restore_rental=restore_rental)
             worker = threading.Thread(target=server.trial.worker, daemon=True)
             worker.start()
             try:
@@ -261,7 +279,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open", action="store_true", help="Open the local studio in your default browser")
     args = parser.parse_args()
-    with workbench(args.port) as server:
+    with workbench(args.port, restore_rental=True) as server:
         print(f"Private workspace  http://127.0.0.1:{server.server_port}/studio", flush=True)
         print(f"Reader view        http://127.0.0.1:{server.server_port}/", flush=True)
         if args.open:

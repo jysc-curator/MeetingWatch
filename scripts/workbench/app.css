@@ -94,6 +94,18 @@ figcaption b,.votes strong{display:block}
 .zone-compare svg{display:block;width:100%;max-height:200px;background:#e9eeeb;border:1px solid var(--line);border-radius:7px}
 .intro,.draft,.evidence{padding:22px}
 .intro .row,.draft h3{margin-bottom:12px}
+.dispositions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:12px;margin:15px 0}
+.dispositions>div{padding:14px 16px;background:var(--mist);border-radius:8px;border-left:4px solid #357e68}
+.dispositions>div+div{background:#faf0e3;border-color:#b87332}
+.dispositions b{display:block;font-size:16px}
+.dispositions span{font-size:14px;font-weight:650;color:var(--teal)}
+.dispositions>div+div span{color:#8d481a}
+.record{border-top:1px solid var(--line)}
+.record summary{font-size:15px;color:var(--teal);padding:12px 0}
+.record blockquote{margin:0 0 10px;padding-left:14px;border-left:3px solid var(--teal)}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:14px}
+legend{font-weight:650}
+fieldset label{display:block;font-size:14px;margin-bottom:10px}
 .votes>div,.funding-split{border:1px solid var(--line);border-radius:8px;padding:13px;margin-bottom:6px}
 .funding-split p{display:flex;justify-content:space-between;gap:10px;font-size:14px}
 table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;margin:15px 0}

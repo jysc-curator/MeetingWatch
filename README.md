@@ -238,6 +238,8 @@ The [Phase 4.5 evaluation](docs/AUTOMATION_EVALUATION.md) compares the four revi
 
 Open [the private workspace](docs/PRIVATE_RESEARCH.md#try-the-reader-and-reviewer-screens) locally with `python -m scripts.research_workbench --open` or double-click [Open research trial.cmd](scripts/Open%20research%20trial.cmd) on Windows with the project environment installed. It serves the studio and reader screens on this computer only. Requests and edits use disposable data. Stop the server from **Trial controls**.
 
+Select **Short-term rental licenses** in the studio to read [Salida Ordinance 2026-22](docs/SALIDA_2026_22.md). The case study links to the official records and explains how to replay the request, return, corrections and approval in a separate session.
+
 Run `python -m scripts.simulate_research` from the repository root with Python and Node installed. The [Phase 4.6 trial](docs/PRIVATE_RESEARCH.md) uses four existing guides in a temporary SQLite database. It exercises concurrent requests, review, changed evidence, a worker restart and reuse at zero remaining capacity. It makes no network or model calls and does not enable public requests. See the [roadmap](docs/ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge) for the remaining launch checks.
 
 ### Watchlists and votes

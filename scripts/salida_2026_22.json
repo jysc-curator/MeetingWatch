@@ -1,0 +1,39 @@
+{
+  "sha256": {
+    "1386": "361b5c723345a125e2afb735b6c445e50d81c21eb735b03a5c435c5dab5e4c7a",
+    "1387": "3367c02174f713af32083fffec364102b8559aa82d68417bc8d9eda13c0b0aa3",
+    "1398": "b2098195c9712f3160721ff34a338d704c3919bd6edfeb7b5a9006cc1864b99a",
+    "1413": "67d56726d2064337380bb1974eae32fda73784d993aed02a2badf0e883a4fe39",
+    "1414": "13bf3cd2faffc098bdefe8d2cdf6d8295c0d859cd12bb313d0f559e286548b9a",
+    "1419": "5737ef07376d6c297dc612ff2a3c6d4391fb6abda5a0f59822441030e59c4001"
+  },
+  "readings": [
+    {
+      "day": "2026-08-04",
+      "stage": "first",
+      "item": 5,
+      "votes": {
+        "Alisa Pappenfort": "Yes",
+        "Suzanne Fontana": "Yes",
+        "Aaron Stephens": "Yes",
+        "Wayles Martin": "Yes",
+        "Shelley Schreiner": "Yes",
+        "Joey Rovinsky": "Yes"
+      }
+    },
+    {
+      "day": "2026-09-01",
+      "stage": "second",
+      "item": 8,
+      "votes": {
+        "Alisa Pappenfort": "Yes",
+        "Suzanne Fontana": "Yes",
+        "Aaron Stephens": "Yes",
+        "Wayles Martin": "Yes",
+        "Shelley Schreiner": "Yes",
+        "Joey Rovinsky": "Yes"
+      }
+    }
+  ],
+  "motion": "approving Amendment 1 regarding the residency requirement and removing Amendment 2 regarding the active use requirement"
+}

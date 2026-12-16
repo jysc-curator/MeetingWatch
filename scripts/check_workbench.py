@@ -7,6 +7,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 
 from .research_workbench import ZONING, workbench
+from .rental_guide import ISSUE, REVIEWED_RESIDENCY, REVIEWED_SUMMARY
 
 
 def check(browser, base, width, screenshots=None):
@@ -128,6 +129,46 @@ def check(browser, base, width, screenshots=None):
     click("restart")
     click("reset")
     state(desk, "unrequested")
+    choose(ISSUE, reader)
+    state(reader, "unrequested")
+    click("request", reader)
+    choose(ISSUE)
+    state(desk, "review")
+    desk.locator(".draft").wait_for()
+    assert desk.locator("#verify").is_disabled()
+    assert "removing Amendment 2" in desk.inner_text(".delta")
+    capture(desk, "rental-review")
+    click("return")
+    desk.fill("#reason", "Clarify proof and the disposition of both amendments")
+    click("reject")
+    state(reader, "returned")
+    assert "Clarify proof" not in reader.content()
+    click("reopen")
+    desk.locator('button[data-id=residency]').click()
+    click("edit")
+    desk.locator(".line").first.fill(REVIEWED_RESIDENCY)
+    click("save")
+    desk.locator('button[data-id=overview]').click()
+    click("edit")
+    click("suggest")
+    click("save")
+    desk.select_option('[data-outcome="0"]', "Kept")
+    desk.select_option('[data-outcome="1"]', "Removed")
+    for topic in ("overview", "residency", "nights", "context", "readings"):
+        desk.locator(f'button[data-id="{topic}"][aria-pressed=true]').wait_for()
+        desk.locator("#verify").click()
+    state(reader, "review")
+    assert REVIEWED_SUMMARY not in reader.content()
+    click("approve")
+    state(reader, "available")
+    reader.locator(".record summary").click()
+    reader.evaluate("document.querySelectorAll('.question').forEach(q => q.open = true)")
+    assert reader.locator(".record td").all_inner_texts() == ["Yes"] * 12
+    assert REVIEWED_SUMMARY in reader.inner_text("main") and REVIEWED_RESIDENCY in reader.inner_text("main")
+    assert len(set(reader.locator("main a").evaluate_all("els => els.map(a => a.href)"))) == 13
+    capture(reader, "rental-approved")
+    reader.reload()
+    state(reader, "available")
     choose(ZONING)
     desk.locator('[data-action="reader"]:visible').last.wait_for()
     assert not errors and not external, (errors, external)

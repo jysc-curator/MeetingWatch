@@ -5,6 +5,8 @@ const esc = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').
 const icon = id => '<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const day = iso => new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 const zone = 'co-city-salida/ordinance-2026-18';
+const rental = 'co-city-salida/ordinance-2026-22';
+let outcomes = ['',''];
 const params = new URLSearchParams(location.search);
 let issue = params.get('issue') || zone;
 let reviewer = !!key && params.get('view') === 'review';
@@ -93,13 +95,21 @@ function answer(name, s) {
     body.content.querySelectorAll('button').forEach(b=>b.remove());
     return '<div class="answer">'+body.innerHTML+'</div>';
   }
-  return '<div class="answer"><p>'+esc(s.body)+'</p><div class="votes">'+s.steps.map(step=>
+  const decisions = !s.amendments ? '' : '<div class="dispositions">'+s.amendments.map(row=>
+    '<div><small>Amendment '+row.number+'</small><b>'+esc(row.name)+'</b><span>'+esc(row.result)+'</span></div>').join('')+'</div>';
+  const record = !s.motion ? '' : '<details class="record"><summary>Read the motion and roll calls '+icon('down')+'</summary>'+
+    '<blockquote>“'+esc(s.motion)+'”</blockquote>'+s.steps[1].source+
+    '<table><thead><tr><th>Member</th><th>Aug 4</th><th>Sep 1</th></tr></thead><tbody>'+
+    Object.keys(s.steps[0].votes).sort().map(name=>'<tr><th>'+esc(name)+'</th>'+
+      s.steps.map(step=>'<td>'+esc(step.votes[name])+'</td>').join('')+'</tr>').join('')+
+    '</tbody></table></details>';
+  return '<div class="answer"><p>'+esc(s.body)+'</p>'+decisions+'<div class="votes">'+s.steps.map(step=>
     '<div><small>'+day(step.date)+' · '+esc(step.stage)+'</small><strong>'+esc(step.result)+'</strong>'+
-    step.source+'</div>').join('')+'</div><p>'+esc(s.voteSummary)+'</p></div>';
+    step.source+'</div>').join('')+'</div><p>'+esc(s.voteSummary)+'</p>'+record+'</div>';
 }
 function reader(a) {
   const all = a.sections, ids = Object.keys(all).filter(id=>id!=='overview');
-  const rank = ['map','price','cost','builders','homes','uses','funding','scope','city','decision'];
+  const rank = ['residency','nights','context','readings','map','price','cost','builders','homes','uses','funding','scope','city','decision'];
   const order = name => rank.includes(name)?rank.indexOf(name):100;
   ids.sort((x,y)=>order(x)-order(y));
   let html = progress(a);
@@ -110,6 +120,10 @@ function reader(a) {
       esc(all[id].title)+icon('down')+'</summary>'+answer(id,all[id])+
       '<small>Reviewed '+day(a.section_reviews[id])+'</small></details>').join('');
   if (a.partial) html+='<p class="muted">The overview and project history are withheld until their evidence is confirmed.</p>';
+  if (!ids.length && issue===rental) html+='<section class="intro"><h2>Questions for this guide</h2><ul>'+
+    '<li>How did the residency proposal change the paperwork for a license?</li>'+
+    '<li>Did a minimum number of rental nights make it into the final vote?</li>'+
+    '<li>What did the council decide at each reading?</li></ul><small>August 4 and September 1, 2026 · Six official files</small></section>';
   if (!ids.length && a.icon==='home') html+='<section class="intro"><h2>Questions for this guide</h2><ul>'+
     '<li>What did the council authorize for First and D?</li><li>How does the proposed price compare with the negotiating limit?</li>'+
     '<li>What still has to happen before a sale can close?</li></ul><small>Saved meeting records · November and December 2026</small></section>';
@@ -117,6 +131,8 @@ function reader(a) {
 }
 
 const documents = {
+  1386:'August agenda', 1387:'August packet', 1398:'August minutes',
+  1413:'September agenda', 1414:'September packet', 1419:'September minutes',
   251:'2023 staff report', 1090:'2025 code draft', 1339:'June agenda', 1363:'July agenda',
   1364:'July zoning packet', 1369:'June minutes', 1384:'July minutes', 1396:'August agenda',
   1401:'August minutes', 1418:'Energy packet', 1431:'September minutes', 1455:'November agenda',
@@ -135,6 +151,12 @@ function cite(url) {
 }
 function evidence(s) {
   let change = '';
+  if (data.motion) {
+    change = '<div class="delta"><span class="eyebrow">Council record · Sep 1</span><h3>Check both amendments</h3>'+
+      '<p class="after">“'+esc(data.motion.quote)+'”</p>'+data.draft.sections.overview.steps[1].source+
+      '<p>Page 55 says 10 nights. Pages 49 and 56 say 12. Check the motion before describing either figure.</p>'+
+      (data.motion.needsEdit?'<p class="before">The overview gives only the tally. Edit it to explain what council kept and removed.</p>':'')+'</div>';
+  }
   if (data.change) {
     const c = data.change;
     change = '<div class="delta"><span class="eyebrow">Simulated change</span><h3>2023 staff report</h3>'+
@@ -147,9 +169,13 @@ function evidence(s) {
 function review(a) {
   const draft = data.draft, returned = a.state==='returned';
   if (!draft) return reader(a);
-  const ids = Object.keys(draft.sections);
+  const ids = data.motion ? ['overview','residency','nights','context','readings'] : Object.keys(draft.sections);
   if (!ids.includes(selected)) selected = ids[0];
-  const s = draft.sections[selected], complete = ids.every(id=>checked.has(id));
+  const s = draft.sections[selected], complete = ids.every(id=>checked.has(id)) && (!data.motion || outcomes.every(Boolean));
+  const confirm = (!s.amendments || returned) ? '' : '<fieldset><legend>Confirm the final motion</legend>'+
+    s.amendments.map((row,i)=>'<label>'+esc(row.name)+'<select data-outcome="'+i+'"><option value="">Select outcome</option>'+
+      ['Kept','Removed'].map(v=>'<option '+(outcomes[i]===v?'selected':'')+'>'+v+'</option>').join('')+
+      '</select></label>').join('')+'</fieldset>';
   const note = draft.note ? '<div class="note"><strong>Reviewer note</strong><p>'+esc(draft.note)+'</p></div>' : '';
   const buttons = returned ? '<button class="primary" data-action="reopen">Reopen draft</button>' :
     '<button class="danger" data-action="return">Return draft</button><button class="primary" data-action="approve" '+
@@ -161,13 +187,16 @@ function review(a) {
     (id==='overview'?'Overview':id[0].toUpperCase()+id.slice(1))+'</button>').join('')+'</div>'+
     '<div class="columns"><section class="draft"><div class="row"><span class="eyebrow">Private draft</span>'+
     (returned?'':'<button data-action="edit">'+icon('edit')+' Edit text</button>')+'</div><h3>'+esc(s.title)+'</h3>'+
-    answer(selected,s)+(returned?'':'<label class="verify"><input type="checkbox" id="verify" '+(checked.has(selected)?'checked':'')+
+    answer(selected,s)+confirm+(returned?'':'<label class="verify"><input type="checkbox" id="verify" '+
+    (s.amendments && (data.motion.needsEdit || !outcomes.every(Boolean))?'disabled ':'')+(checked.has(selected)?'checked':'')+
     '>I checked this section against its sources.</label>')+'</section>'+evidence(s)+'</div>';
 }
 function render() {
   const a = data.active;
   sidebar();
   $('#main').innerHTML = hero(a)+(reviewer ? review(a) : reader(a));
+  if (issue===rental) $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('file')+
+    ' Official meeting records · Checked Dec 16, 2026 · Private trial</div>');
   if (issue===zone && data.mode!=='original') {
     $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('change')+' Trial scenario · '+
       (data.mode==='missing'?'Staff report unavailable':'Simulated revision to the 2023 staff report')+'</div>');
@@ -193,7 +222,8 @@ function controls() {
 function edit() {
   const s = data.draft.sections[selected];
   dialog('Edit section','<p>Only the prose changes. The evidence, tables and diagrams stay attached.</p>'+
-    (data.change && selected==='homes'?'<button class="suggest" data-action="suggest">'+icon('edit')+' Use suggested correction</button>':'')+
+    ((data.change && selected==='homes') || (data.motion && selected==='overview')?
+      '<button class="suggest" data-action="suggest">'+icon('edit')+' Use suggested correction</button>':'')+
     '<label>Heading<input id="title" maxlength="200" value="'+esc(s.title)+'"></label>'+
     s.lines.map((line,i)=>'<label>Paragraph '+(i+1)+'<textarea class="line" rows="4" maxlength="3000">'+esc(line)+'</textarea></label>').join(''),
     'save','Save draft');
@@ -211,6 +241,7 @@ function accept(result, force) {
     data.active.version===result.active.version && data.draft?.revision===result.draft?.revision;
   if (!same) {
     checked.clear();
+    outcomes = ['',''];
     if (data?.active.version!==result.active.version) selected = null;
   }
   if (same && !force && JSON.stringify(data)===JSON.stringify(result)) return;
@@ -241,7 +272,7 @@ async function load(action='view', extra={}, force=false) {
       document.body.innerHTML='<main class="wrap"><h2>Local trial stopped</h2><p>Your temporary workspace is closed. You can close this tab.</p></main>';
       return;
     }
-    if (!reviewer) { delete result.draft; delete result.change; delete result.remaining; }
+    if (!reviewer) { delete result.draft; delete result.change; delete result.motion; delete result.remaining; }
     if (force || write || !data) $('#error').hidden = true;
     accept(result, force || write);
     if (write) {
@@ -292,11 +323,11 @@ document.addEventListener('click', e=>{
       '<label>Private note<textarea id="reason" rows="4" maxlength="500" placeholder="What needs to be corrected?"></textarea></label>'+
       '<p>The draft stays private. Readers see only its status.</p>','reject','Return draft');
     case 'reject': return load('return',{reason:$('#reason').value});
-    case 'approve': return load('approve',{checked:[...checked]});
+    case 'approve': return load('approve',{checked:[...checked],outcomes});
     case 'save': return load('save',{name:selected,title:$('#title').value,lines:Array.from(document.querySelectorAll('.line'),e=>e.value)});
     case 'suggest':
-      $('#title').value = data.change.suggestion.title;
-      document.querySelectorAll('.line').forEach((e,i)=>e.value=data.change.suggestion.lines[i]);
+      $('#title').value = (data.change || data.motion).suggestion.title;
+      document.querySelectorAll('.line').forEach((e,i)=>e.value=(data.change || data.motion).suggestion.lines[i]);
       return;
     case 'source': return load('source',{mode:id});
     case 'restart': return dialog('Reset trial?','<p>This clears all local edits, requests and reviews in this trial. The published guides stay unchanged.</p>','reset','Reset trial');
@@ -317,9 +348,16 @@ document.addEventListener('click', e=>{
 });
 document.addEventListener('change',e=>{
   if (e.target.id==='mobile') choose(e.target.value);
+  if (e.target.hasAttribute('data-outcome')) {
+    outcomes[Number(e.target.dataset.outcome)] = e.target.value;
+    checked.delete('overview');
+    $('#verify').checked = false;
+    $('#verify').disabled = data.motion.needsEdit || !outcomes.every(Boolean);
+    $('[data-action=approve]').disabled = true;
+  }
   if (e.target.id==='verify') {
     if (e.target.checked) checked.add(selected); else checked.delete(selected);
-    const next = Object.keys(data.draft.sections).find(id=>!checked.has(id));
+    const next = [...document.querySelectorAll('.section-tabs button')].map(b=>b.dataset.id).find(id=>!checked.has(id));
     if (e.target.checked && next) selected=next;
     render();
     const target = next ? $('.section-tabs [aria-pressed=true]') : $('[data-action=approve]');
@@ -327,7 +365,7 @@ document.addEventListener('change',e=>{
     if (target.getBoundingClientRect().top<0) target.scrollIntoView({block:'center'});
   }
 });
-if (!/^co-city-(salida\/ordinance-2026-(18|23|28)|pueblo\/project-26-020)$/.test(issue)) issue=zone;
+if (!/^co-city-(salida\/ordinance-2026-(18|22|23|28)|pueblo\/project-26-020)$/.test(issue)) issue=zone;
 load('view',{},true);
 const refreshTimer=setInterval(()=>{ if (!document.hidden && !$('#modal').open && !busy) load(); },1600);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden && $('#modal') && !$('#modal').open) load(); });
