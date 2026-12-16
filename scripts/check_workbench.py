@@ -181,12 +181,15 @@ if __name__ == "__main__":
     parser.add_argument("--channel", default="chrome")
     parser.add_argument("--screenshots", type=Path)
     args = parser.parse_args()
-    with workbench() as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            chromium = pw.chromium.launch(channel=args.channel)
-            for viewport in (1366, 375, 320):
-                check(chromium, f"http://127.0.0.1:{server.server_port}", viewport, args.screenshots)
-            chromium.close()
-        finally:
-            server.shutdown()
+    with sync_playwright() as pw:
+        chromium = pw.chromium.launch(channel=args.channel)
+        for viewport in (1366, 375, 320):
+            # A reset intentionally retains a version's attempt count. Give each
+            # independent walkthrough its own budget and still exercise reset inside it.
+            with workbench() as server:
+                Thread(target=server.serve_forever, daemon=True).start()
+                try:
+                    check(chromium, f"http://127.0.0.1:{server.server_port}", viewport, args.screenshots)
+                finally:
+                    server.shutdown()
+        chromium.close()

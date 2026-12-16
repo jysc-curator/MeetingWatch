@@ -111,6 +111,7 @@ class Store:
         self.path = path
         self.clock = clock
         self.on_approval = None
+        self.limits = None
 
     @contextmanager
     def transaction(self, write=True):
@@ -143,8 +144,20 @@ class Store:
         """Set simulated remaining work units. Unknown or zero means no new work."""
         if attempts is not None and (type(attempts) is not int or attempts < 0):
             raise ValueError("Expected nonnegative work units or None")
+        if self.limits:
+            self.limits.set_capacity(attempts)
+            return
         with self.transaction() as db:
             db.execute("UPDATE limits SET remaining=?", (attempts,))
+
+    def _remaining(self, db):
+        if self.limits:
+            return self.limits.remaining()
+        return db.execute("SELECT remaining FROM limits").fetchone()[0]
+
+    @staticmethod
+    def _pending(db):
+        return db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','working','review','returned')").fetchone()[0]
 
     @staticmethod
     def _snapshot(db, issue):
@@ -209,7 +222,9 @@ class Store:
         state = job["state"] if job else "unrequested"
         if state == "working" and job["ready_at"] <= self.clock():
             state = "exhausted" if job["attempts"] >= MAX_ATTEMPTS else "queued"
-        if state == "queued" and not db.execute("SELECT remaining FROM limits").fetchone()[0]:
+        if state in ("unrequested", "superseded", "queued") and self.limits and self.limits.exhausted(version):
+            state = "exhausted"
+        if state == "queued" and not self._remaining(db):
             state = "paused"
         if None in stamps.values():
             state = "insufficient_evidence"
@@ -297,8 +312,7 @@ class Store:
             db.execute("UPDATE limits SET requests=requests+1,hits=hits+?", (result["state"] == "available",))
             if result["state"] not in ("unrequested", "superseded"):
                 return result
-            pending = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','working','review')").fetchone()[0]
-            if pending >= MAX_PENDING or not db.execute("SELECT remaining FROM limits").fetchone()[0]:
+            if self._pending(db) >= MAX_PENDING or not self._remaining(db):
                 return dict(result, state="paused")
             db.execute("""INSERT INTO jobs(issue,version,state) VALUES (?,?,'queued')
                           ON CONFLICT(issue,version) DO UPDATE SET state='queued',ready_at=0""",
@@ -311,12 +325,20 @@ class Store:
             now = int(self.clock())
             due = "state IN ('queued','working') AND ready_at<=?"
             db.execute(f"UPDATE jobs SET state='exhausted' WHERE {due} AND attempts>=?", (now, MAX_ATTEMPTS))
-            if not db.execute("SELECT remaining FROM limits").fetchone()[0]:
+            if not self._remaining(db):
                 return None
-            row = db.execute(f"SELECT * FROM jobs WHERE {due} ORDER BY ready_at,rowid LIMIT 1", (now,)).fetchone()
-            if not row:
+            for row in db.execute(f"SELECT * FROM jobs WHERE {due} ORDER BY ready_at,rowid", (now,)):
+                if not self.limits or not self.limits.exhausted(row["version"]):
+                    break
+            else:
                 return None
-            db.execute("UPDATE limits SET remaining=remaining-1")
+            if self.limits:
+                # The durable reservation precedes the temporary job lease. A crash can
+                # spend one allowance but can never give a worker an uncounted attempt.
+                if not self.limits.reserve(row["version"]):
+                    return None
+            else:
+                db.execute("UPDATE limits SET remaining=remaining-1")
             db.execute("""UPDATE jobs SET state='working', attempts=attempts+1, ready_at=?
                           WHERE issue=? AND version=?""", (now + LEASE_SECONDS, row["issue"], row["version"]))
             return Ticket(row["issue"], row["version"], row["attempts"] + 1)
@@ -406,6 +428,16 @@ class Store:
     def stats(self):
         with self.transaction(write=False) as db:
             counts = dict(db.execute("SELECT remaining,requests,hits FROM limits").fetchone())
+            if self.limits:
+                counts["remaining"] = self.limits.remaining()
             counts["jobs"], counts["attempts"] = db.execute(
                 "SELECT count(*),coalesce(sum(attempts),0) FROM jobs").fetchone()
             return counts
+
+    def pending(self):
+        with self.transaction(write=False) as db:
+            return self._pending(db)
+
+    def waiting(self):
+        with self.transaction(write=False) as db:
+            return bool(db.execute("SELECT 1 FROM jobs WHERE state IN ('queued','working') LIMIT 1").fetchone())

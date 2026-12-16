@@ -1,7 +1,7 @@
 """Serve a private Phase 4.6 workspace on this computer, optionally saving approved editions."""
 
 import argparse
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 from datetime import date
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,10 +11,12 @@ import re
 import secrets
 from tempfile import TemporaryDirectory
 import threading
+import time
 from urllib.parse import urlsplit
 
 from .private_research import Store, encode, paragraphs
 from .research_library import Library, LibraryError
+from .research_limits import RequestLimit, RequestLimits
 from . import rental_guide as rental
 from .source_watch import Watch, MODES
 from .replacement_review import EditionReview
@@ -54,8 +56,10 @@ def source_bytes(mode):
 class Trial:
     """Local fixtures, the Salida case, scenario settings and local review actions."""
 
-    def __init__(self, directory, *, restore_rental=False, watch=None, library=None):
+    def __init__(self, directory, *, restore_rental=False, watch=None, library=None, clock=time.time):
         self.directory = Path(directory)
+        self.clock = clock
+        self.limits = None
         self.library = library
         if self.library and watch is None:
             raise LibraryError("A saved library requires --watch with the Salida source folder.")
@@ -73,7 +77,7 @@ class Trial:
         if self.library and hasattr(self, "store"):
             raise ValueError("A saved library cannot be reset. Stop and reopen to clear temporary work.")
         self.run = secrets.token_hex(8)
-        self.store = Store(self.directory / (self.run + ".sqlite"))
+        self.store = Store(self.directory / (self.run + ".sqlite"), self.clock)
         catalog = self.catalog.copy()
         if restore_rental or self.library:
             catalog[rental.ISSUE] = rental.reviewed_copy(catalog[rental.ISSUE])
@@ -92,8 +96,6 @@ class Trial:
                 self.store.approve(issue, version, guide["sections"], guide["reviewed"])
         self.mode = "original" if self.library else "revised"
         self.store.observe(HISTORY, source_bytes(self.mode))
-        self.store.capacity(12)
-        self.saved_limit = 12
         self.scenario = "observed"
         self.report = []
         events = saved["events"] if saved else []
@@ -103,6 +105,11 @@ class Trial:
             self.saved_events = len(events)
             if not saved:
                 self.save_approved()
+        # Loading reviewed examples is separate from work requested by readers.
+        # Resetting the practice session never refills the allowance.
+        if self.limits is None:
+            self.limits = RequestLimits(self.library.folder if self.library else None, self.clock)
+        self.store.limits = self.limits
         self.check_sources()
 
     def save_approved(self, rows=None):
@@ -152,6 +159,11 @@ class Trial:
                     store = self.store
                     ticket = store.claim()
                 if not ticket:
+                    # Revisit delayed retries and the UTC rollover without requiring a
+                    # reader to submit another request. Sleep indefinitely if idle.
+                    if store.waiting():
+                        self.wake.wait(1 if self.limits.remaining() else 15)
+                        self.wake.set()
                     break
                 if self.stop.wait(2):
                     return
@@ -169,22 +181,31 @@ class Trial:
             if issue not in LABELS:
                 raise ValueError("Choose a supported trial issue.")
             store = self.store
-            stats = store.stats()
+            protection = self.limits.report()
+            protection["pending"] = store.pending()
+            reason = protection["reason"]
+            if reason == "open":
+                if protection["pending"] >= protection["maxPending"]:
+                    reason = "full"
+                elif protection["retryAfter"]:
+                    reason = "busy"
             rows = []
             alerts = [r for r in self.report if r["status"] != "verified"]
             for key, (title, icon) in LABELS.items():
                 item = store.read(key)
                 state = item["state"]
                 if state in ("unrequested", "superseded"):
-                    state = "unrequested" if stats["remaining"] else "paused"
+                    state = "unrequested" if reason == "open" else "paused"
                 rows.append(dict(key=key, title=title, icon=icon, state=state,
                                  testing=key == rental.ISSUE and self.scenario != "observed",
                                  partial=bool(item["sections"] and item["withheld"]),
                                  updated=key == ZONING and state == "available" and self.mode == "revised"))
                 if key == issue:
                     active = dict(item, **rows[-1])
+                    if state == "paused":
+                        active["reason"] = reason
             result = dict(run=self.run, rows=rows, active=active, mode=self.mode,
-                          paused=not stats["remaining"])
+                          paused=not protection["remaining"], manual=protection["manual"])
             if self.library:
                 result["library"] = self.library.status.copy() if desk else True
                 result["recovered"] = self.library.recovered
@@ -193,7 +214,8 @@ class Trial:
                                          count=len(alerts))
                 self.editions.describe(result, desk)
             if desk:
-                result["remaining"] = stats["remaining"]
+                result["remaining"] = protection["remaining"]
+                result["protection"] = protection
                 if active["state"] in ("review", "returned"):
                     packet = store.for_review(issue, active["version"], include_returned=True)
                     pending = {name: dict(section, lines=paragraphs(name, section))
@@ -216,11 +238,24 @@ class Trial:
             if issue not in LABELS or data.get("run") != self.run:
                 raise ValueError("This trial has changed. Refresh to continue.")
             store = self.store
-            if issue == rental.ISSUE and action in ("request", "approve", "save", "reopen", "return"):
+            if issue == rental.ISSUE and action in ("approve", "save", "reopen", "return"):
                 self.check_sources()
             if action == "request":
-                store.request(issue)
-                self.wake.set()
+                outcome = "blocked"
+                if self.limits.admit():
+                    if issue == rental.ISSUE:
+                        self.check_sources()
+                    before = store.read(issue)["state"]
+                    state = store.request(issue)["state"]
+                    if state == "available":
+                        outcome = "reused"
+                    elif state == "queued" and before in ("unrequested", "superseded"):
+                        outcome = "queued"
+                        self.wake.set()
+                    elif state in ("queued", "working", "review", "returned"):
+                        outcome = "shared"
+                self.limits.totals[outcome] += 1
+                return dict(self.view(issue, desk), requestOutcome=outcome)
             elif not desk:
                 raise PermissionError
             elif action in ("release", "rollback"):
@@ -252,12 +287,10 @@ class Trial:
                     raise ValueError("Saved sources changed. Check the current guide before testing.")
             elif action == "reset":
                 self.reset()
-            elif action == "pause":
-                self.saved_limit = store.stats()["remaining"] or self.saved_limit
-                store.capacity(None)
-            elif action == "resume":
-                store.capacity(self.saved_limit)
-                self.wake.set()
+            elif action in ("pause", "resume"):
+                self.limits.pause(action == "pause")
+                if action == "resume":
+                    self.wake.set()
             elif action == "source" and data.get("mode") in PASSAGES:
                 self.mode = data["mode"]
                 store.observe(HISTORY, source_bytes(self.mode))
@@ -288,22 +321,55 @@ class Trial:
             return self.view(issue, desk)
 
 
+class LocalServer(ThreadingHTTPServer):
+    """Let a burst wait at the listener without starting an unbounded number of threads."""
+    request_queue_size = 32
+
+    def __init__(self, address, handler):
+        self.slots = threading.BoundedSemaphore(12)
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        request.settimeout(5)
+        if not self.slots.acquire(timeout=2):
+            with suppress(OSError):
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n")
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # No request histories.
 
-    def send(self, code, content, mime="application/json"):
+    def send(self, code, content, mime="application/json", *, retry=None):
         body = content if isinstance(content, bytes) else content.encode()
         self.send_response(code)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if retry is not None:
+            self.send_header("Retry-After", str(retry))
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; "
                          "frame-ancestors 'none'; form-action 'none'")
-        self.end_headers()
-        self.wfile.write(body)
+        # A tab may navigate away during a status poll. Never log the client address
+        # or repeat a completed request just because the connection closed.
+        with suppress(BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.end_headers()
+            self.wfile.write(body)
 
     def local(self):
         host = f"127.0.0.1:{self.server.server_port}"
@@ -363,6 +429,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, encode(result))
         except PermissionError:
             self.send(403, encode({"error": "Use the local review desk for that action."}))
+        except RequestLimit as exc:
+            self.send(429, encode({"error": str(exc)}), retry=exc.seconds)
         except LibraryError as exc:
             self.send(503, encode({"error": str(exc)}))
         except (TypeError, UnicodeError, json.JSONDecodeError, KeyError):
@@ -379,7 +447,7 @@ def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover
         raise LibraryError("A saved library requires --watch with the Salida source folder.")
     session = Library(library, recover_from).open() if library else nullcontext()
     with session as archive, TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
-        with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        with LocalServer(("127.0.0.1", port), Handler) as server:
             server.key = secrets.token_hex(24)
             server.trial = Trial(folder, restore_rental=restore_rental, watch=watch, library=archive)
             worker = threading.Thread(target=server.trial.worker, daemon=True)

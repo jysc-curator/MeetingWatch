@@ -59,6 +59,9 @@ function sidebar() {
     (data.library?'Only approved copies and history survive a restart. ':'Approval shares a draft only inside this trial. ')+
     '<a href="/?issue='+issue+'" target="_blank" rel="noopener">Open reader view '+icon('external')+'</a>' :
     'Follow an issue to keep it in your list on this browser. Status updates appear here while the trial is open.';
+  if (reviewer && data.protection) {
+    $('#note').insertAdjacentHTML('beforeend','<button data-action="limits">Request limits '+icon('arrow')+'</button>');
+  }
 }
 function hero(a) {
   const [city,number] = meta(a);
@@ -67,6 +70,13 @@ function hero(a) {
     (reviewer ? '' : '<button class="follow" data-action="follow" aria-pressed="'+following.has(issue)+'">'+
     icon(following.has(issue)?'check':'bell')+(following.has(issue)?'Following':'Follow')+'</button>')+'</div>';
 }
+const holds = {
+  manual:['Requests paused by the reviewer','You can still read approved answers. New requests can resume when the reviewer reopens the queue.'],
+  full:['The review queue is full','Please try again after a review is completed. Approved answers are still available.'],
+  busy:['Many requests just arrived','Please wait up to a minute. The request button returns automatically when space opens.'],
+  empty:['Daily allowance used','New work can resume after midnight UTC. Approved answers are still available.'],
+  unknown:['New work is on hold','The free allowance could not be verified. You can still read approved answers.']
+};
 function progress(a) {
   if (a.state==='available') return '';
   if (issue===rental && data.sources?.count) {
@@ -84,9 +94,9 @@ function progress(a) {
     working:['Preparing the guide','Collecting the saved meeting records and source links for review.'],
     review:['Waiting for review',key?'Open the Reviewer tab to check the draft.':'A reviewer will check the answers and sources before release.'],
     returned:['The draft needs changes','A reviewer returned the draft. It will stay private until approved.'],
-    paused:['New work is paused','The local work allowance is unavailable. You can still read approved answers.'],
+    paused:holds[a.reason] || ['New work is paused','The local work allowance is unavailable. You can still read approved answers.'],
     insufficient_evidence:['A source is missing','The 2023 staff report is unavailable in this trial. The history and overview are on hold.'],
-    exhausted:['Preparation stopped','The retry limit was reached. The request needs attention.']
+    exhausted:['Preparation stopped','This version reached its attempt limit. A reviewer needs to check the request.']
   }[a.state];
   let button = '';
   if (a.state==='unrequested') button = reviewer ? '<button data-action="reader">Go to reader '+icon('arrow')+'</button>' :
@@ -391,6 +401,31 @@ function dialog(title, contents, submit, label) {
     (submit?'<div class="buttons"><button data-action="close">Cancel</button><button class="primary" data-action="'+submit+'">'+label+'</button></div>':'');
   if (!m.open) m.showModal();
 }
+function queueControls() {
+  const manual = data.manual ?? data.paused;
+  const status = manual?'Requests paused':data.paused?'No allowance available':'Worker enabled';
+  return '<div class="row"><span>'+status+'</span>'+
+    (manual || !data.paused?'<button data-action="'+(manual?'resume':'pause')+'">'+
+      (manual?'Resume requests':'Pause requests')+'</button>':'')+'</div>';
+}
+function limitsDialog() {
+  const p = data.protection, t = p.totals;
+  const row = (name,count)=>'<div class="inventory"><span>'+name+'</span><b>'+count+'</b></div>';
+  const status = p.reason!=='open'?holds[p.reason]:p.pending>=p.maxPending?holds.full:p.retryAfter?holds.busy:null;
+  dialog('Request limits','<div class="limits"><div class="limit-meter"><div class="row"><b>Daily preparation</b>'+
+    '<strong>'+(p.reason==='unknown'?'Unverified':p.used+' of '+p.daily+' used')+'</strong></div>'+
+    (p.reason==='unknown'?'':'<progress aria-label="Attempts used today" value="'+p.used+'" max="'+p.daily+'"></progress>')+
+    '<small>Local simulation · Paid AI disconnected</small></div>'+
+    (status?'<p><b>'+status[0]+'</b><br>'+status[1]+'</p>':'')+
+    '<p>Each preparation or retry uses one attempt. The daily limit resets at midnight UTC. Reading a guide or joining an existing request uses none.</p>'+
+    row('Open jobs, including reviews',p.pending+' of '+p.maxPending)+row('Attempts per version',p.maxAttempts+' max')+
+    row('Submissions across all readers',p.burst+' per minute')+
+    '<div class="row session"><h3>This session</h3><button data-action="counts">'+icon('change')+'Refresh counts</button></div>'+
+    row('Submitted',t.submitted)+row('New jobs',t.queued)+row('Joined existing work',t.shared)+
+    row('Already approved',t.reused)+row('Held back',t.blocked)+row('Over the request limit',t.limited)+
+    '<p>Counts include explicit requests only. No reader names, searches or page views are recorded.</p>'+
+    queueControls()+'</div>');
+}
 function controls() {
   const info = data.library;
   const saved = info && reviewer ? '<h3>Saved on this computer</h3><p>'+info.count+' approved editions across all issues, including any approved tests. Last saved '+
@@ -403,9 +438,9 @@ function controls() {
       '<div class="note">To finish the rental test and keep your history, close this window. In Reviewer, choose <b>End test &amp; restore original</b>.</div>':'')+
     '<h3>505 Oak staff report</h3><div class="options">'+[['original','Original report'],['revised','Revised excerpt'],['missing','Missing report']].map(
       ([id,name])=>'<button data-action="source" data-id="'+id+'" aria-pressed="'+(data.mode===id)+'">'+name+'</button>').join('')+
-    '</div><p>Changing a source cancels pending reviews for that version.</p><h3>Shared queue</h3><div class="row"><span>'+
-    (data.paused?'Requests paused':'Local work enabled')+'</span><button data-action="'+(data.paused?'resume':'pause')+'">'+
-    (data.paused?'Resume requests':'Pause requests')+'</button></div><hr><div class="row"><a target="_blank" rel="noopener" href="/?issue='+
+    '</div><p>Changing a source cancels pending reviews for that version.</p><h3>Shared queue</h3>'+queueControls()+
+    (reviewer && data.protection?'<button class="limits-link" data-action="limits">Request limits '+icon('arrow')+'</button>':'')+
+    '<hr><div class="row"><a target="_blank" rel="noopener" href="/?issue='+
     issue+'">Reader link '+icon('external')+'</a>'+(info?'':'<button class="danger" data-action="restart">Reset entire trial</button>')+
     '<button class="danger" data-action="stopPrompt">'+(info?'Stop workspace':'Stop trial')+'</button></div>');
 }
@@ -435,7 +470,8 @@ function accept(result, force) {
     if (data?.active.version!==result.active.version) selected = null;
   }
   if (same && !force && JSON.stringify(data)===JSON.stringify(result)) return;
-  const mainChanged = !same || force || data.active.state!==result.active.state || data.updates?.length!==result.updates?.length ||
+  const mainChanged = !same || force || data.active.state!==result.active.state || data.active.reason!==result.active.reason ||
+    data.updates?.length!==result.updates?.length ||
     JSON.stringify(data.sources)!==JSON.stringify(result.sources) || JSON.stringify(data.library)!==JSON.stringify(result.library);
   data = result;
   if (mainChanged) render(); else sidebar();
@@ -454,8 +490,16 @@ async function load(action='view', extra={}, force=false) {
   try {
     const response = await fetch('/trial',{method:'POST',headers,signal:AbortSignal.timeout(6000),
       body:JSON.stringify({issue,action,run:data?.run,version:data?.active.version,revision:data?.draft?.revision,...extra})});
+    if (response.status===503 && response.headers.has('Retry-After')) {
+      throw new Error('The local workspace is busy. Wait a few seconds, then refresh to check the current status.');
+    }
     const result = await response.json();
     if (id!==sequence) return;
+    if (response.status===429 && action==='request') {
+      toast(result.error);
+      setTimeout(()=>load('view',{},true),0);
+      return;
+    }
     if (response.status===409 && ['inspect','rollback'].includes(action)) {
       $('#modal').close();
       toast('The trial changed. Your action was skipped.');
@@ -472,11 +516,17 @@ async function load(action='view', extra={}, force=false) {
       return;
     }
     if (!reviewer) {
-      for (const field of ['draft','change','motion','remaining','editions','archive','replacement']) delete result[field];
+      for (const field of ['draft','change','motion','remaining','protection','editions','archive','replacement']) delete result[field];
       if (result.sources) {delete result.sources.report; delete result.sources.token;}
     }
     if (force || write || !data) $('#error').hidden = true;
     accept(result, force || write);
+    if (!write && $('#modal[open] .limits')) {
+      const scroll = $('#modal').scrollTop;
+      limitsDialog();
+      $('#modal').scrollTop = scroll;
+      $('#modal [data-action=counts]').focus({preventScroll:true});
+    }
     if (write) {
       if (action==='backup') {
         controls();
@@ -495,6 +545,9 @@ async function load(action='view', extra={}, force=false) {
         rollback:'Test ended. Original restored in all trial tabs.'};
       if (result.library && action==='save') messages.save='Draft saved for this session. Approve to keep it.';
       if (result.library && action==='approve') messages.approve='Approved and saved on this computer';
+      if (result.requestOutcome) messages.request={queued:'Request queued',shared:'Joined the existing request',
+        reused:'The approved guide is ready',blocked:'No new work started. Check the guide status.'}[result.requestOutcome];
+      if (result.paused) messages.resume='Manual pause lifted. The allowance is still unavailable.';
       toast(messages[action]);
     }
   } catch(e) {
@@ -534,6 +587,8 @@ document.addEventListener('click', e=>{
     case 'section': selected=id; render(); return;
     case 'close': return $('#modal').close();
     case 'settings': return controls();
+    case 'limits': return limitsDialog();
+    case 'counts': return load('view',{},true);
     case 'scenarios': return scenarioDialog();
     case 'inspect': {
       const choice = $('.test-options input:checked');
@@ -567,7 +622,8 @@ document.addEventListener('click', e=>{
       document.querySelectorAll('.line').forEach((e,i)=>e.value=(data.change || data.motion).suggestion.lines[i]);
       return;
     case 'source': return load('source',{mode:id});
-    case 'restart': return dialog('Reset the entire trial?','<p>This clears all local edits, requests, reviews and edition history for every issue in every tab of this trial. The published guides stay unchanged.</p>','reset','Reset entire trial');
+    case 'restart': return dialog('Reset the entire trial?','<p>This clears local edits, queued work, reviews and edition history in every tab. The published guides stay unchanged.</p>'+
+      (data.protection?'<p>Request limits and attempts already used carry over.</p>':''),'reset','Reset entire trial');
     case 'stopPrompt': return data.library ?
       dialog('Stop this workspace?','<p>All tabs will disconnect. Approved editions stay on this computer. Any active test ends. Pending requests, drafts and private notes will be discarded.</p>'+
         (data.library.pending?'<p role="alert">Recent history is still unsaved.</p>':''),'stop','Stop workspace') :

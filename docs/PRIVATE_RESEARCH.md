@@ -17,7 +17,7 @@ On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20
 5. Verify both **Homes** and **Overview** against their sources. Check each box and choose **Approve guide**. The corrected version becomes available locally. The reader tab updates automatically. Approval of an older edit or a superseded source is refused.
 6. Use the sliders button for **Trial controls**. Try a missing report, restore the original, or pause new requests. First & D housing starts without a guide. The energy and Pueblo guides remain readable with the queue paused.
 
-**Reset entire trial** starts over for all tabs. **Stop trial** closes the server and discards the session. Followed issue IDs remain in this browser’s local storage until unfollowed. This list is independent of the public watchlist. The server keeps no reader profiles or request logs. Opening an original source link takes you to the external source.
+**Reset entire trial** starts over for all tabs and preserves the [request limits](REQUEST_LIMITS.md) and attempts used. **Stop trial** closes the server and discards the temporary session. Followed issue IDs remain in this browser’s local storage until unfollowed. This list is independent of the public watchlist. The server keeps no reader profiles or request logs. Opening an original source link takes you to the external source.
 
 **Privacy boundary** · The [server](../scripts/research_workbench.py) listens only on 127.0.0.1. The reader page receives approved sections and status. The studio simulates both roles for one trusted operator. Anyone with local access to the studio can review or reset the trial. Keep it on the local machine. Real reviewer authentication and public hosting remain open work.
 
@@ -76,4 +76,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · [Test request limits and free capacity privately](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until recurring source checks, access controls, spending limits, service failure and rollback have been demonstrated.
+**Next step** · [Test bounded checks for new official documents](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until recurring source checks, access controls, real free capacity, service failure and rollback have been demonstrated.
