@@ -447,6 +447,7 @@ async function loadIndex() {
       people=payload.people||{};
       meetings=rows.map((m,i)=>makeIndex(m,i<payload.upcoming.length)).sort((a,b)=>b.date.localeCompare(a.date));
       issueIndex=buildIssues(meetings);
+      $('zoning-example').hidden=!issueIndex.get('co-city-salida/ordinance-2026-18')?.guide?.topics.some(t=>t.id==='map');
       $('housing-example').hidden=!issueIndex.get('co-city-salida/ordinance-2026-28')?.guide;
       $('energy-example').textContent=issueIndex.get('co-city-salida/ordinance-2026-23')?.guide?
         'Salida energy code explained':'Salida energy code';

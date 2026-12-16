@@ -46,6 +46,7 @@ function reviewedEvent(item,step) {
 
 function reviewedGuide(item,index) {
   if (item.area!=='co-city-salida') return;
+  if (item.slug==='ordinance-2026-18' && typeof zoningGuide==='function') return zoningGuide(item,index);
   if (item.slug==='ordinance-2026-28' && typeof housingGuide==='function') return housingGuide(item);
   if (item.slug!=='ordinance-2026-23') return;
   const steps=[

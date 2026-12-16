@@ -1,0 +1,78 @@
+{
+  "meetings": [
+    {
+      "id": "9bffc9bab4c9b162",
+      "city": "Salida",
+      "date": "2026-07-07",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/641/overview/files",
+      "agenda": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1363,plainText=false)",
+      "minutes": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1384,plainText=false)",
+      "archive": null,
+      "agendaItems": [
+        "11. Ordinance 2026-18 An Ordinance of the City Council of the City of Salida, Colorado, Approving Corrections to the Official Zoning Map of the City of Salida and Adopting an Updated Zoning Map. Second reading and public hearing",
+        "12. Resolution 2026-18 A Resolution of the City Council of the City of Salida, Colorado, Declaring July 11, 2026 as Salida Museum Day,"
+      ],
+      "motions": [
+        [
+          3,
+          "moved to approve Ordinance 2026-18, seconded by Council Member Martin. Council Member Pappenfort, Council Member Fontana, Council Member Stephens, Council Member Martin, Council Member Schreiner, Council Member Rovinsky MOTION PASSED"
+        ],
+        [
+          3,
+          "moved to approve Resolution 2026-18, seconded by Council Member Schreiner. Council Member Pappenfort, Council Member Fontana, Council Member Stephens, Council Member Martin, Council Member Schreiner, Council Member Rovinsky MOTION PASSED"
+        ]
+      ],
+      "area": "co-city-salida"
+    },
+    {
+      "id": "d8611c8b76871a03",
+      "city": "Salida",
+      "date": "2026-06-16",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/653/overview/files",
+      "agenda": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1339,plainText=false)",
+      "minutes": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1369,plainText=false)",
+      "archive": null,
+      "agendaItems": [
+        "5. Ordinance 2026-18 An Ordinance of the City Council of the City of Salida, Colorado, Approving Corrections to the Official Zoning Map of the City of Salida and Adopting an Updated Zoning Map. Approve on first reading and set second reading and public hearing for July 7, 2026"
+      ],
+      "motions": [],
+      "area": "co-city-salida"
+    },
+    {
+      "id": "48530961945efa3e",
+      "city": "Salida",
+      "date": "2022-12-06",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/203/overview/files",
+      "agenda": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=268,plainText=false)",
+      "minutes": null,
+      "archive": null,
+      "agendaItems": [
+        "11. Ordinance 2022-21 AN ORDINANCE OF THE CITY COUNCIL FOR THE CITY OF SALIDA, COLORADO APPROVING THE 505 OAK STREET MAJOR IMPACT REVIEW FOR A PLANNED DEVELOPMENT OVERLAY AND MAJOR SUBDIVISION OF THE 2.09 ACRE PARCEL LOCATED AT 505 OAK STREET, FINAL READING AND PUBLIC HEARING"
+      ],
+      "motions": [],
+      "area": "co-city-salida"
+    },
+    {
+      "id": "d2c8fe7cbdd36c7c",
+      "city": "Salida",
+      "date": "2023-11-21",
+      "session": "City Council Meeting",
+      "status": "Scheduled",
+      "source": "https://salidaco.portal.civicclerk.com/event/196/overview/files",
+      "agenda": "https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=250,plainText=false)",
+      "minutes": null,
+      "archive": null,
+      "agendaItems": [
+        "10. Resolution 2023-50 A RESOLUTION OF THE CITY COUNCIL FOR THE CITY OF SALIDA, COLORADO AMENDING ITS PREVIOUS APPROVAL OF THE SUBDIVISION IMPROVEMENT AND INCLUSIONARY HOUSING AGREEMENT FOR THE 505 OAK STREET PLANNED DEVELOPMENT AND MAJOR SUBDIVISION"
+      ],
+      "motions": [],
+      "area": "co-city-salida"
+    }
+  ]
+}

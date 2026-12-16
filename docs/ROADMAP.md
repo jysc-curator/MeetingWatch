@@ -10,11 +10,11 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 2. Historical search and timelines | Live in Research | Trace mentions of an issue across meetings |
 | 3. Watchlists, votes and local expansion | Live in Research, with a voting pilot | Save searches, see changes and check named votes |
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
-| 4.5. Understanding local government | Energy and housing live in Research · zoning next | Understand a decision, check the debate and look up an official’s recorded votes |
+| 4.5. Understanding local government | Energy and housing live · zoning in release checks · spending next | Understand a decision, check the debate and look up an official’s recorded votes |
 | 4.6. On-demand research and shared knowledge | Planned · no public requests yet | Request an explanation once and reuse the reviewed answer across readers |
 | 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
 
-**Next milestone** · [Salida zoning, Ordinance 2026-18](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18). Find the dated maps, code text and final action. Pick one identifiable location and show what a property owner could do before and after the correction. Leave the effect open if the map versions or permitted uses cannot be verified. Compare an offline draft to the sources before adding the next guide to Research. Keep routine cards and archiving on their normal schedule.
+**Next milestone** · [Pueblo sewer project 26-020](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020). Build a dated table of the original contract, contingency, budget transfers and amendment. Trace each amount to the proposal, council action or payment record. Check whether a later figure replaces an earlier one and count each dollar only once. Mark actual spending unconfirmed where payment evidence is missing. Test an offline draft and publish the reviewed guide in Research within the existing budget.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -98,11 +98,22 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 
 **Automation result** · The [offline draft](../README.md#reproduce-the-housing-draft) returned nine candidates with source pages. All nine matched this example on review, including the proposed price and grant condition. The rules were tailored to these documents. This is one case, with no independent accuracy estimate. The draft missed the negotiating minimum and final vote because the motion changed during the meeting. Source review took roughly 6–7 minutes of elapsed time including retrieval and recording checks. Allow separate time for writing, testing and editorial sign-off. Keep final decisions and publication under review.
 
+### Salida zoning pilot
+
+**Reader question** · Did changing the color at [505 Oak Street](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18&guide=map) allow more homes or a shop? The map now identifies the Mixed-Use Neighborhood base district under the planned development. The records reviewed do not establish a new permitted use or a higher unit count.
+
+- [x] Located Dreamers Circle on the [earlier map](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1364,plainText=false)#page=159) and the [proposed update](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1364,plainText=false)#page=152). Compared the legends, staff list and ordinance §2. The proposed map's June 16 label does not settle the effective date.
+- [x] Checked [Chapter 16](https://www.cityofsalida.com/media/20556#page=48), effective December 22, 2025, and explained [why the site plan still matters](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18&guide=uses). Traced the [44-home project](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18&guide=homes) to a December 2022 approval described in the [November 2023 report](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=251,plainText=false)#page=205).
+- [x] Verified the [June 16 group vote](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1369,plainText=false)#page=1) and [July 7 approval](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1384,plainText=false)#page=2). Omitted individual July positions because the minutes list names without vote labels. Kept Resolution 2026-18 about Museum Day separate.
+- [x] Tested mobile and desktop links, earlier project navigation, archive fallback and [rollback](../README.md#research-rollback). A changed July motion withholds map claims. A changed 2023 report withholds the earlier housing figures alone.
+- [ ] Before reporting any change in allowed uses, verify the filed map, effective date, approved development plan and subsequent amendments for the specific lot. Seek a labeled roll call or recording before adding individual July votes.
+
+**Automation result** · The [local draft](../README.md#reproduce-the-zoning-draft) returned ten fields with page references. All ten matched this case, including the earlier map date, project size, proposed district and July motion result. The script uses this packet layout and has no independent accuracy estimate. The scanned June vote, map colors, boundaries, individual positions and legal effect still require review. Source retrieval and inspection took about five minutes of elapsed time, excluding writing and tests.
+
 ### Following milestones
 
 | Order | Candidate | What to prove |
 | --- | --- | --- |
-| 2 · Zoning | [Salida Ordinance 2026-18](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18) | Compare the zoning maps and ordinance. Explain which corrections, if any, changed permitted uses. Cite the applicable map and code version. |
 | 3 · Spending | [Pueblo sewer project 26-020](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&issue=project-26-020) | Separate the contract, contingency, transfers and later amendment. Distinguish proposals, authorizations and documented payments. Check for double counting. |
 | 4 · Automation review | Energy, housing, zoning and spending | Compare drafts with all four reviewed guides. Classify each field as safe to extract, needing review or unsupported. Measure corrections, missing citations, review time and use of free resources. |
 

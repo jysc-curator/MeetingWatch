@@ -192,7 +192,9 @@ The [First & D housing guide](https://jysc-curator.github.io/MeetingWatch/resear
 
 `research/explainers.js` checks jurisdiction, issue, meeting IDs, dates, document references and normalized excerpts. The energy guide also requires both indexed roll calls. `research/housing.js` checks each meeting separately. New December minutes or a changed agenda withhold the corresponding sections until reviewed. A new event for this ordinance requires review of the whole guide. Readers can still inspect available excerpts.
 
-These checks only cover indexed evidence. They cannot detect edits to an external recording or a document replaced at the same URL without an index change. Reopen the packet and recording, verify the votes against any new minutes and check for later action before revising a guide. Update its review date, expected evidence and the corresponding selection of public records in `tests/salida_2026_23.json` or `tests/salida_2026_28.json` together. Keep editorial text out of archived excerpts and watchlist comparisons. Reading a guide requires no model calls, paid services or additional stored user data.
+The [505 Oak zoning guide](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18&guide=map) compares the block at Dreamers Circle on two maps in the July packet. The diagrams simplify the map symbols. Open the originals to inspect boundaries. `research/zoning.js` checks each meeting separately, including the 2023 source for the [earlier project](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&issue=ordinance-2026-18&guide=homes). The July minutes give the result without labeling each member's vote. The same-number Museum Day resolution stays separate.
+
+These checks only cover indexed evidence. They cannot detect edits to an external recording or a document replaced at the same URL without an index change. Reopen source documents, check the applicable code edition, verify the votes against any new minutes and check for later action before revising a guide. Update its review date, expected evidence and the corresponding selection of public records in `tests/salida_2026_18.json`, `tests/salida_2026_23.json` or `tests/salida_2026_28.json` together. Keep editorial text out of archived excerpts and watchlist comparisons. Reading a guide requires no model calls, paid services or additional stored user data.
 
 #### Reproduce the housing draft
 
@@ -203,6 +205,16 @@ python -m scripts.draft_transfer 1487.pdf 1471.pdf --start 49 --ordinance 2026-2
 ```
 
 The local script reads the action form, adjacent contract and first two minutes pages. It prints candidate values with PDF page numbers for review. The rules depend on this packet layout and do not establish the amended terms, individual votes or a closing. Compare each field with the cited page and check the final action separately. The script does not publish or update the archive.
+
+#### Reproduce the zoning draft
+
+Save the [July packet](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1364,plainText=false)#page=145), [July minutes](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1384,plainText=false)#page=2) and [November 2023 packet](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=251,plainText=false)#page=205) under their file numbers and run the local comparison.
+
+```console
+python -m scripts.draft_zoning 1364.pdf 1384.pdf 251.pdf
+```
+
+Read the page references in the output. The rules cover this document layout. Compare the July packet's earlier map on p. 159 and the proposed update on p. 152 at Oak Street and Dreamers Circle. Verify both legends, the staff list on p. 146, the operative text on p. 149 and the [June consent vote](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1369,plainText=false)#page=1) visually. Check [Chapter 16](https://www.cityofsalida.com/media/20556#page=48), effective December 22, 2025, §§16-2-50(a) and 16-2-70(f). A map label by itself cannot establish new development rights. The draft stays local and never publishes votes or permit advice.
 
 ### Watchlists and votes
 
@@ -223,6 +235,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-zoning-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-zoning-20261216) preserves the housing and energy guides. Restore `research/`, `scripts/check_research.py` and `tests/issues.test.js` from it to withdraw the zoning preview. Run the tests and browser checks, then deploy with `[no-paid-ai]`. The offline scripts can remain in place. A shared zoning link still opens the issue, and existing watchlists and archive data stay intact.
 
 The [pre-housing-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-housing-20261216) preserves the energy guide. To withdraw only the housing release, restore `research/`, `scripts/check_research.py` and `tests/issues.test.js` from that tag, then run the preview checks and deploy with `[no-paid-ai]`. Keep the archive branch and browser watchlists intact. Shared housing links still open the ordinary issue in that version.
 

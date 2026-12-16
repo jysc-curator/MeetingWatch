@@ -314,6 +314,11 @@ th:first-child,td:first-child{text-align:left}
 .answer{color:#344e4b;padding-bottom:19px;line-height:1.6}
 .answer>*+*{margin-top:12px}
 .answer .definition{padding:10px 13px;background:#f4f6f2;border-radius:6px;font-size:14px}
+.zone-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.zone-compare figure{margin:0;min-width:0}
+.zone-compare figcaption{font-size:14px;line-height:1.4;margin-top:7px}
+.zone-compare figcaption b{display:block;color:var(--ink)}
+.zone-compare svg{display:block;width:100%;height:auto;border:1px solid #d5dfda;border-radius:7px}
 .definition a{white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .definition svg{width:14px!important;height:14px!important}
 .vote-step a{white-space:nowrap}
@@ -353,6 +358,10 @@ th:first-child,td:first-child{text-align:left}
  .guide th,.guide td{padding:7px 2px;font-size:13px}
  .guide-profile{font-size:13px}
  .topics summary{padding:13px 0}
+}
+@media(max-width:440px){
+ .zone-compare{grid-template-columns:1fr;gap:16px}
+ .zone-compare svg{max-width:260px}
 }
 @media(max-width:380px){
  .guide{padding:13px}

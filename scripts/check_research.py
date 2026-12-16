@@ -46,7 +46,8 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "housing.js", "research.css", "range.svg", "index.html"}:
+        if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "housing.js",
+                        "zoning.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
@@ -119,6 +120,7 @@ def check(browser, width):
     check_issues(page, payload)
     check_explanation(page, payload)
     check_housing(page, payload)
+    check_zoning(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
@@ -318,6 +320,43 @@ def check_housing(page, payload):
     page.goto(SITE+"?area=co-city-salida&issue=ordinance-2026-23&guide=fontana")
     page.wait_for_selector('[data-topic="fontana"][open]')
     assert "Adopted 5–1" in page.inner_text(".issue-hero")
+
+
+def check_zoning(page, payload):
+    rows = json.loads((ROOT.parent / "tests/salida_2026_18.json").read_text(encoding="utf-8"))["meetings"]
+    payload["meetings"].extend(rows)
+    page.goto(SITE)
+    page.click("#zoning-example")
+    page.wait_for_selector('[data-topic="map"][open]')
+    page.wait_for_url("**&guide=map")
+    link = page.url
+    assert page.locator(".zone-compare figure").count() == 2
+    assert "Map approved" in page.inner_text(".issue-hero")
+    assert not page.locator(".vote-panel table").count()
+    assert "Museum Day" not in page.inner_text(".issue-history")
+    for topic in ("uses", "decision", "city", "homes"):
+        page.locator(f'[data-topic="{topic}"] summary').press("Enter")
+        page.wait_for_url("**&guide="+topic)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('.guide [data-issue="ordinance-2022-21"]')
+    page.wait_for_selector(".event")
+    assert "2022-21" in page.inner_text(".issue-hero")
+    page.go_back()
+    page.wait_for_selector('[data-topic="homes"][open]')
+    page.goto(link)
+    page.reload()
+    page.wait_for_selector(".zone-compare")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    rows[0]["motions"][0][1] = rows[0]["motions"][0][1].replace("PASSED", "FAILED")
+    page.reload()
+    page.wait_for_selector(".guide")
+    assert "unconfirmed" in page.inner_text(".issue-hero")
+    assert not page.locator(".zone-compare").count()
+    assert page.locator(".comparison").count() == 1
+    page.goto(link.replace("ordinance-", "resolution-"))
+    page.wait_for_selector(".event")
+    assert "Museum Day" in page.inner_text(".issue-history")
+    assert not page.locator(".guide").count()
 
 
 if __name__ == "__main__":

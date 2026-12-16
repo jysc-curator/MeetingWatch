@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal});
-  for (const file of ['explainers','housing','issues','watchlist','research']) {
+  for (const file of ['explainers','housing','zoning','issues','watchlist','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -116,6 +116,58 @@ test('withhold just the unverified step on missing or changed housing evidence',
   assert.equal(g.steps.length,1);
   assert.equal(g.steps[0].stage,'Final vote');
   assert.equal(housing((a,b)=>{a.minutes=null;b.draft=true;}).get(house).guide,undefined);
+});
+
+function zoning(edit=()=>{}) {
+  const e=setup();
+  e.fixture=structuredClone(require('./salida_2026_18.json'));
+  edit(...e.fixture.meetings);
+  return vm.runInContext(`
+    areas={'co-city-salida':{city:'Salida',kind:'city'}};
+    meetings=fixture.meetings.map(m=>makeIndex(m,false));
+    issueIndex=buildIssues(meetings);
+    current={guide:'map'};
+    issueIndex`,e);
+}
+const zone=salida+'/ordinance-2026-18';
+test('map evidence stays separate from Museum Day, project approvals and individual votes',()=>{
+  const index=zoning();
+  const g=index.get(zone).guide;
+  assert.equal(index.get(salida+'/resolution-2026-18').guide,undefined);
+  assert.equal(g.steps[0].result,'Advanced 6–0');
+  assert.equal(g.steps[1].result,'Map approved');
+  assert.equal(g.members.length,0);
+  assert.equal(g.indexedVotes,false);
+  const topic=id=>g.topics.find(t=>t.id===id).body;
+  assert.match(topic('map'),/page=159[\s\S]*page=152/);
+  assert.match(topic('homes'),/2022[\s\S]*44 homes[\s\S]*fileId=251[\s\S]*ordinance-2022-21/);
+  assert.match(topic('uses'),/16-2-70\(f\)/);
+  assert.equal(zoning(m=>m.motions[1][1]+=' Updated').get(zone).guide.steps.length,2);
+});
+test('changed primary evidence withholds the affected part of the zoning guide',()=>{
+  for (const change of [
+    m=>m.motions[0][1]=m.motions[0][1].replace('PASSED','FAILED'),
+    m=>m.motions.shift(), m=>m.motions[0][0]=4,
+    m=>m.minutes=null, m=>m.agendaItems[0]+=' Amended', m=>m.draft=true
+  ]) {
+    const g=zoning(change).get(zone).guide;
+    assert.equal(g.steps.length,1,String(change));
+    assert.match(g.summary,/unconfirmed/);
+    assert.doesNotMatch(JSON.stringify(g),/Map approved|505 Oak|44 homes|page=152/);
+  }
+  const g=zoning((_,m)=>m.minutes=null).get(zone).guide;
+  assert.equal(g.steps.length,1);
+  assert.equal(g.steps[0].result,'Map approved');
+  assert.doesNotMatch(JSON.stringify(g),/6–0|the date of the first reading/);
+  assert.match(g.topics.find(t=>t.id==='decision').body,/first reading needs review/);
+  assert.equal(zoning((m,n)=>{m.minutes=n.minutes=null;}).get(zone).guide,undefined);
+});
+test('a changed background report only removes the historical claim',()=>{
+  const g=zoning((m,n,o,report)=>report.agendaItems[0]+=' Revised').get(zone).guide;
+  assert.ok(g.topics.some(t=>t.id==='map'));
+  assert.ok(!g.topics.some(t=>t.id==='homes'));
+  const updated=zoning((m,n,o)=>o.agendaItems[0]+=' Revised').get(zone).guide;
+  assert.doesNotMatch(updated.topics.find(t=>t.id==='homes').body,/data-issue=/);
 });
 
 test('scope each number to its document type and local format',()=>{
