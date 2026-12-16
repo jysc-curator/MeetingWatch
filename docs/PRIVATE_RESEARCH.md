@@ -29,6 +29,8 @@ A fresh launch includes the checked version. **Reset trial** clears all temporar
 
 For the optional [source monitoring trial](SOURCE_CHECKS.md#try-the-comparison), start the studio with `--watch` and a saved capture. The review desk compares the earlier agenda with the current one, highlights a simulated motion change and shows the historical edition separately. Only the local copies are checked automatically.
 
+The [replacement walkthrough](REPLACEMENT_REVIEW.md#try-both-kinds-of-review) uses a separate instance on port 8768. Approve an updated citation or practice rewriting a decision, compare **Approved editions** with the reader’s **Guide history** and roll back to the original. Editions live only for the current trial session.
+
 ## What would a reader see?
 
 Eight readers ask about the same ordinance. The first request creates one job. The other seven share its status. A worker assembles a draft from existing material and a reviewer checks the evidence. Only after sign-off can everyone read that version. A later reader gets the approved guide even when the work allowance is zero.
@@ -72,4 +74,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · [Review a new edition](SOURCE_CHECKS.md#next-decision) when the source changes permanently. Keep public requests off until recurring source checks, access controls, spending limits, service failure and rollback have been demonstrated.
+**Next step** · [Test local recovery across restarts](REPLACEMENT_REVIEW.md#next-milestone). Keep public requests off until recurring source checks, access controls, spending limits, service failure and rollback have been demonstrated.

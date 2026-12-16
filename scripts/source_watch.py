@@ -146,7 +146,7 @@ class Watch:
         fields = self.cache[file][1]
         if not all(fields.get(n) for n in numbers):
             return dict(status="unavailable", reason="Could not read every cited page")
-        return self.compare(file, found, fields)
+        return dict(self.compare(file, found, fields), sha256=checksum)
 
     def compare(self, file, found, fields):
         baseline = self.pages[str(file)]
@@ -177,7 +177,7 @@ class Watch:
                 fields = dict(self.pages["1419"])
                 fields["passage"] = fields["passage"].replace("removing Amendment 2", "retaining Amendment 2")
                 fields["2"] = digest(fields["passage"].encode())
-                report[5].update(self.compare(1419, 1419, fields))
+                report[5].update(self.compare(1419, 1419, fields), sha256=fields["2"])
             elif mode == "missing":
                 report[5].update(status="unavailable", reason="Minutes unavailable")
             report[3 if mode == "earlier" else 5]["scenario"] = mode

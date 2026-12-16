@@ -50,4 +50,4 @@ python -m scripts.check_source_watch data/cache/salida-snapshot
 
 ## Next decision
 
-An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. Next, let a reviewer confirm an unchanged passage and update its citation, or rewrite an answer when the decision changed. Require a fresh check before release. Keep that work private until reviewer access, ongoing source collection, cost limits and rollback have been tested.
+An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. The [replacement review trial](REPLACEMENT_REVIEW.md) now demonstrates citation updates, a fictional change in outcome, dated history and rollback. Recheck the saved files again when adding support for restarts.

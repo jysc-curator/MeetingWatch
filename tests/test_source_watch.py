@@ -166,3 +166,146 @@ def test_simulations_are_private_and_cannot_mask_real_drift(folder):
     trial.check_sources()
     assert trial.scenario == "observed"
     assert set(trial.view(rental.ISSUE)["active"]["withheld"]) == {"overview", "context", "readings"}
+
+
+@pytest.fixture
+def workspace(folder, monkeypatch):
+    app = Trial(folder, restore_rental=True, watch=folder)
+    prior = b"%PDF-previous"
+    (folder / "1402.pdf").write_bytes(prior)
+    app.watch.pages["earlier"]["sha256"] = sw.digest(prior)
+    monkeypatch.setattr(sw, "inspect_pdf", lambda file, raw, pages: dict(app.watch.pages[str(file)], **{"2": "changed"}))
+    return app
+
+
+def replacement_action(app, action, **fields):
+    view = app.view(rental.ISSUE, True)
+    return dict(issue=rental.ISSUE, run=app.run, token=view["sources"]["token"], version=view["active"]["version"],
+                action=action, **fields)
+
+
+def inspect(app, mode):
+    return app.action(replacement_action(app, "inspect", scenario=mode), True)
+
+
+def approve_packet(app):
+    view = app.view(rental.ISSUE, True)
+    return replacement_action(app, "release", checked=view["active"]["withheld"], confirmed=True)
+
+
+def test_approval_updates_citation_without_regeneration_or_rewriting_history(workspace):
+    app, issue = workspace, rental.ISSUE
+    original = app.store.read(issue)
+    app.store.capacity(0)
+    prior = app.store.stats()
+    view = inspect(app, "earlier")
+    assert view["replacement"]["kind"] == "citation"
+    assert set(view["replacement"]["sections"]) == {"readings", "overview"}
+    assert app.store.request(issue)["state"] == "source_review"
+    packet = approve_packet(app)
+    with pytest.raises(PermissionError):
+        app.action(packet)
+    for changes in [dict(checked=["readings"]), dict(checked=["readings", "overview", "overview"]),
+                    dict(confirmed=False), dict(checked=["context", "overview"])]:
+        with pytest.raises(ValueError):
+            app.action(packet | changes, True)
+    approved = app.action(packet, True)
+    edition = approved["active"]
+    assert edition["state"] == "available"
+    assert edition["version"] != original["version"]
+    assert edition["sections"]["overview"]["body"] == original["sections"]["overview"]["body"]
+    assert rental.url(1413, 2) not in json.dumps(edition["sections"])
+    assert rental.url(1402, 2) in edition["sections"]["readings"]["body"]
+    for name in ("residency", "nights", "context"):
+        assert edition["sections"][name] == original["sections"][name]
+        assert edition["section_reviews"][name] == original["section_reviews"][name]
+    assert approved["editions"][0]["sections"] == original["sections"]
+    with pytest.raises(ValueError, match="changed"):
+        app.action(packet, True)
+    assert app.store.request(issue)["sections"] == edition["sections"]
+    for key in ("attempts", "jobs", "remaining"):
+        assert app.store.stats()[key] == prior[key]
+
+
+def test_motion_requires_rewrite_and_rolls_back_without_losing_approved_copy(workspace):
+    app, issue = workspace, rental.ISSUE
+    original = app.store.read(issue)
+    inspect(app, "motion")
+    packet = approve_packet(app) | dict(outcomes=["Kept", "Kept"], rewrite=True,
+                                       explanation="This simulated decision would retain both requirements.")
+    for changes in [dict(explanation=" "), dict(rewrite=False), dict(outcomes=["Kept", "Removed"]),
+                    dict(explanation=rental.REVIEWED_SUMMARY), dict(explanation="x" * 601)]:
+        with pytest.raises(ValueError):
+            app.action(packet | changes, True)
+    assert not app.view(issue)["active"]["sections"]
+    approved = app.action(packet, True)["active"]
+    assert approved["sections"]["overview"]["exercise"]
+    assert approved["change"]["scenario"] == "motion"
+    assert all(a["result"] == "Kept" for a in approved["sections"]["overview"]["amendments"])
+    assert "Rovinsky" not in json.dumps(approved)
+    rollback = replacement_action(app, "rollback")
+    with pytest.raises(PermissionError):
+        app.action(rollback)
+    restored = app.action(rollback, True)
+    assert app.store.read(issue) == original
+    assert restored["editions"][1]["sections"] == approved["sections"]
+    reader = app.view(issue)
+    assert packet["explanation"] not in json.dumps(reader)
+    assert not {"archive", "replacement", "editions"} & reader.keys()
+    assert "token" not in reader["sources"]
+    assert "Restored" in reader["updates"][0]["summary"]
+    assert inspect(app, "motion")["active"]["sections"] == approved["sections"]
+    assert len(app.store.history(issue)) == 2
+    with pytest.raises(ValueError, match="changed"):
+        app.action(rollback, True)
+
+
+def test_approval_is_bound_to_bytes_even_when_cited_passage_and_id_stay_same(workspace, folder):
+    app, issue = workspace, rental.ISSUE
+    path = folder / "1413.pdf"
+    path.write_bytes(b"%PDF-unchanged-passage-1")
+    app.check_sources()
+    stale = approve_packet(app)
+    path.write_bytes(b"%PDF-unchanged-passage-2")
+    with pytest.raises(ValueError, match="changed"):
+        app.action(stale, True)
+    approved = app.action(approve_packet(app), True)
+    assert approved["active"]["version"] != stale["version"]
+    assert not approved["sources"]["rollback"]
+    with pytest.raises(ValueError, match="requires the original"):
+        app.action(replacement_action(app, "rollback"), True)
+    path.write_bytes(b"%PDF-unchanged-passage-3")
+    app.check_sources()
+    assert app.store.read(issue)["state"] == "source_review"
+    assert len(app.store.history(issue)) == 2
+
+
+def test_real_drift_takes_precedence_over_replay_and_blocks_rollback(workspace, folder):
+    app = workspace
+    inspect(app, "earlier")
+    approval = approve_packet(app)
+    inspect(app, "missing")
+    inspect(app, "earlier")
+    with pytest.raises(ValueError, match="changed"):
+        app.action(approval, True)
+    app.action(approve_packet(app), True)
+    action = replacement_action(app, "rollback")
+    (folder / "1419.pdf").write_bytes(b"")
+    with pytest.raises(ValueError, match="changed"):
+        app.action(action, True)
+    assert not app.store.read(rental.ISSUE)["sections"]
+    assert "replacement" not in app.view(rental.ISSUE, True)
+
+
+def test_unrecognized_edits_or_multiple_alerts_cannot_be_approved(workspace, folder, monkeypatch):
+    app = workspace
+    monkeypatch.setattr(sw, "inspect_pdf", lambda *a: {"2": "changed", "passage": "Different item"})
+    (folder / "1413.pdf").write_bytes(b"%PDF-Wrong item")
+    app.check_sources()
+    assert "replacement" not in app.view(rental.ISSUE, True)
+    with pytest.raises(ValueError, match="eligible"):
+        app.action(approve_packet(app), True)
+    (folder / "1419.pdf").write_bytes(b"%PDF-Unrecognized motion")
+    app.check_sources()
+    assert "replacement" not in app.view(rental.ISSUE, True)
+    assert len(app.store.history(rental.ISSUE)) == 1

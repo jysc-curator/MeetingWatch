@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from .private_research import Store, encode, paragraphs
 from . import rental_guide as rental
 from .source_watch import Watch, MODES
+from .replacement_review import EditionReview
 from .simulate_research import HISTORY, ROOT, ZONING, fixtures
 
 
@@ -85,6 +86,7 @@ class Trial:
         self.saved_limit = 12
         self.scenario = "observed"
         self.report = []
+        self.editions = EditionReview(self.store, self.watch) if self.watch else None
         self.check_sources()
 
     def check_sources(self):
@@ -101,12 +103,7 @@ class Trial:
                 self.scenario = "observed"
             if report == self.report:
                 return
-            # Hold all dependencies of a changed file, even if the extracted wording matches.
-            # Neither readers nor a worker can release the old template over new evidence.
-            self.store.observe_batch({
-                rental.BASE.format(row["file"]): self.watch.files[row["file"]] if row["status"] == "verified" else None
-                for row in report
-            })
+            self.editions.observe(report)
             self.report = report
 
     def monitor(self):
@@ -148,8 +145,6 @@ class Trial:
                 state = item["state"]
                 if state in ("unrequested", "superseded"):
                     state = "unrequested" if stats["remaining"] else "paused"
-                if key == rental.ISSUE and alerts and all(r["status"] == "changed" for r in alerts):
-                    state = "source_review"
                 rows.append(dict(key=key, title=title, icon=icon, state=state,
                                  partial=bool(item["sections"] and item["withheld"]),
                                  updated=key == ZONING and state == "available" and self.mode == "revised"))
@@ -160,11 +155,7 @@ class Trial:
             if issue == rental.ISSUE and self.watch:
                 result["sources"] = dict(scenario=next((r["scenario"] for r in alerts if "scenario" in r), "observed"),
                                          count=len(alerts))
-                if desk:
-                    result["sources"]["report"] = self.report
-                    history = store.history(issue)
-                    if alerts and history:
-                        result["archive"] = store.archived(issue, history[-1]["version"])
+                self.editions.describe(result, desk)
             if desk:
                 result["remaining"] = stats["remaining"]
                 if active["state"] in ("review", "returned"):
@@ -196,6 +187,15 @@ class Trial:
                 self.wake.set()
             elif not desk:
                 raise PermissionError
+            elif action in ("release", "rollback"):
+                if issue != rental.ISSUE or not self.editions:
+                    raise ValueError("Open a monitored rental guide.")
+                self.check_sources()
+                if action == "release":
+                    self.editions.approve(data)
+                else:
+                    self.report = self.editions.rollback(data)
+                    self.scenario = "observed"
             elif action == "inspect":
                 scenario = data.get("scenario")
                 if issue != rental.ISSUE or not self.watch or scenario not in MODES:

@@ -104,7 +104,10 @@ function answer(name, s) {
     return '<div class="answer">'+body.innerHTML+'</div>';
   }
   const decisions = !s.amendments ? '' : '<div class="dispositions">'+s.amendments.map(row=>
-    '<div><small>Amendment '+row.number+'</small><b>'+esc(row.name)+'</b><span>'+esc(row.result)+'</span></div>').join('')+'</div>';
+    '<div class="'+(row.result==='Removed'?'removed':'kept')+'"><small>Amendment '+row.number+'</small><b>'+esc(row.name)+'</b><span>'+esc(row.result)+'</span></div>').join('')+'</div>';
+  if (s.exercise) return '<div class="answer"><p><b>Fictional exercise</b> · Both amendments are kept in this version. '+
+    'The real council removed the minimum-night proposal.</p><p>'+esc(s.body)+'</p>'+decisions+
+    '<small>Links in these answers open the actual records for comparison.</small></div>';
   const record = !s.motion ? '' : '<details class="record"><summary>Read the motion and roll calls '+icon('down')+'</summary>'+
     '<blockquote>“'+esc(s.motion)+'”</blockquote>'+s.steps[1].source+
     '<table><thead><tr><th>Member</th><th>Aug 4</th><th>Sep 1</th></tr></thead><tbody>'+
@@ -121,7 +124,7 @@ function reader(a) {
   const order = name => rank.includes(name)?rank.indexOf(name):100;
   ids.sort((x,y)=>order(x)-order(y));
   let html = progress(a);
-  if (all.overview) html+='<section class="intro"><div class="row"><h2>What happened</h2><small>Reviewed '+
+  if (all.overview) html+='<section class="intro"><div class="row"><h2>'+(all.overview.exercise?'Simulated outcome':'What happened')+'</h2><small>Reviewed '+
     day(a.reviewed)+'</small></div>'+answer('overview',all.overview)+'</section>';
   if (ids.length) html+='<div class="row heading"><h2>Questions &amp; answers</h2><small>'+ids.length+' available</small></div>'+
     ids.map((id,i)=>'<details class="question" data-id="'+id+'" '+(!i?'open':'')+'><summary>'+
@@ -232,24 +235,86 @@ function sourceAlert(row) {
 }
 function sourcePanel(a) {
   const {scenario,count,report} = data.sources;
+  const approved = !!a.change;
   const modes = {observed:'Check saved files',earlier:'Earlier agenda',motion:'Changed motion',missing:'Missing minutes'};
   const affected = a.withheld.map(k=>({overview:'Overview',residency:'Proof of residency',nights:'Minimum nights',
     context:'Staff reasoning',readings:'Two readings'})[k]);
-  return '<section class="monitor"><div class="row"><h2>Source review</h2><b>'+(report.length-count)+' of '+report.length+
-    ' verified</b></div><p class="muted">Checking local copies every 10 seconds. Replays affect only this trial.</p>'+
+  return '<section class="monitor"><div class="row"><h2>Source review</h2><b>'+(approved?'Replacement approved':(report.length-count)+' of '+report.length+
+    ' verified')+'</b></div><p class="muted">Checking local copies every 10 seconds. Replays affect only this trial.</p>'+
     '<div class="replay">'+Object.entries(modes).map(([id,title])=>'<button data-action="inspect" data-id="'+id+
       '" aria-pressed="'+(scenario===id)+'">'+title+'</button>').join('')+'</div>'+
-    (count ? report.filter(row=>row.status!=='verified').map(sourceAlert).join('')+
-      '<p><b>On hold</b> · '+affected.join(' · ')+'</p><p class="muted">Restore verified sources or prepare a new edition before release.</p>'+
+    (approved ? '<p>'+esc(a.change.summary)+'</p>'+
+      (data.sources.rollback?'<button class="undo" data-action="rollbackPrompt">Roll back to original</button>':'') :
+      count ? report.filter(row=>row.status!=='verified').map(sourceAlert).join('')+
+      '<p><b>On hold</b> · '+affected.join(' · ')+'</p>'+
+      (data.replacement?'<button class="primary" data-action="replacement">'+
+        (data.replacement.kind==='citation'?'Review citation update':'Review revised explanation')+icon('arrow')+'</button>' :
+        '<p class="muted">Restore the verified files or investigate this change before release.</p>')+
       (data.archive?'<button data-action="archive">'+icon('book')+' Reviewed copy · '+day(data.archive.reviewed)+'</button>':'') : '')+
     '<details><summary>All meeting documents '+icon('down')+'</summary>'+
     report.map(r=>'<div class="inventory"><span>'+esc(r.label)+'</span><small>File '+r.file+
       (r.found && r.file!==r.found?' → '+r.found:'')+' · '+esc(r.status)+'</small></div>').join('')+'</details></section>';
 }
+const stamp = iso => new Date(iso).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'medium'});
+function editions(a) {
+  if (!data.updates?.length) return '';
+  const history = reviewer && data.editions ? '<details class="library"><summary>Approved editions · '+data.editions.length+
+    icon('down')+'</summary>'+data.editions.map((e,i)=>'<div class="inventory"><div><b>'+
+      (i===0?'Original guide':e.change.kind==='decision'?'Fictional decision':'Citation update')+
+      (a.version===e.version?' · Current':'')+'</b><br><small>'+
+      (e.change?stamp(e.change.at):day(e.reviewed))+'</small></div><button data-action="edition" data-id="'+i+
+      '">View copy</button></div>').join('')+'</details>' : '';
+  return '<section class="timeline">'+history+'<details><summary>Guide history'+icon('down')+'</summary>'+
+    data.updates.map(row=>'<div><small>'+stamp(row.at)+'</small><p>'+esc(row.summary)+'</p></div>').join('')+
+    '<div><small>'+day(data.firstReview)+'</small><p>Original guide reviewed against six official records.</p></div></details></section>';
+}
+function replacementDialog() {
+  const edit = data.replacement, motion = edit.kind==='decision';
+  const sections = edit.sections;
+  const ids = ['overview','readings','residency','nights','context'].filter(k=>sections[k]);
+  const source=data.sources.report.find(row=>row.status==='changed');
+  const changes = motion ? '<div class="inspection"><b>Fictional motion</b><blockquote class="altered">'+
+    changedPassage(source.after,source.before)+'</blockquote></div>'+
+    '<h3>Revised explanation</h3><p>'+esc(sections.overview.body)+'</p>'+
+    '<button class="suggest" data-action="rewrite">Use revised explanation</button>'+
+    '<label>Explain the fictional outcome<textarea id="explanation" maxlength="600" rows="4"></textarea></label>'+
+    '<fieldset><legend>Confirm the simulated motion</legend>'+sections.overview.amendments.map(row=>
+      '<label>'+esc(row.name)+'<select class="disposition"><option value="">Select outcome</option>'+
+      '<option>Kept</option><option>Removed</option></select></label>').join('')+'</fieldset>' :
+    '<div class="inspection"><b>Item 8 · Matching text on page 2</b><blockquote>'+esc(source.after)+'</blockquote></div>';
+  const checks = ids.map(k=>{
+    const s=sections[k], ref=s.sources.find(url=>url.includes('fileId='+source.found+','));
+    return '<div class="edition-check"><b>'+(k==='overview'?'Overview':esc(s.title))+'</b>'+
+      (k==='overview'?(motion?'<p>Both amendments kept in this exercise.</p>':'<p>'+esc(s.body)+'</p>'+cite(ref)):answer(k,s))+
+      '<label><input class="section-check" type="checkbox" value="'+k+'"> I checked this section</label></div>';
+  }).join('');
+  dialog(motion?'Review a changed decision':'Review a citation update',
+    '<div class="release"><p>'+esc(edit.summary)+'</p>'+changes+'<h3>Check '+ids.length+' affected sections</h3>'+checks+
+    '<label><input id="confirm-source" type="checkbox"> '+(motion?'I checked the revised text against the simulated motion.':
+      'I verified the same agenda item, wording and page in the replacement file.')+'</label>'+
+    '<p>The previous edition stays in the local review desk.</p></div>','release',motion?'Approve simulation':'Approve updated citation');
+  $('#modal').scrollTop=0;
+  validateRelease();
+}
+function validateRelease() {
+  const content=$('#explanation');
+  const ready = $('#confirm-source').checked && !$('.section-check:not(:checked)') &&
+    (!content || (content.value.trim() && [...document.querySelectorAll('.disposition')].every(s=>s.value)));
+  $('#modal [data-action=release]').disabled=!ready;
+}
+function archivedDialog(edition) {
+  dialog('Reviewed copy · '+day(edition.reviewed),
+    '<div class="note">Historical edition for comparison only. Source links open the city’s files as served today.</div>'+
+    (edition.change?'<p>'+esc(edition.change.summary)+'</p>':'')+reader({...edition,state:'available'}));
+  $('#modal').scrollTop=0;
+}
 function render() {
   const a = data.active;
   sidebar();
-  $('#main').innerHTML = hero(a)+(reviewer && data.sources?.report ? sourcePanel(a) : '')+(reviewer ? review(a) : reader(a));
+  $('#main').innerHTML = hero(a)+(reviewer && data.sources?.report ? sourcePanel(a) : '')+
+    (a.change && !reviewer?'<div class="note"><b>'+(a.change.kind==='decision'?'Private simulation':'Citation updated')+
+      ' · '+stamp(a.change.at)+'</b><p>'+esc(a.change.summary)+'</p></div>':'')+
+    editions(a)+(reviewer ? review(a) : reader(a));
   const scenario = data.sources?.scenario;
   if (issue===rental) $('.hero').insertAdjacentHTML('afterend','<div class="scenario">'+icon('file')+
     (scenario && scenario!=='observed' ? ' Private replay · '+(scenario==='earlier'?'Earlier agenda':'Simulated evidence change') :
@@ -330,13 +395,17 @@ async function load(action='view', extra={}, force=false) {
       document.body.innerHTML='<main class="wrap"><h2>Local trial stopped</h2><p>Your temporary workspace is closed. You can close this tab.</p></main>';
       return;
     }
-    if (!reviewer) { delete result.draft; delete result.change; delete result.motion; delete result.remaining; }
+    if (!reviewer) {
+      for (const field of ['draft','change','motion','remaining','editions','archive','replacement']) delete result[field];
+      if (result.sources) {delete result.sources.report; delete result.sources.token;}
+    }
     if (force || write || !data) $('#error').hidden = true;
     accept(result, force || write);
     if (write) {
       const messages = {request:'Request recorded',save:'Draft saved. Check the sections again.',approve:'Approved for local readers',
         return:'Draft returned for changes',reopen:'Draft reopened',reset:'Trial reset',pause:'Work paused',resume:'Work resumed',
-        source:'Trial source updated',inspect:'Local sources checked'};
+        source:'Trial source updated',inspect:'Local sources checked',release:'Approved for this private trial',
+        rollback:'Original guide restored'};
       toast(messages[action]);
     }
   } catch(e) {
@@ -377,9 +446,21 @@ document.addEventListener('click', e=>{
     case 'close': return $('#modal').close();
     case 'settings': return controls();
     case 'inspect': return load('inspect',{scenario:id});
-    case 'archive': return dialog('Reviewed copy · '+day(data.archive.reviewed),
-      '<div class="note">Historical edition for comparison only. Source links open the city’s files as served today.</div>'+
-      reader({...data.archive,state:'available'}));
+    case 'archive': return archivedDialog(data.archive);
+    case 'edition': return archivedDialog(data.editions[Number(id)]);
+    case 'replacement': return replacementDialog();
+    case 'rewrite':
+      $('#explanation').value=data.replacement.sections.overview.body;
+      $('#explanation').dispatchEvent(new Event('input',{bubbles:true}));
+      return;
+    case 'release': return load('release',{token:data.sources.token,confirmed:$('#confirm-source').checked,
+      checked:[...document.querySelectorAll('.section-check:checked')].map(c=>c.value),
+      outcomes:[...document.querySelectorAll('.disposition')].map(s=>s.value),
+      rewrite:!!$('#explanation')?.value.trim(),explanation:$('#explanation')?.value});
+    case 'rollbackPrompt': return dialog('Restore the original guide?',
+      '<p>We will check all six local files again and end this replay. The original will return only if they all match. Both editions stay in history.</p>',
+      'rollback','Restore original');
+    case 'rollback': return load('rollback',{token:data.sources.token});
     case 'edit': return edit();
     case 'return': return dialog('Return for changes',
       '<label>Private note<textarea id="reason" rows="4" maxlength="500" placeholder="What needs to be corrected?"></textarea></label>'+
@@ -407,6 +488,14 @@ document.addEventListener('click', e=>{
       if (followingOnly && !following.has(issue)) return choose([...following][0]);
       sidebar();
   }
+});
+document.addEventListener('input',e=>{
+  if (!e.target.closest('.release')) return;
+  if (e.target.id==='explanation' || e.target.classList.contains('disposition')) {
+    $('#confirm-source').checked=false;
+    document.querySelectorAll('.section-check').forEach(c=>c.checked=false);
+  }
+  validateRelease();
 });
 document.addEventListener('change',e=>{
   if (e.target.id==='mobile') choose(e.target.value);

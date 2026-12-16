@@ -79,6 +79,11 @@ CREATE TABLE limits (
 INSERT INTO limits VALUES (1, NULL, 0, 0);
 CREATE TABLE catalog (issue TEXT PRIMARY KEY, template TEXT NOT NULL);
 CREATE TABLE sources (url TEXT PRIMARY KEY, digest TEXT);
+CREATE TABLE editions (
+    issue TEXT NOT NULL REFERENCES catalog(issue), version TEXT NOT NULL,
+    reviewed TEXT NOT NULL, packet TEXT NOT NULL,
+    PRIMARY KEY(issue, version)
+);
 CREATE TABLE jobs (
     issue TEXT NOT NULL REFERENCES catalog(issue), version TEXT NOT NULL,
     state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
@@ -170,7 +175,15 @@ class Store:
         return db.execute("SELECT * FROM jobs WHERE issue=? AND version=?", (issue, version)).fetchone()
 
     def _read(self, db, issue):
-        version, stamps, _ = self._snapshot(db, issue)
+        version, stamps, template = self._snapshot(db, issue)
+        replacement = any((v or "").startswith("review:") for v in template["evidence"].values())
+        if replacement and None not in stamps.values():
+            edition = db.execute("SELECT packet FROM editions WHERE issue=? AND version=?", (issue, version)).fetchone()
+            if edition:
+                packet = json.loads(edition["packet"])
+                return dict(state="available", version=version, sections=packet["sections"],
+                            reviewed=packet["section_reviews"]["overview"], section_reviews=packet["section_reviews"],
+                            withheld=[], change=packet["change"])
         job = self._job(db, issue, version)
         exact = job and job["state"] == "available"
         previous = [job] if exact else db.execute(
@@ -194,6 +207,8 @@ class Store:
             state = "paused"
         if None in stamps.values():
             state = "insufficient_evidence"
+        elif replacement:
+            state = "source_review"
         return {"state": state, "version": version, "sections": visible,
                 "reviewed": dates.get("overview"), "section_reviews": dates,
                 "withheld": sorted(stamps.keys() - visible.keys())}
@@ -206,18 +221,42 @@ class Store:
     def history(self, issue):
         """Expose dates and fingerprints for audits, never obsolete answers as current."""
         with self.transaction(write=False) as db:
-            return [dict(row) for row in db.execute(
-                "SELECT reviewed,version FROM jobs WHERE issue=? AND state='available' ORDER BY rowid", (issue,))]
+            originals = db.execute("SELECT reviewed,version FROM jobs WHERE issue=? AND state='available' ORDER BY rowid",
+                                   (issue,))
+            editions = db.execute("SELECT reviewed,version FROM editions WHERE issue=? ORDER BY rowid", (issue,))
+            return [dict(row) for rows in (originals, editions) for row in rows]
 
     def archived(self, issue, version):
         """Read a specific approved edition separately, for the local review desk only."""
         with self.transaction(write=False) as db:
             job = self._job(db, issue, version)
+            if not job:
+                job = db.execute("SELECT *, 'available' AS state FROM editions WHERE issue=? AND version=?",
+                                 (issue, version)).fetchone()
             if not job or job["state"] != "available":
                 raise ValueError("No approved edition for this version")
             packet = json.loads(job["packet"])
             return dict(version=version, reviewed=job["reviewed"], sections=packet["sections"],
-                        section_reviews=packet["section_reviews"])
+                        section_reviews=packet["section_reviews"], change=packet.get("change"))
+
+    def approve_replacement(self, issue, version, sections, checked, reviewed, change, evidence):
+        """Attach trusted local corrections to the exact observed version without overwriting a prior edition."""
+        with self.transaction() as db:
+            current = self._read(db, issue)
+            if current["state"] != "source_review" or current["version"] != version:
+                raise ValueError("These sources are no longer awaiting review.")
+            if set(checked) != set(current["withheld"]) or set(checked) != set(sections):
+                raise ValueError("Check every affected section.")
+            dates = current["section_reviews"]
+            if not all(date.fromisoformat(reviewed) >= date.fromisoformat(d) for d in dates.values()):
+                raise ValueError("Review predates a retained answer.")
+            combined = current["sections"] | sections
+            if not all(s["sources"] and all(document(ref) in evidence for ref in s["sources"])
+                       for s in combined.values()):
+                raise ValueError("An answer still points to an unverified document.")
+            packet = dict(sections=combined, change=change, evidence=evidence,
+                          section_reviews=dates | {name: reviewed for name in sections})
+            db.execute("INSERT INTO editions VALUES (?,?,?,?)", (issue, version, reviewed, encode(packet)))
 
     def request(self, issue):
         with self.transaction() as db:
