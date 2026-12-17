@@ -1,0 +1,26 @@
+name: Unpublished council pilot
+on:
+  push:
+    branches: [codex/phase46c-unattended]
+    paths:
+      - .github/workflows/council-pilot.yml
+      - scripts/council_pilot.py
+
+permissions:
+  contents: read
+
+jobs:
+  june:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --no-cache-dir --quiet requests pytz python-dateutil pdfminer.six==20260107
+      - name: Discover and verify council items without publishing
+        run: python -m scripts.council_pilot
