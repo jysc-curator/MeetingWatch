@@ -11,7 +11,7 @@ const rental = 'co-city-salida/ordinance-2026-22';
 let outcomes = ['',''];
 const params = new URLSearchParams(location.search);
 let issue = params.get('issue') || zone;
-let reviewer = studio && params.get('view') === 'review';
+let reviewer = studio && (params.get('view') === 'review' || document.body.classList.contains('packet-practice'));
 let data, selected, followingOnly = false, sequence = 0, busy = false, polling = false, timer;
 let checked = new Set(), following = new Set();
 try { following = new Set(JSON.parse(localStorage.getItem('trial-following') || '[]')); } catch {}
@@ -71,6 +71,10 @@ function lockDesk(message='') {
     '<small>Use the code within 5 minutes. This tab locks after 15 minutes of inactivity or when you reload it.</small></div>'+
     '<a href="/?issue='+encodeURIComponent(issue)+'">'+icon('book')+'Read approved guides without signing in</a></form>';
   $('#access-note').textContent = message;
+  if (document.body.classList.contains('packet-practice')) {
+    $('.signin a').remove();
+    $('.signin h1').textContent='Packet practice sign-in';
+  }
   $('#desk-code').focus({preventScroll:true});
 }
 async function session(action, code) {
@@ -478,6 +482,10 @@ function laterPanel(info) {
     '<small>'+(info.last?'Last search '+stamp(info.last)+' · ':'')+(info.next?'Next '+stamp(info.next):'Automatic search off')+'</small>'+
     (info.held.length?'<p><b>On hold</b> · '+info.held.map(k=>topics[k]).join(' · ')+'</p>':'')+
     packetStatus(info.packetCheck)+
+    (info.packetCheck && location.port==='8770'?'<details class="packet-try"><summary>Practice a packet replacement '+icon('down')+'</summary>'+
+      '<p>Use the separate offline exercise to test a moved page, a changed figure or missing evidence. These decisions stay out of this review queue.</p>'+
+      '<p>Start <b>Open packet practice.cmd</b> in the scripts folder. In <b>Reviewer code.cmd</b>, type <b>8772</b>.</p>'+
+      '<a href="http://127.0.0.1:8772/studio?view=review" target="_blank" rel="noopener noreferrer">Open packet practice '+icon('external')+'</a></details>':'')+
     (info.comparisons?.length?'<section class="packet-notes"><h3>October packet comparisons</h3>'+
       info.comparisons.map(packetComparison).join('')+'</section>':'')+
     approved+'<details '+(info.pending || info.held.length?'open':'')+'><summary>Review records ('+info.records.length+')'+icon('down')+
@@ -696,6 +704,10 @@ function edit() {
 }
 function problem(message) {
   if ($('#modal').open) $('#problem').textContent = message;
+  else if ($('#practice-error')) {
+    $('#practice-error').textContent=message;
+    $('#practice-error').scrollIntoView({block:'nearest'});
+  }
   else {
     $('#error').hidden = false;
     $('#error').textContent = message+' ';
@@ -747,7 +759,7 @@ async function load(action='view', extra={}, force=false) {
   if (reviewer || (write && action!=='request')) headers['X-Trial-Desk'] = key;
   try {
     const response = await fetch('/trial',{method:'POST',headers,signal:AbortSignal.timeout(6000),
-      body:JSON.stringify({issue,action,run:data?.run,version:data?.active.version,revision:data?.draft?.revision,...extra})});
+      body:JSON.stringify({issue,action,run:data?.run,version:data?.active?.version,revision:data?.draft?.revision,...extra})});
     if (response.status===503 && response.headers.has('Retry-After')) {
       throw new Error('The local workspace is busy. Wait a few seconds, then refresh to check the current status.');
     }
@@ -765,14 +777,22 @@ async function load(action='view', extra={}, force=false) {
       setTimeout(()=>load('view',{},true),0);
       return;
     }
+    if (response.status===503 && data?.packetPractice) return lockDesk(result.error || 'Verify the saved exercise before continuing.');
     if (!response.ok) throw new Error(result.error || 'Refresh to reconnect to the trial.');
     if (write) $('#modal').close();
     if (result.stopped) {
       key = '';
       clearInterval(refreshTimer);
-      document.body.innerHTML=data.library?
+      document.body.innerHTML=data.packetPractice?
+        '<main class="wrap"><h2>Packet practice stopped</h2><p>The exercise and history are saved on this computer.</p></main>':data.library?
         '<main class="wrap"><h2>Workspace stopped</h2><p>Your approved editions are on this computer. Reopen the same library and reload this page to continue.</p></main>':
         '<main class="wrap"><h2>Local trial stopped</h2><p>Your temporary workspace is closed. You can close this tab.</p></main>';
+      return;
+    }
+    if (result.packetPractice || result.packetImage) {
+      if (write || force) $('#error').hidden=true;
+      await packetResponse(result,id);
+      if (action==='packetBackup') toast(result.backup?'Backup verified':'Could not update the backup. Check disk space.');
       return;
     }
     if (!reviewer) {

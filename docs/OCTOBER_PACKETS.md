@@ -44,7 +44,7 @@ The [daily search](LATER_RECORDS.md#search-boundaries) checks packet listings, a
 
 If the PDF cannot be verified, the desk removes its page links and pauses that meeting’s agenda and packet reviews. They share the same evidence. An open review loses its confirmation and keeps draft text available to copy. The server also rejects stale submissions. A dependent dated update disappears and the affected answers and overview go on hold. A flag by itself leaves the original September guide available. Independent reviews and the other meeting can still proceed.
 
-An exact restoration can reinstate the comparison and any still-valid decisions. A saved reviewer hold stays in effect. A changed file never becomes the new baseline automatically. Review and approval of replacement page evidence is the [next private milestone](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge).
+An exact restoration can reinstate the comparison and any still-valid decisions. A saved reviewer hold stays in effect. A changed file never becomes the new baseline automatically. Try the [offline replacement exercise](PACKET_REVIEW.md) to review simulated changes without affecting this monitor or the real queue.
 
 ### Limits and recovery
 

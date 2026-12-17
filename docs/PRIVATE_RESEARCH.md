@@ -82,4 +82,6 @@ The [October comparison](OCTOBER_PACKETS.md) links directly to the amended agend
 
 The [automatic packet check](OCTOBER_PACKETS.md#automatic-pdf-checks) verifies both October PDFs, including replacements at unchanged addresses. The saved library retains the check and holds after recovery.
 
-**Next step** · Rehearse review of a replacement packet using an offline copy. Test a moved page and a changed fact separately. Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.
+The separate [packet practice desk](PACKET_REVIEW.md) compares an October 19 city page with simulated replacements. It saves approved practice citations and holds independently. The exercise cannot clear a real review.
+
+**Next step** · In a disposable workspace, connect the monitor to private review and confirm the reviewer receives the exact flagged file. Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.
