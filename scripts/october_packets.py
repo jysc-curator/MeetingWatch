@@ -45,10 +45,12 @@ NOTES = {
 PRINTED = {(1443, 26): 29, (1443, 31): 34, (1443, 60): 67, (1443, 61): 68}
 
 
-def comparisons(records, identity):
-    """Historical annotations apply only to the exact published listing and agenda and minutes text."""
+def comparisons(records, identity, verified):
+    """Require matching packet bytes as well as the exact listings and agenda and minutes text."""
     result = []
     for event, note in NOTES.items():
+        if event not in verified:
+            continue
         keys = [k for k in PINS["listings"] if k.startswith(f"{event}/")]
         if len(keys) == 3 and all(k in records and not records[k].get("problem")
                                   and identity(records[k]) == PINS["listings"][k] for k in keys):

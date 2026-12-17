@@ -55,7 +55,9 @@ With `--follow-up`, the [later-record search](LATER_RECORDS.md) checks subsequen
 
 The launcher opens an independent offline copy. It checks the format 2 backup checksum, both saved checksums, the matching project catalog and the [assessment references](../scripts/review_snapshot.py) before restoring the guides. Later records are restored first so holds apply from the first reader view. Stale updates remain hidden pending a fresh check. Older format 1 backups still open with **Guide editions and history only**. They cannot recover a later decision or hold.
 
-The backup excludes PDFs, the original six-file monitor’s `city/` folder, usage counters and sign-in sessions. Recovery checks the six original PDFs against the local capture. **Backup verified** describes the saved copy, independent of online freshness. For current reporting, stop the recovery workspace, check the source files and reopen its own folder with `--live --follow-up` added to the command above. Recheck the city status, later search and any affected answers before relying on the copy. Avoid running duplicate online monitors.
+After the first [October packet check](OCTOBER_PACKETS.md#automatic-pdf-checks), `later/records.json` and the combined backup also include the latest packet results and the next permitted check. An incomplete check keeps its reservation after a restart. A recovered copy cannot show the comparison or clear a dependent hold with an expired, missing or changed PDF result. A backup made before packet monitoring needs a fresh packet check to show those comparisons.
+
+The backup excludes PDFs, the original six-file monitor’s `city/` folder, usage counters and sign-in sessions. Recovery checks the six original PDFs against the local capture. **Backup verified** describes the saved copy, independent of online freshness. For current reporting, stop the recovery workspace, check the source files and reopen its own folder with `--live --follow-up --watch-packets` added to the command above. Recheck the city status, later search and any affected answers before relying on the copy. Avoid running duplicate online monitors.
 
 ## Reproduce the checks
 
@@ -65,7 +67,7 @@ The Windows launchers use the retained Salida capture at `data/private-research/
 python -m pytest tests/test_research_library.py tests/test_packet_recovery.py -q
 python -m scripts.check_later_records data/private-research/salida-20261216
 python -m scripts.check_replacements data/private-research/salida-20261216 --saved
-python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --port 8770 --open
+python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --watch-packets --port 8770 --open
 ```
 
 The [automated checks](../tests/test_research_library.py) interrupt a writer before replacement, simulate disk errors, reopen with changed or missing records, verify privacy and restore a backup into a different folder. The [Chrome checks](../scripts/check_replacements.py) use disposable libraries at 320, 375 and 1366 pixels. They approve both practice changes, inspect the three rental editions, restart and recover with zero new preparation attempts.

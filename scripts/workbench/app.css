@@ -111,6 +111,12 @@ aside h2{font-size:24px}
 .later-reader{margin:14px 0;padding:12px 16px;border-left:3px solid #638b80;background:#f0f5f2;color:var(--deep);font-size:14px}
 .later-update{margin:10px 0;padding:14px 16px;background:white;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;font-size:14px}
 .later-update p{font-size:15px;margin:6px 0}
+.packet-check{border:1px solid var(--line);border-radius:10px;padding:15px 18px;margin:16px 0}
+.packet-check h3{font-size:16px;margin:0;color:var(--deep)}
+.packet-result{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.packet-result span{color:var(--gold);flex:1 1 180px}
+.packet-result.matched span{color:var(--teal)}
+.packet-check small{display:block;margin:6px 0;line-height:1.55}
 .packet-notes{padding:16px 18px 6px;border-radius:10px;background:#f0f5f2;margin:16px 0}
 .packet-notes h3{font-size:16px;color:var(--deep)}
 .packet summary{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--deep);font-size:15px}

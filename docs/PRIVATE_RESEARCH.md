@@ -80,4 +80,6 @@ Run `python -m scripts.check_workbench` with local Chrome and Playwright to exer
 
 The [October comparison](OCTOBER_PACKETS.md) links directly to the amended agenda wording and relevant packet pages. [Combined recovery](LOCAL_LIBRARY.md#recover-a-backup) preserves later assessments and holds alongside approved guides.
 
-**Next step** · Test a bounded recheck of the two selected packet PDFs for replacements at unchanged addresses. Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.
+The [automatic packet check](OCTOBER_PACKETS.md#automatic-pdf-checks) verifies both October PDFs, including replacements at unchanged addresses. The saved library retains the check and holds after recovery.
+
+**Next step** · Rehearse review of a replacement packet using an offline copy. Test a moved page and a changed fact separately. Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.

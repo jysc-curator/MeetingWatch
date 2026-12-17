@@ -7,10 +7,11 @@ from pathlib import Path
 import re
 
 from scraper.civic import file_url
+from . import packet_watch
 from .city_watch import CALENDAR, Downloads, INTERVAL, Unavailable, timestamp
 from .private_research import encode, fingerprint
 from .research_library import LibraryError, replace_file
-from .review_snapshot import TOPICS, validate_later
+from .review_snapshot import PACKET_DATES, TOPICS, identity, validate_later
 from .october_packets import comparisons
 from .source_watch import ROLES, digest
 
@@ -142,17 +143,23 @@ def scan(client, today, previous):
                 gaps=gaps, truncated=truncated)
 
 
-def identity(row):
-    return fingerprint([row.get(field) for field in ("event", "day", "kind", "file", "name", "published", "hash", "duplicate")])
+def evidence(row, verified):
+    """The October agenda and packet reviews use the same comparison. Other records stand alone."""
+    if row["event"] in PACKET_DATES and row["kind"] in ("Agenda", packet_watch.KIND):
+        proof = verified.get(row["event"])
+        return fingerprint([identity(row), proof]) if proof and not row["duplicate"] else None
+    return identity(row)
 
 
 class LaterWatch:
     """Keep later reviews separate from both practice editions and original PDF verification."""
 
-    def __init__(self, folder, clock, lock, enabled, library=None):
+    def __init__(self, folder, clock, lock, enabled, library=None, watch_packets=False):
         self.path = Path(folder) / "later" / "records.json"
         self.library = library
         self.clock, self.lock, self.enabled = clock, lock, enabled
+        self.watch_packets = watch_packets
+        self.packet_running = False
         self.error = None
         self.state = dict(records={}, history=[])
         self.content = None
@@ -187,7 +194,8 @@ class LaterWatch:
     def refresh(self, stop):
         with self.lock:
             now = int(self.clock())
-            if (not self.enabled or self.error or stop.is_set() or self.state.get("checking")
+            if (not self.enabled or self.error or stop.is_set() or self.state.get("checking") or self.packet_running
+                    or now < self.state.get("packetCheck", {}).get("waitUntil", 0)
                     or now < self.state.get("due", 0)):
                 return False
             pending = dict(self.state, started=now, due=now + INTERVAL, checking=True)
@@ -213,6 +221,41 @@ class LaterWatch:
                 return False
         return True
 
+    def refresh_packets(self, stop):
+        """Reserve the independent daily allowance in the same backup as the decisions it protects."""
+        with self.lock:
+            now = int(self.clock())
+            if (not self.watch_packets or not self.enabled or self.error or stop.is_set() or self.packet_running
+                    or not self.state.get("started") or self.state.get("checking")
+                    or now < self.state.get("waitUntil", 0)
+                    or now < self.state.get("packetCheck", {}).get("due", 0)):
+                return False
+            reserved = dict(started=now, due=now + INTERVAL, waitUntil=0, checking=True, results={})
+            try:
+                self.save(dict(self.state, packetCheck=reserved))
+            except LibraryError:
+                return False
+            self.packet_running = True
+        try:
+            try:
+                result = packet_watch.run(stop, self.clock, now)
+            except Exception:
+                # Keep the reservation as interrupted. A failed packet pass must not stop the other monitors.
+                return False
+            with self.lock:
+                # Keep any reviews of unrelated evidence saved while the downloads were running.
+                self.save(dict(self.state, packetCheck=result))
+        except LibraryError:
+            return False
+        finally:
+            with self.lock:
+                self.packet_running = False
+        return True
+
+    def packets(self):
+        return packet_watch.describe(self.state.get("packetCheck", {}), self.state["records"], self.clock(),
+                                     self.packet_running, self.watch_packets and not self.error)
+
     def problem(self):
         if self.error or self.state.get("problem"):
             return self.error or self.state["problem"]
@@ -223,13 +266,15 @@ class LaterWatch:
         return None
 
     def token(self):
-        return fingerprint([self.state.get("started"), self.state.get("finished"), len(self.state["history"])])
+        return fingerprint([self.state.get("started"), self.state.get("finished"), len(self.state["history"]),
+                            self.state.get("packetCheck")])
 
     def assess(self, data, current):
         row = self.state["records"].get(data.get("record"))
+        proof = evidence(row, self.packets()[1]) if row else None
         if (self.problem() or current["state"] != "available" or not row or not row["reason"] or row.get("problem")
                 or data.get("revision") != self.token() or data.get("version") != current["version"]
-                or data.get("evidence") != identity(row)):
+                or not proof or data.get("evidence") != proof):
             raise ValueError("The record or guide changed. Refresh and review the current evidence.")
         choice, topics, note = data.get("decision"), data.get("topics"), data.get("note")
         if (choice not in ("unchanged", "hold", "update") or data.get("confirmed") is not True or
@@ -237,11 +282,11 @@ class LaterWatch:
                 or not all(isinstance(t, str) and t in TOPICS for t in topics)
                 or len(set(topics)) != len(topics) or bool(topics) != (choice != "unchanged")):
             raise ValueError("Check the source, choose affected answers for a hold or update and explain your decision.")
-        if choice == "update" and (not row.get("hash") or row["duplicate"]):
+        if choice == "update" and (row["kind"] == packet_watch.KIND or not row.get("hash") or row["duplicate"]):
             raise ValueError("A dated update needs a unique document with verified text.")
         if len(self.state["history"]) >= 500:
             raise ValueError("The trial history is full. Preserve it before continuing.")
-        entry = dict(at=timestamp(self.clock()), record=data["record"], evidence=identity(row),
+        entry = dict(at=timestamp(self.clock()), record=data["record"], evidence=proof,
                      version=current["version"], decision=choice, topics=topics, note=note.strip(),
                      day=row["day"], kind=row["kind"], event=row["event"], file=row["file"])
         self.save(dict(self.state, history=[*self.state["history"], entry]))
@@ -249,12 +294,14 @@ class LaterWatch:
     def describe(self, current, desk, practice):
         """Only confirmed updates are sent to readers. An old decision cannot clear new evidence."""
         state, problem = self.state, self.problem()
+        checks, verified = self.packets()
         answers = {r["record"]: r for r in state["history"]}
         info = dict(last=timestamp(state.get("last")), problem=problem, held=[], updates=[], pending=0,
                     gaps=state.get("gaps", 0), truncated=state.get("truncated", False))
         if desk:
             info.update(revision=self.token(), records=[], history=state["history"][::-1],
-                        comparisons=[] if problem or practice else comparisons(state["records"], identity),
+                        packetCheck=checks if self.watch_packets or state.get("packetCheck") else None,
+                        comparisons=[] if problem or practice else comparisons(state["records"], identity, verified),
                         next=timestamp(state.get("due")) if self.enabled and not self.error else None,
                         meetings=state.get("meetings", 0), checked=state.get("checked", 0),
                         packets=state.get("packets", 0), calls=state.get("calls", 0), size=state.get("size", 0))
@@ -263,12 +310,13 @@ class LaterWatch:
             if not (row["reason"] or row.get("problem")):
                 continue
             old = answers.get(key)
-            valid = (old and old["version"] == current["version"] and old["evidence"] == identity(row)
+            proof = evidence(row, verified)
+            valid = (old and proof and old["version"] == current["version"] and old["evidence"] == proof
                      and not row.get("problem") and not problem)
             status = old["decision"] if valid else "pending"
             if desk:
-                info["records"].append(dict(row, record=key, evidence=identity(row), status=status,
-                                             canReview=not (problem or practice or row.get("problem")) and
+                info["records"].append(dict(row, record=key, evidence=proof, status=status,
+                                             canReview=not (problem or practice or row.get("problem") or not proof) and
                                              current["state"] == "available"))
             if status == "pending" and row["reason"] and row["reason"] != "Earlier minutes":
                 info["pending"] += 1

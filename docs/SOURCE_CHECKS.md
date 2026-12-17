@@ -46,10 +46,10 @@ The first two commands use simulated responses in temporary workspaces. The Chro
 ```console
 python -m pytest tests/test_city_watch.py -q
 python -m scripts.check_city_watch data/private-research/salida-20261216
-python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --port 8770 --open
+python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --watch-packets --port 8770 --open
 ```
 
-To stop online checks, stop the workspace and omit both `--live` and `--follow-up` on reopening. A library with prior city check history retains known holds and stops presenting an expired check as current. A separate offline workspace can still use a saved capture for practice.
+The [October packet checks](OCTOBER_PACKETS.md#automatic-pdf-checks) use their own daily download allowance. To pause just those downloads, omit `--watch-packets`. To stop online checks, stop the workspace and omit `--live`, `--follow-up` and `--watch-packets` on reopening. A library with prior city check history retains known holds and stops presenting an expired check as current. A separate offline workspace can still use a saved capture for practice.
 
 ## Try the comparison
 

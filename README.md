@@ -248,7 +248,7 @@ Select **Short-term rental licenses** in the studio to read [Salida Ordinance 20
 
 The saved workspace checks [the two original meetings](docs/SOURCE_CHECKS.md#automatic-city-checks) and [later Salida council records](docs/LATER_RECORDS.md) for Ordinance 2026-22 daily while running. It verifies the original six PDFs and searches later agendas, minutes and attachment listings. Reviewers can hold affected answers or add a dated, linked explanation. The temporary trial still supports local practice with two agendas, a fictional motion change and the original approved copy.
 
-The [October packet comparison](docs/OCTOBER_PACKETS.md) traces two amended agendas to earlier copies, the corresponding packet pages and the council minutes. The private desk links to the dated findings while the listings still match. The automatic search checks packet listings only.
+The [October packet comparison](docs/OCTOBER_PACKETS.md) traces two amended agendas to earlier copies, the corresponding packet pages and the council minutes. The saved launcher also [checks both October packet PDFs](docs/OCTOBER_PACKETS.md#automatic-pdf-checks) once a day while running. A changed or unavailable file hides its comparison and pauses dependent reviews. Other later packets receive listing checks only.
 
 The [replacement review walkthrough](docs/REPLACEMENT_REVIEW.md) covers citation updates, revised explanations, reader history and rollback. [Check which guide is active](docs/REPLACEMENT_REVIEW.md#how-to-tell-which-guide-is-active) before starting a practice scenario. **End test & restore original** returns the trial to verified records. Approved copies remain available until the trial stops or resets.
 

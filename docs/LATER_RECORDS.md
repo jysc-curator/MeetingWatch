@@ -34,9 +34,9 @@ Use **Revisit decision** to correct an assessment. Check the source again, then 
 
 ## Search boundaries
 
-- [Open saved research.cmd](../scripts/Open%20saved%20research.cmd) runs both searches while the local server is up. An overdue search runs at startup. Reader visits, sign-ins and reloads never start a search. No paid API, hosted worker or public deployment is involved.
+- [Open saved research.cmd](../scripts/Open%20saved%20research.cmd) runs the original six checks, later search and [two October PDF checks](OCTOBER_PACKETS.md#automatic-pdf-checks) while the local server is up. An overdue search runs at startup. Reader visits, sign-ins and reloads never start a search. No paid API, hosted worker or public deployment is involved.
 - The [later search](../scripts/later_records.py) queries Salida’s CivicClerk calendar from September 2, 2026 through 30 days ahead. It checks up to two pages of 15 entries, newest first, for City Council meetings and work sessions. Cancellations, deleted and unpublished events are skipped. A page limit, missing text or outage is flagged.
-- It compares published titles, dates, file IDs and hashes of the text returned for agendas, minutes and other attachments. It checks packet listings only. An unchanged text response can miss a visual correction in a PDF. The original [six-file monitor](SOURCE_CHECKS.md#automatic-city-checks) still compares actual PDF bytes.
+- It compares published titles, dates, file IDs and hashes of the text returned for agendas, minutes and other attachments. The rolling search checks packet listings. A separate pass verifies the PDFs for October 6 and 19 by file ID and contents. The [six original checks](SOURCE_CHECKS.md#automatic-city-checks) also compare actual PDF bytes. An unchanged text response can miss a visual correction in other files.
 - Search terms include both ordinance numbering styles, sections 6-6-20 and 6-6-30 from the [September packet, pages 55–56](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1414,plainText=false)#page=55), rental language, earlier minutes and indications of a correction or supplement. Wording the search does not recognize can be missed.
 - The later search has a separate 2 MiB response limit, at most 36 text requests of 160,000 bytes each and two calendar requests of 500,000 bytes each. It checks a two-minute deadline between reads, declines redirects and uses only the fixed city host. A search reserves its next daily check on disk before contacting the city. A request to wait may extend the interval.
 
@@ -46,7 +46,7 @@ The saved library keeps a checksummed local file at `data/private-research/libra
 
 The [combined backup](LOCAL_LIBRARY.md#recover-a-backup) includes this file and the approved editions. **Trial controls** shows the saved assessment count. Recovery reads the holds before serving any answers, including offline. Expired or interrupted checks keep affected answers on hold pending verification. Older guide-only backups lack this history. Keep the entire private folder together on a separate device. If the later file cannot be verified, the saved desk blocks the affected guide and preserves the last good backup.
 
-To stop new later downloads while keeping recorded holds, stop the server and reopen the same library with the following command. The original six-file monitor continues. Omit `--live` as well to work offline. Use the normal saved launcher to resume both searches.
+To stop new later downloads while keeping recorded holds, stop the server and reopen the same library with the following command. The original six-file monitor continues. Omit `--live` as well to work offline. Use the normal saved launcher to resume all three checks.
 
 ```console
 python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --port 8770 --open

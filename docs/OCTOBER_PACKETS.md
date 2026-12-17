@@ -29,7 +29,42 @@ The October 19 packet contains **66 PDF pages**. Its printed labels run to 73 an
 
 In the [signed-in reviewer desk](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-22&view=review), open **Later council records → October packet comparisons**. The same notes appear under **Review impact**. Check each city file before deciding. All four flags were left for a reviewer. The comparison has no authority to approve an update or change an answer.
 
-The [daily search](LATER_RECORDS.md#search-boundaries) checks packet listings, agenda text and minutes text. The dated notes disappear if those records change, become unavailable or expire. A replacement packet at the same address with the same listing could escape that search. A packet listing alone cannot support a reader update.
+The [daily search](LATER_RECORDS.md#search-boundaries) checks packet listings, agenda text and minutes text. The desk shows the dated comparison only while all three still match and the selected packet passes the PDF check below. A packet alone cannot support a reader update.
+
+## Automatic PDF checks
+
+[Open saved research.cmd](../scripts/Open%20saved%20research.cmd) enables this check in the local workspace. Sign in and open **Later council records → October packet PDFs**. The panel shows each file’s status and the last and next checks. The first live pass at **9:27 p.m. Central on December 16, 2026** matched both files, 1430 and 1443. Three responses totaled 16,640,816 bytes. The four editorial decisions remained open.
+
+| What the desk shows | What happens |
+| --- | --- |
+| Matches reviewed PDF | The city’s file ID and SHA-256 digest match the saved comparison, and the two calendar checks agree on the packet listing. The other review requirements still apply. |
+| PDF changed at the same address | The file ID is unchanged and the PDF bytes differ. Even a formatting edit can trigger this warning. Inspect the city file before drawing conclusions. |
+| City replaced the file | The published file ID changed. Even identical bytes under a new ID require a new citation check. |
+| Unavailable, interrupted, overdue or conflicting results | The desk suspends the affected comparison until a successful check. A missing or ambiguous packet assignment blocks that download. |
+
+If the PDF cannot be verified, the desk removes its page links and pauses that meeting’s agenda and packet reviews. They share the same evidence. An open review loses its confirmation and keeps draft text available to copy. The server also rejects stale submissions. A dependent dated update disappears and the affected answers and overview go on hold. A flag by itself leaves the original September guide available. Independent reviews and the other meeting can still proceed.
+
+An exact restoration can reinstate the comparison and any still-valid decisions. A saved reviewer hold stays in effect. A changed file never becomes the new baseline automatically. Review and approval of replacement page evidence is the [next private milestone](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge).
+
+### Limits and recovery
+
+- The [packet monitor](../scripts/packet_watch.py) queries the two meeting IDs directly on Salida’s CivicClerk host. This keeps checking the selected PDFs even as newer meetings fill the rolling search. Comparisons still require current matching records from that search. Other later packets receive listing checks only.
+- Each pass allows one calendar response up to 500,000 bytes and at most two PDFs up to 24 MiB each. The combined cap is 32 MiB. The monitor declines redirects, ignores URLs in listings and checks a two-minute deadline between reads. It discards download bodies after computing their fingerprints. No AI, OCR, paid services or preparation attempts are used.
+- A pass reserves the next 24 hours before contacting the city. After completion, the next pass is due 24 hours later or after a longer delay requested by the city. The original six-file check and later search have independent allowances. All three respect city requests to pause. Visits and reloads never start downloads.
+- The [combined backup](LOCAL_LIBRARY.md#what-recovery-verifies) includes the latest results, schedule and holds. The check runs while the local workspace is running, even if the browser is closed. An overdue check runs on reopening. A file replaced and restored between checks can escape detection.
+
+To pause just these PDF downloads, stop the workspace and run the following command without `--watch-packets`. Expired or failed checks keep their restrictions. Reopen the normal launcher to resume.
+
+```console
+python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --port 8770 --open
+```
+
+The [automated tests](../tests/test_packet_watch.py) use simulated city responses. The [Chrome exercise](../scripts/check_packet_watch.py) uses a disposable library, the local September and October captures, simulated listings and an in-memory replacement. Neither command contacts the city.
+
+```console
+python -m pytest tests/test_packet_watch.py tests/test_packet_recovery.py -q
+python -m scripts.check_packet_watch data/private-research/salida-20261216 data/private-research/salida-october-20261216
+```
 
 ## Reproduce the comparison
 

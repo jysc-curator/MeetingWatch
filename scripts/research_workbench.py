@@ -60,7 +60,7 @@ class Trial:
     """Local fixtures, the Salida case, scenario settings and local review actions."""
 
     def __init__(self, directory, *, restore_rental=False, watch=None, library=None, clock=time.time, live=False,
-                 follow_up=False):
+                 follow_up=False, watch_packets=False):
         self.directory = Path(directory)
         self.clock = clock
         self.limits = None
@@ -71,10 +71,13 @@ class Trial:
             raise LibraryError("Automatic city checks require a saved --library and --watch folder.")
         if follow_up and not live:
             raise LibraryError("Later records require --live and the saved library.")
+        if watch_packets and not follow_up:
+            raise LibraryError("Packet monitoring requires --live and --follow-up.")
         self.lock = threading.RLock()
         self.city = None
         self.later = None
         self.follow_up = follow_up
+        self.watch_packets = watch_packets
         # An offline reopening must respect any known online changes or expired check.
         if library and (live or (library.folder / "city").exists()):
             self.city = CityWatch(watch, library.folder, clock, live, self.lock)
@@ -99,7 +102,8 @@ class Trial:
         saved = self.library.load(catalog, self.baselines) if self.library else None
         # Loading a recovery bundle can create the later folder. Read holds before serving any tab.
         if self.library and (self.follow_up or self.library.later.parent.exists()):
-            self.later = LaterWatch(self.library.folder, self.clock, self.lock, self.follow_up, self.library)
+            self.later = LaterWatch(self.library.folder, self.clock, self.lock, self.follow_up, self.library,
+                                    self.watch_packets)
         if saved:
             self.store.restore_approved(saved)
         else:
@@ -168,13 +172,21 @@ class Trial:
         while not self.stop.wait(10):
             self.check_sources()
 
+    def check_city_once(self):
+        # Separate schedules and budgets share the city's requests to pause.
+        if self.later and self.clock() < max(self.later.state.get("waitUntil", 0),
+                                             self.later.state.get("packetCheck", {}).get("waitUntil", 0)):
+            return
+        if self.city.refresh(self.stop):
+            self.check_sources()
+        if self.later and self.clock() >= self.city.state.get("waitUntil", 0):
+            self.later.refresh(self.stop)
+            self.later.refresh_packets(self.stop)
+
     def check_city(self):
         # Network reads run off the desk lock. Other guides stay usable during an outage.
         while not self.stop.is_set():
-            if (not self.later or self.clock() >= self.later.state.get("waitUntil", 0)) and self.city.refresh(self.stop):
-                self.check_sources()
-            if self.later and self.clock() >= self.city.state.get("waitUntil", 0):
-                self.later.refresh(self.stop)
+            self.check_city_once()
             self.stop.wait(30)
 
     def worker(self):
@@ -499,7 +511,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover_from=None, live=False, follow_up=False):
+def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover_from=None, live=False, follow_up=False,
+              watch_packets=False):
     if recover_from and not library:
         raise LibraryError("Choose a new --library folder for the recovered copy.")
     if library and watch is None:
@@ -509,7 +522,7 @@ def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover
         with LocalServer(("127.0.0.1", port), Handler) as server:
             server.access = ReviewerAccess(folder)
             server.trial = Trial(folder, restore_rental=restore_rental, watch=watch, library=archive, live=live,
-                                 follow_up=follow_up)
+                                 follow_up=follow_up, watch_packets=watch_packets)
             worker = threading.Thread(target=server.trial.worker, daemon=True)
             worker.start()
             if watch is not None:
@@ -536,12 +549,14 @@ def main():
     parser.add_argument("--watch", type=Path, help="Automatically check a local Salida source folder every ten seconds")
     parser.add_argument("--live", action="store_true", help="Also check the two Salida meetings online once a day")
     parser.add_argument("--follow-up", action="store_true", help="Check later Salida council records with --live")
+    parser.add_argument("--watch-packets", action="store_true", help="Also verify the two October packet PDFs daily")
     parser.add_argument("--library", type=Path, help="Save approved editions and history in this private folder")
     parser.add_argument("--recover-from", type=Path, help="Verify a backup and open it in a new --library folder")
     parser.add_argument("--open", action="store_true", help="Open the local studio in your default browser")
     args = parser.parse_args()
     with workbench(args.port, restore_rental=True, watch=args.watch, library=args.library,
-                   recover_from=args.recover_from, live=args.live, follow_up=args.follow_up) as server:
+                   recover_from=args.recover_from, live=args.live, follow_up=args.follow_up,
+                   watch_packets=args.watch_packets) as server:
         print(f"Private workspace  http://127.0.0.1:{server.server_port}/studio", flush=True)
         print(f"Reader view        http://127.0.0.1:{server.server_port}/", flush=True)
         if args.open:

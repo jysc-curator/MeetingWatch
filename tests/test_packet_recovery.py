@@ -121,10 +121,11 @@ def test_comparison_requires_matching_agenda_minutes_and_packet_listing():
     pins = october.PINS["listings"]
     records = {key: dict(token=value) for key, value in pins.items()}
 
-    def notes():
-        return october.comparisons(records, lambda row: row["token"])
+    def notes(verified=(644, 657)):
+        return october.comparisons(records, lambda row: row["token"], verified)
 
     first, second = notes()
+    assert notes(()) == [] and notes((657,)) == [second]
     assert (first["event"], second["event"]) == (644, 657)
     assert [(r["page"], r["printed"]) for r in second["links"] if r["file"] == 1443] == [
         (26, 29), (31, 34), (60, 67), (61, 68)]

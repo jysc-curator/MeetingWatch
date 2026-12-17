@@ -435,6 +435,20 @@ function packetComparison(item) {
     '<div class="packet-pages">'+links+'</div>'+
     '<small>Compared December 16, 2026. Links use the PDF page position. Check the file before recording a decision.</small></div></details>';
 }
+function packetStatus(check) {
+  if (!check) return '<p class="muted">Packet listings only. PDF checks are off.</p>';
+  const matches=check.rows.filter(row=>row.status==='matched').length;
+  const alert=!check.checking && matches<check.rows.length;
+  const rows=check.rows.map(row=>'<div class="packet-result '+row.status+'">'+
+    '<b>'+day(row.day)+'</b><span>'+esc(row.reason)+'</span>'+
+    (row.file?laterFile(row):'<a target="_blank" rel="noopener noreferrer" href="https://salidaco.portal.civicclerk.com/event/'+
+      row.event+'/overview/files">City listing '+icon('external')+'</a>')+'</div>').join('');
+  return '<section class="packet-check"><div class="row"><h3>October packet PDFs</h3><b>'+
+    (check.checking?'Checking files':matches+' of '+check.rows.length+' match')+'</b></div>'+rows+
+    (alert?'<p class="note">For unverified packets, page links and related reviews are paused. Check the city file and wait for a verified match or a new comparison.</p>':'')+
+    '<small>'+(check.last?'Last check '+stamp(check.last)+' · ':'')+
+    (!check.enabled?'Automatic PDF checks off':check.next?'Next '+stamp(check.next):'Waiting for first check')+'</small></section>';
+}
 function laterPanel(info) {
   if (!info || data.sources.scenario!=='observed') return '';
   const issueNote=info.problem || (info.gaps || info.truncated ? 'Some later records could not be checked.' : '');
@@ -447,7 +461,8 @@ function laterPanel(info) {
     const status=r.problem || (r.reason==='Earlier minutes' && r.status==='pending'?'Reference only':decisionLabels[r.status]);
     return '<div class="later-row"><div><b>'+day(r.day)+' · '+esc(r.kind)+'</b><small>'+
       esc(r.reason || 'Text unavailable')+' · '+esc(status)+'</small>'+(r.prior && r.prior!==r.file?'<small>Replaced file '+r.prior+'</small>':'')+
-      laterFile(r)+'</div>'+(r.canReview?'<button data-action="impact" data-id="'+i+'">'+
+      (r.evidence===null?'<small>Review paused until the packet is verified</small>':'')+
+      (r.evidence===null && r.kind==='Agenda Packet'?'':laterFile(r))+'</div>'+(r.canReview?'<button data-action="impact" data-id="'+i+'">'+
       (r.status==='pending'?'Review impact':'Revisit decision')+'</button>':'')+'</div>';
   }).join('');
   const history=info.history.map(r=>'<div class="later-update"><b>'+decisionLabels[r.decision]+' · '+day(r.day)+
@@ -457,10 +472,12 @@ function laterPanel(info) {
     (info.pending?info.pending+' to review':'No pending changes')+'</b></div>'+
     '<p>'+info.meetings+' meeting'+(info.meetings===1?'':'s')+' · '+info.checked+' document'+(info.checked===1?'':'s')+
     ' searched · '+info.packets+' packet listing'+(info.packets===1?'':'s')+'</p>'+
-    '<p class="muted">A reference to earlier minutes does not establish a new vote. The daily packet check covers listings only.</p>'+
+    '<p class="muted">A reference to earlier minutes does not establish a new vote. '+
+    (info.packetCheck?'Other packets are checked by listing only.':'')+'</p>'+
     (issueNote?'<p class="note">'+esc(issueNote)+'</p>':'')+
     '<small>'+(info.last?'Last search '+stamp(info.last)+' · ':'')+(info.next?'Next '+stamp(info.next):'Automatic search off')+'</small>'+
     (info.held.length?'<p><b>On hold</b> · '+info.held.map(k=>topics[k]).join(' · ')+'</p>':'')+
+    packetStatus(info.packetCheck)+
     (info.comparisons?.length?'<section class="packet-notes"><h3>October packet comparisons</h3>'+
       info.comparisons.map(packetComparison).join('')+'</section>':'')+
     approved+'<details '+(info.pending || info.held.length?'open':'')+'><summary>Review records ('+info.records.length+')'+icon('down')+
@@ -471,10 +488,12 @@ function impactDialog(index) {
   const later=data.sources.later, row=later.records[index];
   const comparison=later.comparisons?.find(item=>item.event===row.event);
   dialog('Does this change the guide?','<div class="impact"><p><b>'+day(row.day)+' · '+esc(row.kind)+'</b><br>'+
-    esc(row.name)+' · '+laterFile(row)+'</p>'+
+    '<span class="impact-file">'+esc(row.name)+' · '+laterFile(row)+'</span></p>'+
     (row.excerpt?'<blockquote>'+esc(row.excerpt)+'</blockquote>':'')+
     (comparison?packetComparison(comparison):'')+
-    '<p>Open the official file and compare it with the September decision. '+(row.hash?'':'The daily check covers the listing only. ')+
+    '<p class="impact-help">Open the official file and compare it with the September decision. '+(row.hash?'':later.packetCheck?.rows.some(r=>
+      r.event===row.event && r.status==='matched')?'The PDF matches the reviewed file. An update still requires a separate record with verified text. ':
+      'The daily check covers the listing only. ')+
     'A new decision replaces the previous assessment for this record and keeps its history.</p>'+
     '<label>Impact<select id="impact"><option value="">Choose an outcome</option><option value="unchanged">No effect on the guide</option>'+
     '<option value="hold">Hold affected answers</option>'+
@@ -488,7 +507,7 @@ function impactDialog(index) {
   Object.assign(form.dataset,{record:row.record,evidence:row.evidence,revision:later.revision,token:data.sources.token,version:data.active.version});
   const confirm=$('#official-checked'), select=$('#impact');
   function validate(){
-    $('#modal [data-action=assess]').disabled=!confirm.checked || !select.value || !$('#impact-note').value.trim() ||
+    $('#modal [data-action=assess]').disabled=confirm.disabled || !confirm.checked || !select.value || !$('#impact-note').value.trim() ||
       (select.value!=='unchanged' && !form.querySelector('fieldset input:checked'));
   }
   let visibleToReaders=false;
@@ -684,6 +703,22 @@ function problem(message) {
   }
 }
 function accept(result, force) {
+  const impact=$('#modal[open] .impact');
+  if (impact && !$('#official-checked').disabled) {
+    const later=result.sources?.later, prior=impact.dataset;
+    const row=later?.records?.find(r=>r.record===prior.record);
+    if (!row?.canReview || prior.evidence!==row.evidence || prior.revision!==later.revision ||
+        prior.version!==result.active.version || prior.token!==result.sources.token) {
+      impact.querySelectorAll('.packet,.impact-file,blockquote,#effect').forEach(el=>el.remove());
+      impact.querySelectorAll('select,input').forEach(el=>el.disabled=true);
+      $('#official-checked').checked=false;
+      $('#impact-note').readOnly=true;
+      $('#modal [data-action=assess]').disabled=true;
+      $('.impact-help').replaceWith($('#problem'));
+      $('#problem').textContent='The evidence or review status changed. Copy any notes you need, then close this window and check the latest record.';
+      $('#modal').scrollTop=0;
+    }
+  }
   const same = data && data.run===result.run && data.active.key===result.active.key &&
     data.active.version===result.active.version && data.draft?.revision===result.draft?.revision;
   if (!same) {
@@ -932,9 +967,9 @@ if (studio) {
     lockDesk();
   });
 } else load('view',{},true);
-const refreshTimer=setInterval(()=>{ if (!document.hidden && !$('#modal').open && !busy) load(); },1600);
+const refreshTimer=setInterval(()=>{ if (!document.hidden && (!$('#modal').open || $('#modal .impact')) && !busy) load(); },1600);
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden || !$('#modal')) return;
   if ($('#modal').open || !reviewer) checkAccess();
-  if (!$('#modal').open) load();
+  if (!$('#modal').open || $('#modal .impact')) load();
 });
