@@ -81,26 +81,40 @@ function when(m) {
   const suffix=zone==='America/Denver'?'MT':zone==='America/Chicago'?'CT':'local';
   return stamp(m.date)+(m.upcoming && m.time?' · '+m.time+' '+suffix:'');
 }
+function discoveryText(text,t) {
+  const value=t?plain([text,t.agenda_item,t.headline,t.action,t.why_it_matters].join(' ')):plain(text);
+  if (/\bfederal aviation administration\b/.test(value)) return value+' faa';
+  if (/\bfaa\b/.test(value)) return value+' federal aviation administration';
+  return value;
+}
 function makeIndex(m,upcoming) {
   const entries=m.agendaItems.map(text=>({type:'agenda',text}));
   if (m.status==='Scheduled' && !m.unconfirmed && Array.isArray(m.featured)) {
     for (const topic of m.featured) {
-      const entry=entries[topic?.position];
-      if (entry && Number.isInteger(topic.position) && /^[0-9a-f]{16}$/.test(topic.key) &&
-          typeof topic.headline==='string' && topic.headline) entry.topic=topic;
+      let entry=entries[topic?.position];
+      if (!entry || !Number.isInteger(topic.position) || !/^[0-9a-f]{16}$/.test(topic.key) ||
+          typeof topic.headline!=='string' || !topic.headline) continue;
+      // An agenda can repeat a passage that the historical index stores only once.
+      const shared=m.featured.some(t=>t!==topic && t?.key===topic.key);
+      if (shared && entry.topics) entry=entries.find(e=>!e.topics && e.text===entry.text)||entry;
+      const key=shared?topic.key+'-'+textHash(JSON.stringify([topic.agenda_item,topic.headline])):topic.key;
+      (entry.topics??=[]).push({...topic,key,shared,search:discoveryText(entry.text,topic)});
     }
   }
   m.motions.forEach(([page,text],index)=>entries.push({type:'minutes',page,text,index}));
   for (const entry of entries) {
     // Exact issue matching and change detection use the original passage only.
     entry.search=plain(entry.text);
-    const t=entry.topic;
-    let text=t?plain([entry.text,t.agenda_item,t.headline,t.action,t.why_it_matters].join(' ')):entry.search;
-    if (/\bfederal aviation administration\b/.test(text)) text+=' faa';
-    else if (/\bfaa\b/.test(text)) text+=' federal aviation administration';
-    entry.discovery=text;
+    if (!entry.topics) entry.discovery=discoveryText(entry.text);
   }
   return {...m, upcoming, entries, meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
+}
+function matchesText(text,needed) {
+  return needed.every(t=>includesTerm(text,t));
+}
+function displayEntries(entries) {
+  // Keep one original passage per watchlist or issue hit. Expand headlines only for readers.
+  return entries.flatMap(e=>e.topics?e.topics.map(topic=>({...e,topic,original:e})):[e]);
 }
 function defaultSort(s) {
   return s.mode==='timeline'||s.period==='upcoming'?'asc':'desc';
@@ -162,7 +176,7 @@ function search(m, tokens, s=current) {
     if (!hits.length) return null;
   }
   if (needed.length) {
-    hits=hits.filter(e=>needed.every(t=>includesTerm(e.discovery,t)));
+    hits=hits.filter(e=>e.topics?e.topics.some(t=>matchesText(t.search,needed)):matchesText(e.discovery,needed));
     if (!hits.length) return null;
   }
   return {m,hits,needed};
@@ -227,7 +241,7 @@ function card({m,hits,needed},tokens) {
   const timeline=current.mode==='timeline';
   const button='data-open="'+m.id+'"';
   const primary=hits.find(e=>e.type==='agenda' && !/^(?:(?:[A-Z]\d+|\d+\.) )?(?:recognition|proclamation|city council minutes|minutes of|approval of minutes|approve .*minutes|pledge of allegiance|staff emergency|changes\/postponements)/i.test(e.text))||hits[0];
-  const featured=hits.filter(e=>e.topic);
+  const featured=displayEntries(hits).filter(e=>e.topic && matchesText(e.topic.search,needed));
   let sample='';
   if (featured.length) {
     sample=topicList(m,featured,needed);
@@ -357,9 +371,12 @@ function dialog(html,canCopy=false) {
 }
 function showRecord(m,tokens) {
   const matched=search(m,tokens);
-  const selected=current.topic && m.entries.find(e=>e.topic?.key===current.topic);
-  const active=selected?[selected]:matched && (matched.needed.length||current.member||current.issue)?matched.hits:[];
-  const entries=active.concat(m.entries.filter(e=>!active.includes(e)));
+  const displayed=displayEntries(m.entries);
+  const selected=current.topic && displayed.find(e=>e.topic?.key===current.topic);
+  const filtered=matched && (matched.needed.length||current.member||current.issue);
+  const active=selected?[selected]:filtered?displayed.filter(e=>matched.hits.includes(e.original||e) &&
+    (!e.topic || matchesText(e.topic.search,matched.needed))):[];
+  const entries=active.concat(displayed.filter(e=>!active.includes(e)));
   let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+timing(m)+badges(m)+sources(m);
   if (m.agenda && m.source && !m.unconfirmed) html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
   if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
@@ -378,7 +395,9 @@ function showRecord(m,tokens) {
     const t=e.topic;
     html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+
-      (t?'<h4>'+marked(t.headline,tokens)+'</h4>'+topicSummary(t,tokens,true)+'<div class="topic-label">Agenda excerpt</div>':'')+
+      (t?'<h4>'+marked(t.headline,tokens)+'</h4>'+topicSummary(t,tokens,true)+
+        (t.shared?'<p class="note">Several topics cite this same passage. Check the full agenda for the details of this item.</p>':'')+
+        '<div class="topic-label">Agenda excerpt</div>':'')+
       marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
       (t?.page && m.agenda?'<span class="page-link">'+link('Agenda p. '+t.page,m.agenda.split('#')[0]+'#page='+t.page)+'</span>':'')+
       '<div>'+contextLink(m,e)+'</div>';

@@ -180,6 +180,28 @@ def check_featured(page, payload):
     page.wait_for_selector(".excerpt")
     assert "linked topic is unavailable" in page.inner_text("#content")
     assert page.locator(".excerpt").count() == 2
+    # A single boilerplate passage can support multiple listed topics.
+    tax = dict(airport, position=0, agenda_item="2", headline="Aviation fuel tax", action="Discuss rates")
+    dates = dict(tax, agenda_item="3", headline="Calendar", action="Check appointments")
+    event.update(featured=[tax, dates], agendaItems=["This discussion has no action items."])
+    page.goto(SITE+"?period=upcoming")
+    page.wait_for_selector(".featured")
+    links = page.locator(".featured [data-topic]")
+    assert links.count() == 2 and links.first.get_attribute("data-topic") != links.last.get_attribute("data-topic")
+    links.last.click()
+    shared = page.url
+    assert "same passage" in page.inner_text(".excerpt .note >> nth=0")
+    event["featured"].reverse()
+    event["agendaItems"] *= 2
+    page.reload()
+    page.wait_for_selector(".excerpt")
+    assert page.url == shared and page.locator(".excerpt h4").all_inner_texts() == ["Calendar", "Aviation fuel tax"]
+    page.goto(SITE+"?period=upcoming&q=Calendar")
+    page.wait_for_selector(".featured")
+    assert page.locator(".featured li").count() == 1 and "fuel" not in page.inner_text(".featured")
+    event["agendaItems"].pop()
+    page.goto(SITE+"?period=upcoming&q=fuel+appointments")
+    page.wait_for_selector(".empty")
 
 
 def check_issues(page, payload):

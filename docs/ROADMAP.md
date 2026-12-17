@@ -144,7 +144,9 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 - [ ] **Show verified decisions.** Begin with the 33 individually supported Pueblo motions from the [unattended pilot](https://github.com/jysc-curator/MeetingWatch/actions/runs/49980332815). Keep future decisions out until release checks and feedback support expanding coverage.
 - [ ] **Test newsroom value.** Learn whether a reporter changed an assignment, spotted a missed agenda item or saved preparation time.
 
-Additional private packet exercises are deferred. This preview reuses checked briefing text without new generation requests. See [Research rollback](../README.md#research-rollback) for the previous release.
+The [December 16 release](https://github.com/jysc-curator/MeetingWatch/actions/runs/49983444696) retained all 43 current and 53 historical public cards. All 45 verified briefings came from cache. Checked all 227 featured headlines in the [archive snapshot](https://github.com/jysc-curator/MeetingWatch/tree/c532f77d234dbce89a28051892e183d4c17466a9), including two [El Paso County topics](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=ebcc0f82b997891f) that cite the same passage. Each has a distinct link and a reminder to check the full agenda.
+
+Additional private packet exercises are deferred. The [rollback check](../README.md#research-rollback) retained both Colorado Springs excerpts and a saved airport watch.
 
 ### Earlier private testing
 

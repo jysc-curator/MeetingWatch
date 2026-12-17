@@ -262,7 +262,7 @@ Open [upcoming meetings](https://jysc-curator.github.io/MeetingWatch/research/?p
 
 Try the [Colorado Springs airport item](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5&topic=bf5139db5ef36061). Search for FAA or Federal Aviation Administration. Use **Find mentions** to explore earlier records in the same jurisdiction and **Save search** to follow them. Keyword matches can concern unrelated projects. Numbered measures such as Ordinance 26-72 keep their separate, exact issue links.
 
-The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the evidence for sharing. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice. Where the historical index has its own document extracts, those take precedence.
+The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the evidence for sharing. When topics share a passage, Research distinguishes them by item and headline. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice. Where the historical index has its own document extracts, those take precedence.
 
 ### Watchlists and votes
 
