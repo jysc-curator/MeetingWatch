@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;

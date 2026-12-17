@@ -15,7 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
-from scripts import regions, rollcalls
+from scripts import pueblo_decisions, regions, rollcalls
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -303,6 +303,8 @@ def main():
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Archive integrity check failed")
     db.close()
+    if args.regions:
+        pueblo_decisions.attach(result)
     content = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
     args.output.write_bytes(content.encode("utf8"))
     meetings = result["meetings"]

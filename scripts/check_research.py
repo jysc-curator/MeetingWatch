@@ -47,7 +47,7 @@ def check(browser, width):
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
         if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "housing.js",
-                        "zoning.js", "spending.js", "research.css", "range.svg", "index.html"}:
+                        "zoning.js", "spending.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
@@ -123,9 +123,60 @@ def check(browser, width):
     check_zoning(page, payload)
     check_spending(page, payload)
     check_featured(page, payload)
+    check_decisions(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_decisions(page, payload):
+    from datetime import datetime, timezone
+    from scraper.civic import file_url
+
+    area = "co-city-pueblo"
+    payload.update(areas={area: dict(city="Pueblo", state="CO", kind="city", zone="America/Denver")},
+                   upcoming=[], meetings=[], people={})
+    for entry in json.loads((ROOT.parent / "scripts" / "pueblo_decisions.json").read_bytes()):
+        payload["meetings"].append(dict(
+            id=entry["record"], city="Pueblo", area=area, date=entry["day"], session="Council Meeting",
+            status="Scheduled", agendaItems=["Original agenda"], motions=[],
+            source=f"https://puebloco.portal.civicclerk.com/event/{entry['event']}/overview/files",
+            agenda=file_url("Pueblo", entry["files"]["Agenda"]),
+            minutes=file_url("Pueblo", entry["files"]["Minutes"]),
+            decisionReview=dict(entry, checkedAt=datetime.now(timezone.utc).isoformat())))
+    page.goto(SITE+"?area="+area+"&q=11203")
+    page.click("#context .decision-path")
+    page.wait_for_selector(".decision-card")
+    cards = page.locator(".decision-card")
+    assert cards.count() == 1 and "Ice Arena" in cards.first.inner_text()
+    page.goto(SITE+"?view=decisions")
+    page.wait_for_selector(".decision-card")
+    assert cards.count() == 33 and page.locator(".decision-card a").count() == 80
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.check("#split-votes")
+    assert cards.count() == 8
+    page.click('[data-decision="11203"]')
+    shared = page.url
+    page.reload()
+    page.wait_for_selector(".decision-detail")
+    assert "5 votes in favor and 2 against" in page.inner_text("#content")
+    assert page.locator('#content a[href$="#page=13"]').count() == 1
+    assert page.evaluate("document.getElementById('detail').scrollWidth <= innerWidth")
+    page.click(".decision-detail .decision-path")
+    page.click("#content .decision-path")
+    page.wait_for_selector(".decision-card")
+    assert cards.count() == 18
+    page.fill("#decision-query", "S1")
+    page.press("#decision-query", "Enter")
+    assert cards.count() == 1 and "Electric-ready" in cards.first.inner_text()
+    payload["meetings"][1]["minutes"] = "https://example.org/replacement.pdf"
+    page.goto(shared)
+    page.wait_for_selector("#heading")
+    assert "unavailable" in page.inner_text("#heading") and "Ice Arena" not in page.inner_text("#content")
+    payload["meetings"][0]["decisionReview"]["checkedAt"] = "2020-01-01T00:00:00Z"
+    page.goto(SITE+"?view=decisions")
+    page.get_by_text("Verification unavailable for", exact=False).wait_for()
+    assert not cards.count()
 
 
 def check_featured(page, payload):

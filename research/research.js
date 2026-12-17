@@ -125,7 +125,7 @@ function read() {
     return {...issueScope(p.get('area')||'',p.get('issue')||'unknown'),page:1,
       record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
-  const mode=p.get('view')==='timeline'?'timeline':'list';
+  const mode=['timeline','decisions'].includes(p.get('view'))?p.get('view'):'list';
   const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
   const state=states.includes(p.get('state'))?p.get('state'):'';
   const area=cities.includes(p.get('area'))?p.get('area'):legacyCity(p.get('city'));
@@ -136,11 +136,13 @@ function read() {
     agendas:p.get('agendas')==='1',minutes:p.get('minutes')==='1',motions:p.get('motions')==='1',
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
     topic:p.get('topic')||'',
+    ...(mode==='decisions'?{decision:p.get('decision')||'',split:p.get('split')==='1',
+      decisionDate:decisionDays.includes(p.get('date'))?p.get('date'):''}:{}),
     sort:['asc','desc'].includes(p.get('sort'))?p.get('sort'):defaultSort({mode,period})};
 }
 function update(change, push=true) {
   if (!loaded) return;
-  const state={...current,record:'',topic:'',page:1,...change};
+  const state={...current,record:'',topic:'',decision:'',page:1,...change};
   const url=new URL(location.href);
   url.search='';
   for (const key of ['q','area','issue','state','member','choice','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
@@ -150,6 +152,12 @@ function update(change, push=true) {
   for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
   if (!state.issue && state.period!=='history') url.searchParams.set('period',state.period);
   if (!state.issue && state.mode==='timeline') url.searchParams.set('view','timeline');
+  if (!state.issue && state.mode==='decisions') {
+    url.searchParams.set('view','decisions');
+    if (state.decisionDate) url.searchParams.set('date',state.decisionDate);
+    if (state.split) url.searchParams.set('split','1');
+    if (state.record && state.decision) url.searchParams.set('decision',state.decision);
+  }
   if (state.sort!==defaultSort(state)) url.searchParams.set('sort',state.sort);
   if (state.page>1) url.searchParams.set('page',state.page);
   history[push?'pushState':'replaceState']({},'',url);
@@ -263,7 +271,7 @@ function card({m,hits,needed},tokens) {
       m.agenda||m.minutes?'Searchable excerpts are unavailable. Check the linked documents.':'Only the calendar listing is available for this date.')+'</p>';
   }
   return '<article><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
-    '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+timing(m)+sample+
+    '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+timing(m)+decisionPath(m)+sample+
     '<div class="bar bottom">'+sources(m)+'<button class="more" '+button+'>'+
     (featured.length && featured.length<m.featured.length?'View all '+m.featured.length+' topics':
       needed.length && hits.length>1 ? 'View '+hits.length+' matches' : 'View record')+
@@ -319,10 +327,18 @@ function profile() {
 function render() {
   current=read();
   const s=current, tokens=terms(s.q);
-  $('explorer').hidden=!!s.issue;
+  const decisions=s.mode==='decisions' && !s.issue;
+  $('explorer').hidden=!!s.issue || decisions;
+  $('decision-view').hidden=!decisions;
   $('issue-view').hidden=!s.issue;
   const warning=$('freshness');
   $('main-results').prepend(warning);
+  if (decisions) {
+    $('issue-view').replaceChildren();
+    renderDecisions(s,tokens);
+    return;
+  }
+  $('decision-view').replaceChildren();
   if (s.issue) {
     renderIssue(s);
     ($('issue-warning')||$('issue-view')).prepend(warning);
@@ -350,6 +366,7 @@ function render() {
   $('context').innerHTML=timeline && n?'<p class="note">'+(tokens.length?
     'This timeline groups mentions by meeting date. Check the original documents to confirm that items concern the same case. A motion may cover only one step.':
     'Search for a project, topic or ordinance number to narrow this timeline.')+'</p>':'';
+  $('context').insertAdjacentHTML('beforeend',relatedDecisions(s,tokens));
   $('results').className=timeline && n?'chronology':'';
   $('results').innerHTML=n?slice.map(x=>card(x,tokens)).join(''):
     '<div class="empty"><h3>'+(s.from && s.to && s.from>s.to?'Check the date range':'No matching meetings')+
@@ -378,6 +395,7 @@ function showRecord(m,tokens) {
     (!e.topic || matchesText(e.topic.search,matched.needed))):[];
   const entries=active.concat(displayed.filter(e=>!active.includes(e)));
   let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+timing(m)+badges(m)+sources(m);
+  html+=decisionPath(m);
   if (m.agenda && m.source && !m.unconfirmed) html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
   if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
   if (m.archived) html+='<p>Selected evidence comes from an archived MyTown agenda.</p>';
@@ -491,7 +509,7 @@ function bind() {
     if ('choice' in d) update({choice:d.choice});
     if (d.term) reset({q:d.term,area:legacyCity(d.city),mode:'timeline',sort:'asc'});
     if ('reset' in d) reset();
-    if (d.open) update({record:d.open,topic:d.topic||'',page:current.page});
+    if (d.open) update({record:d.open,topic:d.topic||'',decision:d.decision||'',page:current.page});
     if (d.mentions) findMentions(d.area,d.mentions);
     if (d.trace) {
       const m=meetings.find(x=>x.id===current.record);

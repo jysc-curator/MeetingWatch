@@ -264,6 +264,14 @@ Try the [Colorado Springs airport item](https://jysc-curator.github.io/MeetingWa
 
 The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the evidence for sharing. When topics share a passage, Research distinguishes them by item and headline. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice. Where the historical index has its own document extracts, those take precedence.
 
+### Pueblo council decisions
+
+From Research, choose [Pueblo council decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions). Search by topic, agenda item or official number. Filter by date or [split votes](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&split=1). Open a title to copy a direct link, see the motion and verify the original pages. Try the [ice arena roof vote](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&record=02c73ed31418f5cc&decision=11203).
+
+This selection covers 33 separate approvals from June 8 and June 22, 2026. It is partial. Other items may also have passed. Approval alone cannot establish a payment or completed work. The reviewed summaries, page numbers and SHA-256 digests in `scripts/pueblo_decisions.json` are fixed. The index cannot add later decisions on its own.
+
+The existing `scripts.research --regions` job checks the two published CivicClerk events and hashes at most four PDFs (about 46 MiB total) per refresh. It publishes the checked rows only for an exact meeting and source match. A failed or changed file withholds that meeting’s decisions on the next refresh without affecting other records. The preview also hides decisions in the offline backup and after 48 hours without a successful check. A link to an unavailable result still offers the meeting sources. No new paid APIs, scheduled jobs or routine approvals.
+
 ### Watchlists and votes
 
 Use **Save search** to follow a topic, jurisdiction or official. Existing matches are marked seen. A saved historical query can also alert on upcoming meetings. Date and document filters still apply. **Watchlist** lets readers open a search, view changes, pause alerts, mark matches seen or remove a search. Paused changes are skipped. The browser compares matched text and record status, so a new mention or a correction can trigger an alert. An alert alone does not establish an outcome.
@@ -283,6 +291,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-pueblo-decisions-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-pueblo-decisions-20261216) preserves featured topics. To withdraw the decision release, revert its release commit, run the tests and preview checks, then deploy with `[no-paid-ai]`. Keep the archive and watchlists. Earlier clients ignore `decisionReview` and open the underlying meeting from a direct decision link.
 
 The [pre-featured-topics-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-featured-topics-20261216) preserves the previous preview. To roll back this release, restore `research/`, `scripts/regions.py`, `scripts/research.py`, `scripts/check_research.py` and `tests/test_regions.py` from that tag, rerun the preview checks and deploy with `[no-paid-ai]`. Keep the archive branch and browser data intact. Older versions ignore `topic` and open the full meeting.
 

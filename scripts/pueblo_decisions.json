@@ -1,0 +1,395 @@
+[
+  {
+    "record": "d83dc76a1ad439f2",
+    "day": "2026-06-08",
+    "event": 1494,
+    "files": {
+      "Agenda": 6141,
+      "Minutes": 6175
+    },
+    "sha256": {
+      "Agenda": "f6705693fdb19e696abc83ab2d0b9142799c0cb135ff74b8525c23a89a5255eb",
+      "Minutes": "12872de86f6badd34783470c7eb51776b51b0e8e30bf50d3aa6805321e394fc5"
+    },
+    "decisions": [
+      {
+        "item": "Q1",
+        "measure": "Resolution",
+        "number": 16342,
+        "title": "Manhole repairs, Project 26-028",
+        "summary": "The resolution awards Miller Pipeline LLC a $759,970 construction contract and sets aside another $151,994 for contingencies.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [4],
+        "minutesPages": [7]
+      },
+      {
+        "item": "Q2",
+        "measure": "Resolution",
+        "number": 16343,
+        "title": "Tribute to Women sponsorship",
+        "summary": "The council authorized $1,700 from its contingency account for Mariposa Center for Safety’s 25th Annual Tribute to Women.",
+        "yes": 6,
+        "no": 1,
+        "agendaPages": [4],
+        "minutesPages": [7]
+      },
+      {
+        "item": "Q3",
+        "measure": "Resolution",
+        "number": 16344,
+        "title": "Letter carriers’ golf tournament",
+        "summary": "The council authorized $1,500 from its contingency account for the National Association of Letter Carriers’ June 28 tournament.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [4],
+        "minutesPages": [8]
+      },
+      {
+        "item": "Q4",
+        "measure": "Resolution",
+        "number": 16345,
+        "title": "Pueblo Symphony’s Fourth of July concert",
+        "summary": "The council authorized $2,500 from its contingency account to sponsor the Pueblo Symphony Association’s outdoor concert.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [4],
+        "minutesPages": [8]
+      },
+      {
+        "item": "Q5",
+        "measure": "Resolution",
+        "number": 16346,
+        "title": "Pueblo Zoo’s Zoofari sponsorship",
+        "summary": "The council authorized $1,800 from its contingency account for the Pueblo Zoological Society to sponsor Zoofari.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [4, 5],
+        "minutesPages": [8]
+      },
+      {
+        "item": "R1",
+        "measure": "Ordinance",
+        "number": 11184,
+        "title": "Prairie Avenue to Minnequa Lake Trail funding",
+        "summary": "The third amendment to the city’s agreement with the Colorado Department of Transportation reduces project funding from $1,410,542 to $1,354,010.04.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [9]
+      },
+      {
+        "item": "R2",
+        "measure": "Ordinance",
+        "number": 11185,
+        "title": "Adams and Jackson roundabout funding",
+        "summary": "The first amendment to the agreement with the Colorado Department of Transportation reduces project funding from $1 million to $832,016.09.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [9, 10]
+      },
+      {
+        "item": "R3",
+        "measure": "Ordinance",
+        "number": 11186,
+        "title": "Which organizations the city’s noise rule covers",
+        "summary": "The amendment to Section 607 clarifies that the rule does not apply to the state, its political subdivisions or nonprofits.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [10]
+      },
+      {
+        "item": "R5",
+        "measure": "Ordinance",
+        "number": 11188,
+        "title": "A new housing redevelopment position",
+        "summary": "The city authorized one full-time Housing Redevelopment Program Coordinator in Housing and Citizen Services.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [11]
+      },
+      {
+        "item": "R6",
+        "measure": "Ordinance",
+        "number": 11189,
+        "title": "Pay scale for the housing redevelopment coordinator",
+        "summary": "The council added a salary scale for the Housing Redevelopment Program Coordinator to the 2026 classification and pay plan.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [11, 12]
+      },
+      {
+        "item": "R8",
+        "measure": "Ordinance",
+        "number": 11191,
+        "title": "Pueblo Springs Apartments connection fees",
+        "summary": "The city can conditionally waive up to $236,170 in wastewater connection fees for Phase II of the apartments.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [12]
+      },
+      {
+        "item": "R9",
+        "measure": "Ordinance",
+        "number": 11192,
+        "title": "Affordable housing grant agreement",
+        "summary": "The council approved a change to the state grant for updating affordable housing procedures and appropriated $50,000 in incentive funds for project PL2402.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [12, 13]
+      },
+      {
+        "item": "R10",
+        "measure": "Ordinance",
+        "number": 11193,
+        "title": "ATF correlation and training center agreement",
+        "summary": "The city approved a memorandum with the Bureau of Alcohol, Tobacco, Firearms and Explosives concerning the National Correlation and Training Center.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [13]
+      },
+      {
+        "item": "R11",
+        "measure": "Ordinance",
+        "number": 11194,
+        "title": "National ballistic information network",
+        "summary": "The city approved a memorandum with the Bureau of Alcohol, Tobacco, Firearms and Explosives concerning the National Integrated Ballistic Information Network.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [13, 14]
+      },
+      {
+        "item": "R12",
+        "measure": "Ordinance",
+        "number": 11183,
+        "title": "Fallen Officer Memorial funding",
+        "summary": "The $215,000 contribution combines $150,000 from the police wages and service account with $65,000 from ARPA interest.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [8, 9]
+      }
+    ]
+  },
+  {
+    "record": "02c73ed31418f5cc",
+    "day": "2026-06-22",
+    "event": 1506,
+    "files": {
+      "Agenda": 6193,
+      "Minutes": 7294
+    },
+    "sha256": {
+      "Agenda": "85bc5a8e6fb713571a6309db0541dfe4cb7cf74dd7957b67c2f6d3ef2be741cc",
+      "Minutes": "eaebeb0244bf7e057efcd9ad37bc76db3132d8be7d51158f446be69dfaaf6f23"
+    },
+    "decisions": [
+      {
+        "item": "M6",
+        "measure": "Resolution",
+        "number": 16353,
+        "title": "Building permit and inspection fees",
+        "summary": "The resolution sets the 2026 fee schedule for building permits, plan review and inspections in Pueblo and adopts February 2026 ICC valuation data for permits.",
+        "yes": 6,
+        "no": 1,
+        "agendaPages": [2],
+        "minutesPages": [3]
+      },
+      {
+        "item": "M8",
+        "measure": "Resolution",
+        "number": 16354,
+        "title": "Fairfield & Woods legal fees",
+        "summary": "The council approved compensation under the city’s legal services agreement with Fairfield & Woods, P.C.",
+        "yes": 5,
+        "no": 2,
+        "agendaPages": [2],
+        "minutesPages": [3]
+      },
+      {
+        "item": "M9",
+        "measure": "Resolution",
+        "number": 16355,
+        "title": "SGR legal fees",
+        "summary": "The council approved compensation under the city’s legal services agreement with SGR, LLC.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [2],
+        "minutesPages": [3, 4]
+      },
+      {
+        "item": "Q1",
+        "measure": "Resolution",
+        "number": 16356,
+        "title": "Front Range passenger rail and a proposed station",
+        "summary": "The resolution backs the rail district’s summary of a proposed city station and the development of passenger service along the Front Range.",
+        "yes": 6,
+        "no": 1,
+        "agendaPages": [4],
+        "minutesPages": [8]
+      },
+      {
+        "item": "Q3",
+        "measure": "Resolution",
+        "number": 16358,
+        "title": "Youth tennis at City Park",
+        "summary": "The council authorized $3,000 from its contingency account for Pueblo County Parks & Recreation to sponsor the Pueblo Regional Youth Tennis Program.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [8, 9]
+      },
+      {
+        "item": "Q4",
+        "measure": "Resolution",
+        "number": 16359,
+        "title": "Dancing with the Pueblo Starz",
+        "summary": "The council authorized $1,500 from its contingency account for Pueblo Diversified Industries to sponsor the August 22 event.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [9]
+      },
+      {
+        "item": "S1",
+        "measure": "Ordinance",
+        "number": 11198,
+        "title": "Electric-ready and solar-ready buildings",
+        "summary": "The ordinance adds an energy chapter to the city code, adopts the Colorado Model Electric Ready and Solar Ready Code and provides penalties and remedies for violations.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [10, 11]
+      },
+      {
+        "item": "S3",
+        "measure": "Ordinance",
+        "number": 11200,
+        "title": "Local changes to the residential code",
+        "summary": "The ordinance repeals Pueblo’s local amendments to Chapter 11 of the 2021 International Residential Code.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5],
+        "minutesPages": [11]
+      },
+      {
+        "item": "S5",
+        "measure": "Ordinance",
+        "number": 11201,
+        "title": "Trespassing in homes and vacant buildings",
+        "summary": "The ordinance classifies trespass in a dwelling or vacant building as a Class 1 municipal offense.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [5, 6],
+        "minutesPages": [12]
+      },
+      {
+        "item": "S6",
+        "measure": "Ordinance",
+        "number": 11202,
+        "title": "Police equipment from federal forfeiture funds",
+        "summary": "The council established project FF2601 and allocated $136,000 from the federal forfeiture fund for the Police Department.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [12, 13]
+      },
+      {
+        "item": "S7",
+        "measure": "Ordinance",
+        "number": 11203,
+        "title": "Pueblo Ice Arena roof repair",
+        "summary": "The council allocated $444,857 in insurance proceeds for Project 26-023, including a $369,857 contract with L.E. Roofing, LLC and $75,000 for contingencies.",
+        "yes": 5,
+        "no": 2,
+        "agendaPages": [6],
+        "minutesPages": [13]
+      },
+      {
+        "item": "S8",
+        "measure": "Ordinance",
+        "number": 11204,
+        "title": "Historic designation for Ianne’s Pizzeria",
+        "summary": "The ordinance designates the property at 515 W Northern Ave as a local historic landmark.",
+        "yes": 6,
+        "no": 1,
+        "agendaPages": [6],
+        "minutesPages": [13]
+      },
+      {
+        "item": "S10",
+        "measure": "Ordinance",
+        "number": 11206,
+        "title": "Hangar lease at Pueblo Memorial Airport",
+        "summary": "The council approved a lease with Jason Parker for hangar unit H at 31501 Bryan Circle.",
+        "yes": 6,
+        "no": 1,
+        "agendaPages": [6],
+        "minutesPages": [14]
+      },
+      {
+        "item": "S11",
+        "measure": "Ordinance",
+        "number": 11207,
+        "title": "Airport land lease for state fire operations",
+        "summary": "The council approved a second amendment to the airport land lease with Colorado’s Division of Fire Prevention and Control.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [14, 15]
+      },
+      {
+        "item": "S12",
+        "measure": "Ordinance",
+        "number": 11208,
+        "title": "SafeSide Foundation community services",
+        "summary": "The council approved a $210,000 agreement with SafeSide Foundation for community services, funded through the city’s HOME-ARP projects account.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [15]
+      },
+      {
+        "item": "S13",
+        "measure": "Ordinance",
+        "number": 11209,
+        "title": "Pueblo fire code update",
+        "summary": "The ordinance replaces the city’s fire code chapter with the 2021 International Fire Code, including local amendments, penalties and remedies.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [15]
+      },
+      {
+        "item": "S14",
+        "measure": "Ordinance",
+        "number": 11210,
+        "title": "Two Keeler Parkway properties",
+        "summary": "The city approved accepting 350 and 442 Keeler Parkway from Pueblo Development Foundation and releasing the deeds of trust for both properties.",
+        "yes": 7,
+        "no": 0,
+        "agendaPages": [6],
+        "minutesPages": [15, 16]
+      },
+      {
+        "item": "S15",
+        "measure": "Ordinance",
+        "number": 11211,
+        "title": "Short-term loan for recycling",
+        "summary": "The city approved a loan agreement with Design For Recycle, LLC to support regional recycling and landfill diversion. The ordinance allocates money from the Plastic Pollution Reduction Fund.",
+        "yes": 6,
+        "no": 1,
+        "agendaPages": [6, 7],
+        "minutesPages": [16]
+      }
+    ]
+  }
+]

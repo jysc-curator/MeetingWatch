@@ -11,10 +11,10 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 3. Watchlists, votes and local expansion | Live in Research, with a voting pilot | Save searches, see changes and check named votes |
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
 | 4.5. Understanding local government | Four guides live · [automation evaluated](AUTOMATION_EVALUATION.md) | Understand a decision, check the debate and look up an official’s recorded votes |
-| 4.6. On-demand research and shared knowledge | Featured topics in Research · public requests off | Scan all featured proposals, share one and follow its history |
+| 4.6. On-demand research and shared knowledge | Featured topics and [Pueblo decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions) in Research · public requests off | Trace a proposal, check individual outcomes and share the supporting pages |
 | 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
 
-**Next milestone** · [4.6D — Verified Pueblo decisions](#phase-46--on-demand-research-and-shared-knowledge). Recheck the official files and page references for the 33 approvals from June 8 and June 22. Show the date, motion, tally and source pages only where the evidence still matches. Keep other outcomes unknown and assess whether the preview saves reporting time.
+**Next milestone** · [4.6D — Newsroom evaluation](#phase-46--on-demand-research-and-shared-knowledge). Measure how quickly a reporter can find a split vote, confirm the result in the minutes and share the evidence. Record any missed information or change in a coverage decision. Evaluate a direct link to named votes only where the minutes support an exact match. Keep automatic expansion off.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -141,10 +141,12 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 
 - [x] **Spot the story.** Show every featured headline on a verified upcoming meeting with its timing, significance and links to the records. Choose a headline to share the specific passage. The [December 16 example](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5) includes both Barnes & Powers and a proposed closed session. The agenda cannot confirm whether the session happened.
 - [x] **Follow a topic.** Search for FAA or Federal Aviation Administration. Open the [airport proposal](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5&topic=bf5139db5ef36061), explore [airport mentions](https://jysc-curator.github.io/MeetingWatch/research/?period=all&area=co-city-colorado-springs&q=Colorado+Springs+Airport&view=timeline) and save the search in this browser. Desktop alerts require Research to stay open. Exact issue tracking remains separate.
-- [ ] **Show verified decisions.** Begin with the 33 individually supported Pueblo motions from the [unattended pilot](https://github.com/jysc-curator/MeetingWatch/actions/runs/49980332815). Keep future decisions out until release checks and feedback support expanding coverage.
+- [x] **Show verified decisions.** [Pueblo council decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions) covers 15 approvals on June 8 and 18 on June 22. The [eight split votes](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&split=1) can be filtered and shared. Each summary gives the motion, official number, tally and agenda and minutes pages. Unlisted items may also have passed. No grouped outcomes or future votes are inferred.
 - [ ] **Test newsroom value.** Learn whether a reporter changed an assignment, spotted a missed agenda item or saved preparation time.
 
 The [December 16 release](https://github.com/jysc-curator/MeetingWatch/actions/runs/49983444696) retained all 43 current and 53 historical public cards. All 45 verified briefings came from cache. Checked all 227 featured headlines in the [archive snapshot](https://github.com/jysc-curator/MeetingWatch/tree/c532f77d234dbce89a28051892e183d4c17466a9), including two [El Paso County topics](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=ebcc0f82b997891f) that cite the same passage. Each has a distinct link and a reminder to check the full agenda.
+
+The [Pueblo release](../README.md#pueblo-council-decisions) rechecked four official PDF identities and hashes, then matched all 80 citations across 27 pages. A second text extraction confirmed each vote and assigned ordinance or resolution number. Chrome checked the links at 320, 360 and 1366 pixels. The existing archive refresh checks the evidence without AI requests or new owner assignments. Withhold summaries for a meeting if either file changes or the latest check is unavailable.
 
 Additional private packet exercises are deferred. The [rollback check](../README.md#research-rollback) retained both Colorado Springs excerpts and a saved airport watch.
 
