@@ -317,6 +317,8 @@ def export(db, today):
                    archive=safe_url(meta.get("archive_url")), agendaItems=[], motions=[])
         if meta.get("stale_from_previous_run"):
             rec["unconfirmed"] = True
+        if meta.get("agenda_is_draft"):
+            rec["draft"] = True
         if m["status"] == "Scheduled" and rec["agenda"]:
             if m["excerpts"]:
                 rec["agendaItems"] = json.loads(m["excerpts"])

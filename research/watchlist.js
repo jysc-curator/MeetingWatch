@@ -1,6 +1,8 @@
 'use strict';
 // This file is loaded before research.js. No saved watch is sent to a server.
 const watchKey='meetingwatch.research.watches.v1';
+// A previous reader must never broaden a draft or agenda watch to every meeting.
+const stageWatchKey='meetingwatch.research.agendaStatus.v1';
 // Older previews must never interpret an exact-reference watch as a city-wide search.
 const issueWatchKey='meetingwatch.research.issues.v1';
 // Keep decision scopes out of releases that only understand meeting searches.
@@ -9,12 +11,14 @@ let watches=[], watchError='', checking=false, lastCheck=0;
 function readWatches() {
   try {
     const searches=JSON.parse(localStorage.getItem(watchKey)||'[]');
+    const stages=JSON.parse(localStorage.getItem(stageWatchKey)||'[]');
     const issues=JSON.parse(localStorage.getItem(issueWatchKey)||'[]');
     const decisions=JSON.parse(localStorage.getItem(decisionWatchKey)||'[]');
     if (!Array.isArray(searches) || !Array.isArray(issues) || !Array.isArray(decisions) ||
+        !Array.isArray(stages) || !stages.every(w=>w?.scope?.period==='upcoming' && Object.hasOwn(agendaStages,w.scope.stage)) ||
         !issues.every(w=>w?.scope?.issue && w.saved) ||
         !decisions.every(w=>w?.scope?.mode==='decisions' && !w.scope.issue)) throw Error();
-    const list=[...decisions,...issues,...searches];
+    const list=[...decisions,...issues,...stages,...searches];
     if (!Array.isArray(list) || !list.every(w=>w && typeof w.name==='string' &&
         typeof w.scope?.q==='string' && w.seen && Array.isArray(w.pending))) throw Error();
     watches=list;
@@ -29,8 +33,9 @@ function persist() {
   try {
     const issues=watches.filter(w=>w.scope.issue);
     const decisions=watches.filter(w=>w.scope.mode==='decisions');
-    const searches=watches.filter(w=>!w.scope.issue && w.scope.mode!=='decisions');
-    for (const [key,list] of [[decisionWatchKey,decisions],[issueWatchKey,issues],[watchKey,searches]]) {
+    const stages=watches.filter(w=>w.scope.stage);
+    const searches=watches.filter(w=>!w.scope.stage && !w.scope.issue && w.scope.mode!=='decisions');
+    for (const [key,list] of [[decisionWatchKey,decisions],[issueWatchKey,issues],[stageWatchKey,stages],[watchKey,searches]]) {
       const data=JSON.stringify(list);
       if (!list.length) localStorage.removeItem(key);
       else if (localStorage.getItem(key)!==data) localStorage.setItem(key,data);
@@ -58,7 +63,7 @@ function watchTitle(s) {
     s.member && (people[s.member]?.name || 'Official unavailable')+(s.choice?' voted '+s.choice:''),
     s.split && 'Split votes',s.decisionDate && stamp(s.decisionDate)].filter(Boolean).join(' · ');
   if (s.issue) return issueName(s.issue)+' · '+areaName(s.area);
-  return [s.q,people[s.member]?.name,s.choice,areaName(s.area)||s.state].filter(Boolean).join(' · ')||'All jurisdictions';
+  return [s.q,people[s.member]?.name,s.choice,areaName(s.area)||s.state,agendaStages[s.stage]].filter(Boolean).join(' · ')||'All jurisdictions';
 }
 function scopeText(s) {
   if (s.mode==='decisions') return watchTitle(s);
@@ -127,6 +132,7 @@ function saveDialog() {
   if (!decisions && $('query').value.trim()!==current.q) update({q:$('query').value.trim()});
   const {record,page,...searchScope}=current;
   if (!searchScope.featured) delete searchScope.featured;
+  if (!searchScope.stage) delete searchScope.stage;
   const scope=decisions?decisionScope(current,!!current.record):searchScope;
   const alreadySaved=()=>watches.some(w=>JSON.stringify(scope)===JSON.stringify(w.scope));
   if (alreadySaved()) {
@@ -283,7 +289,7 @@ function bindWatches() {
   setInterval(()=>refreshWatches(),15*60*1000);
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshWatches();});
   window.addEventListener('storage',e=>{
-    if (e.key!==watchKey && e.key!==issueWatchKey && e.key!==decisionWatchKey && e.key!==null) return;
+    if (e.key!==watchKey && e.key!==issueWatchKey && e.key!==decisionWatchKey && e.key!==stageWatchKey && e.key!==null) return;
     readWatches();
     updateBadge();
     if ($('detail').open && $('check-now')) showWatches();

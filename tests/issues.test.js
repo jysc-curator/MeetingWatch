@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal,URL});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','documents','briefing','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','documents','briefing','coverage','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -668,4 +668,39 @@ test('a featured city passage keeps its documents, timeline, search and original
     assert.equal(revised.featured,undefined);
     assert.equal(e.search(revised,['affordable'],scope),null);
   }
+});
+
+test('readiness groups count each date once and never promote a retained agenda or a cancellation',()=>{
+  const e=setup();
+  const ready={upcoming:true,status:'Scheduled',agenda:'https://example.org/a.pdf',agendaItems:[]};
+  const rows=[ready,{...ready,draft:true},{...ready,unconfirmed:true,draft:true},
+    {...ready,status:'Canceled'},{...ready,agenda:null}];
+  assert.deepEqual({...e.stageCounts(rows)},{ready:1,draft:1,calendar:1,unconfirmed:1,canceled:1});
+  assert.equal(e.agendaStage({...ready,agenda:'javascript:alert(1)'}),'calendar');
+  assert.match(e.stageNote(ready),/Searchable text is unavailable/);
+  assert.match(e.stageNote({...ready,agendaUnavailable:true}),/could not retrieve/);
+  assert.match(e.stageNote(rows[2]),/could not be rechecked/);
+  const stages=rows.map(m=>({m:{...m,date:'2027-01-05'}})).reverse().sort(e.stageOrder);
+  assert.deepEqual(stages.map(x=>e.agendaStage(x.m)),['ready','draft','calendar','unconfirmed','canceled']);
+});
+
+test('coverage separates calendar-only records, votes, motions and held links from actual outcomes',()=>{
+  const e=setup();
+  e.document={getElementById:()=>({hidden:false})};
+  e.record={area:pueblo,status:'Scheduled',agendaItems:['R1 An Ordinance'],minutes:'https://example.org',
+    motions:[[1,'Motion']],votes:{p1:[[0,'No']]},date:'2026-12-01',supporting:{items:[{}]},
+    decisionReview:{decisions:[{}]},featured:[{}]};
+  const r=vm.runInContext(`
+    areas={'co-city-pueblo':{city:'Pueblo',kind:'city'}};
+    people={p1:{area:record.area},p2:{area:'co-city-salida'}};
+    meetings=[{upcoming:true,area:record.area,date:'2027-01-05',status:'Scheduled'},record];
+    jurisdictionCoverage(record.area)`,e);
+  assert.equal(r.stages.calendar,1);
+  assert.equal(r.past,1);
+  assert.equal(r.motions,1);
+  assert.equal(r.votes,1);
+  assert.equal(r.officials,1);
+  assert.equal(r.decisions,0);
+  assert.equal(r.documents,0);
+  assert.equal(e.coverageTable([r],true).match(/>Held</g).length,2);
 });

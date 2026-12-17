@@ -299,6 +299,15 @@ def attach(db, payload, feed=None, now=None, unavailable=()):
     payload["upcoming"] = []
     if feed:
         payload["indexedAt"] = feed["generated_at_utc"]
+        # Keep failed source checks visible even when there are no dates to retain.
+        sources = (feed.get("source_coverage") or {}).get("sources") or {}
+        for name, area in CORE.items():
+            check = sources.get(name, {}).get("scrape_status")
+            if check in ("ok", "partial", "error", "not-run"):
+                payload["areas"][area.key]["calendarCheck"] = check
+    for key in unavailable:
+        if key in payload["areas"]:
+            payload["areas"][key]["calendarCheck"] = "error"
     for m in payload["meetings"]:
         m["area"] = CORE[m["city"]].key
     if feed:
@@ -316,6 +325,10 @@ def attach(db, payload, feed=None, now=None, unavailable=()):
                 archive=m.get("archive_url"),
                 archived=(m.get("agenda_briefing_provenance") or {}).get("source_kind") == "mytown-agenda",
                 agendaItems=evidence, motions=[], unconfirmed=bool(m.get("stale_from_previous_run")))
+            if m.get("agenda_is_draft") and row["agenda"]:
+                row["draft"] = True
+            if m.get("agenda_briefing_status") == "source-unavailable":
+                row["agendaUnavailable"] = True
             add_topics(row, m)
             payload["upcoming"].append(row)
     for r in db.execute("SELECT record FROM regional_records ORDER BY jurisdiction,event_id"):

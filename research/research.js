@@ -123,6 +123,7 @@ function displayEntries(entries) {
   return entries.flatMap(e=>e.topics?e.topics.map(topic=>({...e,topic,original:e})):[e]);
 }
 function defaultSort(s) {
+  if (s.mode==='list' && s.period==='upcoming') return 'stage';
   return s.mode==='timeline'||s.period==='upcoming'?'asc':'desc';
 }
 function read() {
@@ -132,6 +133,7 @@ function read() {
       record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
   if (p.get('view')==='briefing') return {mode:'briefing',q:'',period:'history'};
+  if (p.get('view')==='coverage') return {mode:'coverage',tools:p.get('show')==='tools',q:'',period:'history'};
   if (p.get('view')==='documents') return {mode:'documents',period:'history',q:'',
     area:cities.includes(p.get('area'))?p.get('area'):''};
   const mode=['timeline','decisions'].includes(p.get('view'))?p.get('view'):'list';
@@ -145,6 +147,7 @@ function read() {
     choice:member && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
     agendas:p.get('agendas')==='1',minutes:p.get('minutes')==='1',motions:p.get('motions')==='1',
     featured:p.get('featured')==='1',
+    stage:period==='upcoming' && Object.hasOwn(agendaStages,p.get('stage'))?p.get('stage'):'',
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
     topic:p.get('topic')||'',item:p.get('item')||'',
     ...(mode==='decisions'?{decision:p.get('decision')||'',split:p.get('split')==='1',
@@ -163,6 +166,7 @@ function update(change, push=true) {
   if (state.issue && state.guide) url.searchParams.set('guide',state.guide);
   for (const key of ['agendas','minutes','motions','featured']) if (state[key]) url.searchParams.set(key,'1');
   if (!state.issue && state.period!=='history') url.searchParams.set('period',state.period);
+  if (state.period==='upcoming' && state.stage) url.searchParams.set('stage',state.stage);
   if (!state.issue && state.mode==='timeline') url.searchParams.set('view','timeline');
   if (!state.issue && state.mode==='briefing') url.searchParams.set('view','briefing');
   if (!state.issue && state.mode==='decisions') {
@@ -181,6 +185,7 @@ function reset(extra={}) {
 }
 function search(m, tokens, s=current) {
   if ((s.period!=='all' && m.upcoming!==(s.period==='upcoming')) ||
+      (s.stage && agendaStage(m)!==s.stage) ||
       (s.state && areas[m.area].state!==s.state) || (s.area && m.area!==s.area) ||
       (s.from && m.date<s.from) || (s.to && m.date>s.to) ||
       (s.agendas && !m.agendaItems.length) || (s.minutes && !m.minutes) ||
@@ -211,11 +216,11 @@ function voteLabel(m,entry) {
   return vote?' · '+esc(people[id].name)+' voted '+vote[1]:'';
 }
 function badges(m) {
+  if (m.upcoming) return '<div class="tags">'+stageBadge(m)+'</div>';
   let tags='';
   if (m.status==='Canceled') tags='<span class="tag muted">Canceled</span>';
   else if (m.unconfirmed) tags='<span class="tag muted">Schedule unconfirmed</span>';
   if (m.draft) tags+='<span class="tag motion">Draft agenda</span>';
-  if (m.upcoming && m.status!=='Canceled' && !m.unconfirmed) tags+='<span class="tag muted">Scheduled</span>';
   if (m.agendaItems.length) tags+='<span class="tag">Agenda text</span>';
   if (m.motions.length) tags+='<span class="tag motion">Motion excerpts</span>';
   if (!m.entries.length && m.status!=='Canceled') tags+='<span class="tag muted">'+(m.agenda||m.minutes?'Links only':'Schedule only')+'</span>';
@@ -283,11 +288,15 @@ function card({m,hits,needed},tokens) {
     sample+=story(m,primary,needed,timeline?490:205)+supportingPanel(m,primary)+contextLink(m,primary);
     const motion=hits.find(e=>e.type==='minutes');
     if (primary!==motion && motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
+  } else if (m.upcoming) {
+    const note=stageNote(m);
+    if (note && (m.agenda || m.agendaUnavailable || m.status==='Canceled')) sample='<p class="story">'+esc(note)+'</p>';
   } else {
     sample='<p class="story">'+(m.status==='Canceled'?'The jurisdiction marked this meeting canceled.':
       m.agenda||m.minutes?'Searchable excerpts are unavailable. Check the linked documents.':'Only the calendar listing is available for this date.')+'</p>';
   }
-  return '<article><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
+  const cls=m.upcoming?' class="upcoming-card '+(!sample?'schedule-row ':'')+'status-'+agendaStage(m)+'"':'';
+  return '<article'+cls+'><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
     '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+timing(m)+decisionPath(m)+sample+
     '<div class="bar bottom">'+sources(m)+'<button class="more" '+button+'>'+
     (featured.length && featured.length<m.featured.length?'View all '+m.featured.length+' topics':
@@ -307,9 +316,10 @@ function cityOptions(found) {
     input.parentElement.querySelector('span').textContent=input.value?found.filter(x=>x.m.area===input.value).length:found.length;
   }
 }
-function officials() {
+function officials(place) {
   let html='<h2 id="heading">Council voting records</h2><p>Explore individual votes from selected 2026 minutes in Pueblo and Salida. Choose a name to search their motions and open the original minutes.</p>';
   for (const area of cities) {
+    if (typeof place==='string' && area!==place) continue;
     const ids=Object.keys(people).filter(id=>people[id].area===area)
       .sort((a,b)=>people[a].name.localeCompare(people[b].name));
     if (!ids.length) continue;
@@ -355,6 +365,7 @@ function featuredSummary(s,rows) {
   } else {
     const history=meetings.some(m=>!m.upcoming && m.featured && (!s.area || s.area===m.area));
     action=history?'<a href="?featured=1'+(s.area?'&amp;area='+encodeURIComponent(s.area):'')+'">Browse past topics '+icon('arrow')+'</a>':'';
+    return '<div class="topic-summary quiet-schedule"><b>No featured topics yet</b>'+action+'</div>';
   }
   return '<div class="topic-summary"><div><b>'+text+'</b><small>'+
     (count?'See what’s proposed and why it matters. Check the minutes for outcomes.':
@@ -366,14 +377,26 @@ function render() {
   const decisions=s.mode==='decisions' && !s.issue;
   const briefing=s.mode==='briefing';
   const documents=s.mode==='documents';
+  const coverage=s.mode==='coverage', upcoming=s.period==='upcoming';
+  $('coverage-view').hidden=!coverage;
+  $('coverage').setAttribute('aria-current',coverage?'page':'false');
+  $('upcoming-link').setAttribute('aria-current',upcoming?'page':'false');
   $('documents-view').hidden=!documents;
-  $('explorer').hidden=!!s.issue || decisions || briefing || documents;
+  $('explorer').hidden=!!s.issue || decisions || briefing || documents || coverage;
   $('briefing-view').hidden=!briefing;
   document.querySelector('.brief-tab').setAttribute('aria-current',briefing?'page':'false');
   $('decision-view').hidden=!decisions;
   $('issue-view').hidden=!s.issue;
   const warning=$('freshness');
   $('main-results').prepend(warning,$('alert-banner'));
+  if (coverage) {
+    if ($('detail').open) $('detail').close();
+    for (const id of ['decision-view','issue-view','briefing-view','documents-view']) $(id).replaceChildren();
+    renderCoverage(s.tools);
+    $('coverage-view').querySelector('.coverage-body').prepend(warning);
+    return;
+  }
+  $('coverage-view').replaceChildren();
   if (documents) {
     if ($('detail').open) $('detail').close();
     for (const id of ['decision-view','issue-view','briefing-view']) $(id).replaceChildren();
@@ -405,34 +428,45 @@ function render() {
     return;
   }
   $('issue-view').replaceChildren();
+  $('explorer').classList.toggle('upcoming-explorer',upcoming);
+  $('explore-title').textContent=upcoming?'Upcoming meetings':'Explore public meetings';
+  $('intro').textContent=upcoming?'Compare agenda status and local meeting times.':
+    'Search agendas, follow local issues and check recorded votes.';
+  $('stage-sort').hidden=!upcoming || s.mode==='timeline';
   $('query').value=s.q;
   for (const key of ['from','to','sort','period','state']) $(key).value=s[key];
   for (const key of ['agendas','minutes','motions','featured']) $(key).checked=!!s[key];
   for (const btn of all('[data-mode]')) btn.setAttribute('aria-pressed',String(btn.dataset.mode===s.mode));
-  const scope={...s,area:''};
+  const scope={...s,area:'',stage:''};
   const found=meetings.map(m=>search(m,tokens,scope)).filter(Boolean);
-  cityOptions(found);
-  matches=found.filter(x=>!s.area||x.m.area===s.area);
+  const filtered=s.stage?found.filter(x=>agendaStage(x.m)===s.stage):found;
+  cityOptions(filtered);
+  const inArea=x=>!s.area || x.m.area===s.area;
+  renderStages(s,found.filter(inArea));
+  matches=filtered.filter(inArea);
   profile();
-  if (s.sort==='asc') matches.reverse();
+  const first=matches.at(-1)?.m.date, last=matches[0]?.m.date;
+  if (s.sort==='stage') matches.sort(stageOrder);
+  else if (s.sort==='asc') matches.reverse();
   const n=matches.length, total=Math.max(1,Math.ceil(n/perPage)), timeline=s.mode==='timeline';
   s.page=Math.min(s.page,total);
   const slice=matches.slice((s.page-1)*perPage,s.page*perPage);
   $('count').textContent=plural(n,'meeting');
-  $('description').textContent=s.q?'Results for “'+s.q+'”':n?stamp(matches.at(s.sort==='asc'?0:-1).m.date)+' – '+stamp(matches.at(s.sort==='asc'?-1:0).m.date):'No records in this range';
+  $('description').textContent=s.q?'Results for “'+s.q+'”':n?stamp(first)+(first===last?'':' – '+stamp(last)):'No records in this range';
   $('context').innerHTML=timeline && n?'<p class="note">'+(tokens.length?
     'This timeline groups mentions by meeting date. Check the original documents to confirm that items concern the same case. A motion may cover only one step.':
     'Search for a project, topic or ordinance number to narrow this timeline.')+'</p>':'';
   $('context').insertAdjacentHTML('beforeend',featuredSummary(s,matches)+relatedDecisions(s,tokens));
   $('results').className=timeline && n?'chronology':'';
   $('results').innerHTML=n?slice.map(x=>card(x,tokens)).join(''):
+    upcoming && !(s.from && s.to && s.from>s.to)?emptySchedule(s):
     '<div class="empty"><h3>'+(s.from && s.to && s.from>s.to?'Check the date range':'No matching meetings')+
     '</h3><p>'+(s.from && s.to && s.from>s.to?'Choose a start date before the end date.':
     'Try fewer words or a wider date range. Some documents have no searchable text.')+'</p><button data-reset>Clear all filters</button></div>';
   $('position').textContent='Page '+s.page+' of '+total;
   $('prev').disabled=s.page===1; $('next').disabled=s.page===total;
   document.querySelector('.pages').hidden=n<=perPage;
-  document.title=(s.q?s.q+' · ':'')+(timeline?'Timeline · ':'')+'MeetingWatch Research';
+  document.title=(s.q?s.q+' · ':'')+(upcoming?'Upcoming meetings · ':'')+(timeline?'Timeline · ':'')+'MeetingWatch Research';
   const record=meetings.find(m=>m.id===s.record);
   if (record) showRecord(record,tokens);
   else if ($('detail').open) $('detail').close();
@@ -455,13 +489,16 @@ function showRecord(m,tokens) {
   let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+timing(m)+badges(m)+sources(m);
   html+=decisionPath(m);
   if (m.agenda && m.source && !m.unconfirmed) html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
-  if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
+  if (m.upcoming && stageNote(m)) html+='<p class="note">'+esc(stageNote(m))+'</p>';
+  else if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
   if (m.archived) html+='<p>Selected evidence comes from an archived MyTown agenda.</p>';
   if (current.topic && !selected) html+='<p class="note">The linked topic is unavailable in this copy. Check the meeting documents for updates.</p>';
   if (current.item && !selected) html+='<p class="note">This agenda item could not be identified. Check the original agenda.</p>';
   if (awaitingMinutes(m)) html+='<p class="note pending-outcome">Awaiting published minutes. '+
     '<a href="?view=decisions&amp;date='+m.date+'">Follow decisions for this meeting'+icon('arrow')+'</a></p>';
-  if (!entries.length) html+='<p class="note">This record has no searchable excerpts. Check the official source for details.</p>';
+  if (!entries.length) {
+    if (!m.upcoming) html+='<p class="note">This record has no searchable excerpts. Check the official source for details.</p>';
+  }
   else if (m.upcoming && m.featured) html+='<p class="note">These are agenda proposals. Check the minutes after the meeting to see what happened.</p>';
   else if (verifiedDecisions(m).length) html+='<p class="note">Only exact matches show a result. An item without a verified outcome may still have been decided.</p>';
   else if (!awaitingMinutes(m)) html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
@@ -492,21 +529,6 @@ function showRecord(m,tokens) {
   });
   dialog(html,true);
 }
-function coverage() {
-  const rows=cities.map(c=>{
-    const group=meetings.filter(m=>m.area===c && !m.upcoming);
-    return '<tr><td>'+esc(areaName(c))+'</td><td>'+group.length+'</td><td>'+group.filter(m=>m.agendaItems.length).length+
-           '</td><td>'+group.filter(m=>m.motions.length).length+'</td></tr>';
-  });
-  dialog('<h2 id="heading">Archive coverage</h2><p>Through '+stamp(meetings.find(m=>!m.upcoming).date)+'. Counts cover past meetings. The date filter also includes '+meetings.filter(m=>m.upcoming).length+' calendar entries for today or later when you choose “All dates”. Times are local to each jurisdiction.</p>'+
-    '<table><thead><tr><th>Jurisdiction</th><th>Records</th><th>Agenda text</th><th>Motions</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
-    '<p>Search covers selected agenda text, evidence from checked briefings and motion excerpts. A link alone does not make an entire document searchable. Colorado Springs coverage is partial. Chaffee County and Manitou Springs coverage starts in 2026. Some upcoming records include only a calendar listing.</p>'+
-    '<p>Use quotation marks for an exact phrase. Terms must appear in the same topic, excerpt or meeting details. FAA also finds Federal Aviation Administration. Filters describe which documents a meeting has.</p>'+
-    '<p>Timelines show mentions. Read the official documents before connecting events or reporting a decision. A blank result can mean that a file was unavailable or unreadable.</p>'+
-    '<p>This public preview runs in your browser. Search terms appear in the shareable URL. Anyone with the link can open it.</p>'+
-    link('Archive and research guide','https://github.com/jysc-curator/MeetingWatch/tree/codex/meetingwatch-archive'));
-}
-
 function jump() {
   if (current.mode==='decisions') {
     $('decision-results').scrollIntoView({block:'start'});
@@ -556,7 +578,6 @@ function bind() {
   $('mobile').onclick=()=>toggleFilters(!$('filters').classList.contains('open'));
   $('apply').onclick=()=>{toggleFilters(false);jump();};
   $('reset').onclick=()=>reset();
-  $('coverage').onclick=coverage;
   $('officials').onclick=officials;
   $('next').onclick=()=>{update({page:current.page+1});jump();};
   $('prev').onclick=()=>{update({page:current.page-1});jump();};
@@ -567,6 +588,7 @@ function bind() {
     const btn=e.target.closest('button');
     if (!btn) return;
     const d=btn.dataset;
+    if ('saveUpcoming' in d) saveDialog();
     if ('toggleFeatured' in d) update({featured:!current.featured});
     if (d.mode && d.mode!==current.mode) update({mode:d.mode,sort:defaultSort({...current,mode:d.mode}),q:$('query').value.trim()});
     if ('member' in d) {

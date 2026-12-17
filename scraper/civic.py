@@ -54,9 +54,13 @@ def event(city, row):
     ref = f"{base}/event/{int(row['id'])}"
     canceled = bool(re.search(r"\bcancel(?:ed|led|lation)?\b", title, re.I))
     files = {}
+    draft_agenda = False
     for f in sorted(row.get("publishedFiles") or [], key=lambda f: f.get("publishOn") or ""):
         if str(f.get("fileId") or "").isdigit():
-            files[str(f.get("type") or "").lower()] = str(f["fileId"])
+            kind_name = str(f.get("type") or "").lower()
+            files[kind_name] = str(f["fileId"])
+            if kind_name == "agenda":
+                draft_agenda = bool(re.search(r"\bdraft\b", f.get("name") or "", re.I))
     agenda = None if canceled else files.get("agenda")
     meeting = make_meeting(
         city_or_body=city, meeting_type=body, date=start.date().isoformat(),
@@ -67,6 +71,8 @@ def event(city, row):
     )
     meeting.update(provider="CivicClerk", url=ref + "/overview/files", time_source="CivicClerk event")
     if agenda:
+        if draft_agenda:
+            meeting["agenda_is_draft"] = True
         meeting["agenda_text_url"] = file_url(city, agenda, True)
         if city == "Pueblo":
             meeting["agenda_view_url"] = f"{ref}/files/agenda/{agenda}"

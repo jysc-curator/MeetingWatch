@@ -256,6 +256,24 @@ The [replacement review walkthrough](docs/REPLACEMENT_REVIEW.md) covers citation
 
 Run `python -m scripts.simulate_research` from the repository root with Python and Node installed. The [Phase 4.6 trial](docs/PRIVATE_RESEARCH.md) uses four existing guides in a temporary SQLite database. It exercises concurrent requests, review, changed evidence, a worker restart and reuse at zero remaining capacity. It makes no network or model calls and does not enable public requests. See the [roadmap](docs/ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge) for the remaining launch checks.
 
+### Upcoming meetings and coverage
+
+Open [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) to scan meetings by agenda status. Choose a count to narrow the list. Choose **All listings** to clear that filter. Search, jurisdiction and date filters still apply. Use **Oldest first** for a chronological list. Times are local to the jurisdiction.
+
+| Status | What it tells you |
+| --- | --- |
+| [Agenda linked](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming&stage=ready) | A scheduled meeting has an agenda link and the source did not flag a draft. Check the file for changes. A briefing or searchable text may still be unavailable. |
+| [Draft agenda](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming&stage=draft) | The published file is marked as a draft. Its contents may change. |
+| Calendar only | MeetingWatch has a date without an agenda link. Check the jurisdiction for more material. |
+| Unconfirmed | The listing could not be rechecked. Verify the date before attending, even if an older file remains linked. |
+| Canceled | The source explicitly marked a cancellation. A date dropping out of a calendar is insufficient. |
+
+Select **Agenda linked** and **Save search** even when there are zero results. Give the watch a name and choose **Add to watchlist**. A newly matching file can then appear in your watchlist when you open Research or while the page is running. Watches stay in this browser. Anyone with a shared search link can create their own watch.
+
+[Coverage](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage) compares each place’s earliest and latest past records, meetings with searchable agenda text, minutes links and motion excerpts, and the current schedule. [Research tools](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=tools) counts topics, issues, guides, officials with named vote records, individual yes or no votes, verified decisions and supporting links. Select an underlined count to explore. A single meeting can supply several votes or topics. A document link can point to one page in a shared packet. Zero means no matching records are shown here. **Held** means a previous record did not pass a current check or the reader is using the backup archive.
+
+These views use the existing public archive. A calendar warning reflects a retained date or a failed or partial source check. No additional model, account, or scheduled job is needed.
+
 ### Featured topics in Research
 
 Select **Show featured meetings** in [Research](https://jysc-curator.github.io/MeetingWatch/research/) or use **Has featured topics** under Records. [Browse featured meetings](https://jysc-curator.github.io/MeetingWatch/research/?featured=1) to read headlines and **Why it matters** together. Try [Salida’s First and D housing proposal](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=bdadd20ba7406a12&topic=6f480a7862ac75f6) and [Pueblo’s November 23 agenda item Q1](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=Q1). The filter limits results to meetings with features. Open the meeting title to see other agenda items.
@@ -323,6 +341,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-research-coverage-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-coverage-20261217) preserves the featured headlines release. Revert the coverage release, rerun the tests and browser checks and deploy with `[no-paid-ai]`. Keep the archive and browser data. The previous reader opens a general meeting list for coverage links and ignores the status filter. Status watches use a separate `meetingwatch.research.agendaStatus.v1` key so older readers leave them untouched.
 
 The [pre-research-headlines-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-headlines-20261217) preserves the supporting document release. Revert the headline changes, rerun tests and browser checks and redeploy with `[no-paid-ai]`. Allow the archive refresh to finish and verify city packet links. The previous reader ignores `featured=1`. Keep the database and saved watches. The new index uses the same archive tables.
 

@@ -148,6 +148,43 @@ def test_existing_ids_survive_calendar_replacement_and_day_boundary(db):
     assert json.dumps(original).find("record_json") == -1
 
 
+def test_calendar_failures_without_dates_keep_a_public_warning(db):
+    sources = {"Colorado Springs": dict(scrape_status="error", reason="private diagnostic"),
+               "Pueblo": dict(scrape_status="partial"), "Trinidad": dict(scrape_status="ok")}
+    payload = dict(meetings=[])
+    feed = dict(generated_at_utc=NOW.isoformat(), meetings=[], source_coverage=dict(sources=sources))
+    regions.attach(db, payload, feed, NOW, unavailable={CHAFFEE.key})
+    assert not payload["upcoming"]
+    assert payload["areas"][CHAFFEE.key]["calendarCheck"] == "error"
+    assert payload["areas"]["co-city-colorado-springs"]["calendarCheck"] == "error"
+    assert payload["areas"]["co-city-pueblo"]["calendarCheck"] == "partial"
+    assert payload["areas"]["co-city-trinidad"]["calendarCheck"] == "ok"
+    assert "private diagnostic" not in json.dumps(payload)
+
+
+def test_draft_follows_latest_issued_file_and_remains_labeled_in_history(db):
+    from scraper import civic
+    draft = civic.event("Salida", EVENT)
+    assert draft["agenda_is_draft"]
+    draft.update(agenda_briefing_status="verified", agenda_briefing={"items":[
+        dict(evidence="6. Propose a lease", headline="Propose a lease", action="Consider") ]})
+    archive_history.capture(db, draft, "1")
+    payload = dict(meetings=[])
+    regions.attach(db, payload, dict(generated_at_utc=NOW.isoformat(), meetings=[draft]), NOW)
+    row, = payload["upcoming"]
+    assert row["draft"] and row["agenda"] and not row.get("featured")
+    past, = research.export(db, NOW.replace(day=16).date())["meetings"]
+    assert past["draft"] and not past.get("featured")
+    final = dict(type="Agenda", name="Council agenda", fileId=155, publishOn="2026-12-15")
+    event = civic.event("Salida", dict(EVENT, publishedFiles=[final]+EVENT["publishedFiles"]))
+    assert not event.get("agenda_is_draft")
+    event["agenda_briefing_status"] = "source-unavailable"
+    regions.attach(db, payload, dict(generated_at_utc=NOW.isoformat(), meetings=[event]), NOW)
+    row, = payload["upcoming"]
+    assert not row.get("draft") and row["agendaUnavailable"]
+    assert row["agenda"] == civic.file_url("Salida", 155)
+
+
 PUEBLO = ("Roll Call - Ayes: President Aliff, Councilor Gomez, Councilor Danti. "
           "Nays: Councilor Ruiz-Gomez. Motion Passed 3-1")
 SALIDA = ("Voting Yea: Council Member Pappenfort, Council Member Stephens, Council Member Martin, "

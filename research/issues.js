@@ -99,7 +99,7 @@ function issueLink(area,slug,label,topic='') {
     (topic?' data-guide="'+esc(topic)+'"':'')+'>'+
     esc(label||'Track '+issueName(slug))+icon('arrow')+'</button>';
 }
-function browseIssues() {
+function browseIssues(place) {
   dialog('<h2 id="heading">Browse issues</h2>'+
     '<p>Find numbered ordinances, resolutions and Pueblo projects. We match the issuing jurisdiction, type and number. Some sources reuse identifiers or lack readable text, so this list is partial.</p>'+
     '<input id="issue-find" type="search" aria-label="Find an issue" placeholder="Search by number, place or topic…" maxlength="160">'+
@@ -124,6 +124,10 @@ function browseIssues() {
     if ($('more-issues')) $('more-issues').onclick=()=>{limit+=20;list();};
   }
   for (const id of ['issue-find','issue-area','recurring']) $(id).oninput=()=>{limit=20;list();};
+  if (typeof place==='string') {
+    $('issue-area').value=place;
+    $('recurring').checked=false;
+  }
   list();
   $('issue-find').focus();
 }

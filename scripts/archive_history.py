@@ -58,7 +58,7 @@ CREATE INDEX IF NOT EXISTS by_city_date ON mytown_index(city,meeting_date);
 
 FIELDS = ("city", "meeting_type", "date", "start_time_local", "time_source", "status",
           "stale_from_previous_run", "schedule_from_archive", "url", "source", "agenda_url",
-          "minutes_url", "archive_url", "agenda_briefing_status", "location", "timing_note")
+          "minutes_url", "archive_url", "agenda_briefing_status", "agenda_is_draft", "location", "timing_note")
 
 
 def archive_key(db, meeting):

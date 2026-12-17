@@ -46,7 +46,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
+        if name not in {"research.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
                         "zoning.js", "spending.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
@@ -117,6 +117,7 @@ def check(browser, width):
     assert page.inner_text("#count") == "1 meeting"
     assert "El Paso County, TX" in page.inner_text("article h3")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check_schedule(page, payload)
     check_documents(page, payload)
     check_issues(page, payload)
     check_explanation(page, payload)
@@ -133,6 +134,62 @@ def check(browser, width):
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_schedule(page, payload):
+    """A reader can save a zero-result agenda search and get one matching update."""
+    before = payload.copy()
+    base = dict(city="El Paso County", session="Commissioners", area=CO, status="Scheduled",
+                motions=[], agendaItems=[], source="https://example.org/calendar")
+    draft = dict(base, id="8"*16, date="2027-01-12", draft=True,
+                 agenda="https://example.org/draft", agendaItems=["Draft budget"])
+    date_only = dict(base, id="9"*16, date="2027-01-06")
+    retained = dict(draft, area=TX, id="7"*16, date="2027-01-08", unconfirmed=True)
+    canceled = dict(draft, id="6"*16, date="2027-01-03", status="Canceled")
+    payload.update(upcoming=[draft, date_only, retained, canceled], indexedAt="2026-12-16T01:00:00Z")
+    page.goto(SITE+"?period=upcoming")
+    page.wait_for_selector(".stage-options")
+    assert page.locator("#results article").first.locator(".stage-draft").count() == 1
+    assert page.inner_text("#count") == "4 meetings"
+    assert "El Paso County, TX" in page.inner_text(".calendar-warning")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.select_option("#sort", "asc")
+    assert page.locator("#results article").first.locator(".stage-canceled").count() == 1
+    page.click('[data-stage="unconfirmed"]')
+    assert page.inner_text("#count") == "1 meeting"
+    assert "Unconfirmed" in page.inner_text("#results")
+    page.click('[data-stage="ready"]')
+    assert "stage=ready" in page.url and page.inner_text("#count") == "0 meetings"
+    page.click("[data-save-upcoming]")
+    page.click("#save-form button")
+    assert "Agenda linked" in page.inner_text(".watch")
+    assert page.is_hidden("#unread")
+    draft.update(draft=False, agenda="https://example.org/agenda", agendaItems=["Budget proposal"])
+    payload["indexedAt"] = "2026-12-16T02:00:00Z"
+    page.reload()
+    page.wait_for_selector("#unread")
+    assert page.inner_text("#unread") == "1" and page.inner_text("#count") == "1 meeting"
+    assert "Budget proposal" in page.inner_text("#results")
+    page.click("#watchlist")
+    page.click("#check-now")
+    page.wait_for_selector("#check-now:enabled")
+    assert page.locator("[data-notice]").count() == 1
+    page.click("[data-remove]")
+    page.click("#close")
+    page.click("#coverage")
+    page.wait_for_selector(".coverage-grid")
+    assert page.locator(".coverage-grid tbody tr").count() == 2
+    assert page.locator(".metric-unconfirmed a").count() == 1
+    assert page.locator(".metric-canceled a").count() == 1
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click(".metric-ready a")
+    page.wait_for_selector("article.status-ready")
+    assert "area="+CO in page.url and "stage=ready" in page.url
+    page.click("#coverage")
+    page.click('a[href$="show=tools"]')
+    page.wait_for_selector(".metric-votes")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    payload.update(before)
 
 
 def check_documents(page, payload):
