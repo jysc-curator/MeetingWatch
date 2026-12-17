@@ -84,4 +84,4 @@ The [automatic packet check](OCTOBER_PACKETS.md#automatic-pdf-checks) verifies b
 
 The separate [packet practice desk](PACKET_REVIEW.md) compares an October 19 city page with simulated replacements. It saves approved practice citations and holds independently. The exercise cannot clear a real review.
 
-**Next step** · In a disposable workspace, connect the monitor to private review and confirm the reviewer receives the exact flagged file. Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.
+**December 17 decision** · [Public requests are deferred](ON_DEMAND_DECISION.md). Keep the packet handoff and local practice optional. Follow the [current roadmap](ROADMAP.md) for the next reader milestone.
