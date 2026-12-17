@@ -11,6 +11,7 @@ import re
 import time
 
 import requests
+from pdfminer.pdfpage import PDFPage
 
 from scraper.civic import HOSTS, UA, file_url, kind
 from .council_digest import AWARD, Source, join_project_numbers, pueblo, salida
@@ -20,6 +21,7 @@ from .draft_sources import read_pages
 START, END = "2026-06-01", "2026-07-01"
 PRIVATE = Path(__file__).resolve().parents[1] / "data" / "private-research" / "phase46c" / "audit"
 MAX_PDF = 32 * 1024 * 1024
+MAX_PAGES = 200
 
 
 def read_public(url, limit, params=None):
@@ -94,9 +96,12 @@ def collect(row, folder):
         row.setdefault("digests", {})[role] = sha256(raw).hexdigest()
         if folder:
             (folder / f"{row['city']}-{number}.pdf").write_bytes(raw)
-        pages = read_pages(BytesIO(raw), 1, 121)
-        if 121 in pages:
-            raise ValueError("page limit")
+        # Count physical pages first. A blank or scanned page at the limit
+        # must not permit a truncated set of minutes to support an outcome.
+        for count, _ in enumerate(PDFPage.get_pages(BytesIO(raw)), start=1):
+            if count > MAX_PAGES:
+                raise ValueError("page limit")
+        pages = read_pages(BytesIO(raw), 1, MAX_PAGES)
         source = Source(row["city"], str(number), role, pages, row["day"])
         source.check_cover()
         sources[role] = source
