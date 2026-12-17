@@ -15,7 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
-from scripts import pueblo_decisions, regions, rollcalls, supporting_documents
+from scripts import alamosa_minutes, pueblo_decisions, regions, rollcalls, supporting_documents
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -334,6 +334,8 @@ def export(db, today):
                         rec["time"] = meta["start_time_local"]
                 regions.add_topics(rec, meta)
         if m["status"] == "Scheduled" and rec["minutes"]:
+            if m["city"] == "Alamosa" and alamosa_minutes.SIGNED.fullmatch(rec["minutes"]):
+                rec["signedMinutes"] = True
             doc = db.execute("""SELECT document,text_sha256 FROM minutes WHERE meeting_key=? AND
                 meeting_date=? AND url=? ORDER BY document DESC LIMIT 1""",
                 (m["meeting_key"], m["meeting_date"], m["minutes_url"])).fetchone()

@@ -155,6 +155,9 @@ function openCoverageMetric(key,id) {
       esc(item.guide.title)+icon('arrow')+'</a>').join(''));
   }
 }
+function countyMinutesSearch() {
+  return link('El Paso County Document Search','https://www.agendasuite.org/iip/elpaso/search');
+}
 function renderCoverage(tools) {
   document.title='Coverage by jurisdiction · MeetingWatch Research';
   const rows=cities.map(jurisdictionCoverage);
@@ -174,7 +177,7 @@ function renderCoverage(tools) {
     '<div class="coverage-help">'+(tools?
       '<section><h2>Decisions and votes</h2><p>Officials have named voting records in selected minutes. A vote can concern a procedural motion or amendment. Verified decisions require a separate match to the outcome.</p></section>'+
       '<section><h2>Topics and documents</h2><p>Featured topics explain proposals. Guides cover selected issues. Document links include individual files and pages within packets. “Held” means records are hidden until they pass current checks or the live archive returns.</p></section>':
-      '<section><h2>What you can search</h2><p>Agenda text and motion excerpts cover selected passages. A minutes link opens the official record even when searchable text is missing. Dates show the earliest and latest records here. Gaps are possible.</p></section>'+
+      '<section><h2>What you can search</h2><p>Agenda text and motion excerpts cover selected passages. Alamosa links use the city’s Signed Minutes label. For county records missing here, open '+countyMinutesSearch()+' and check Minutes.</p></section>'+
       '<section><h2>Reading the schedule</h2><p>A linked agenda may change. Calendar only means we have a date without an agenda link. Unconfirmed dates could not be rechecked. A missing date does not establish a cancellation.</p></section>')+
     '</div><details><summary>Search tips and sources</summary><p>Use quotation marks for an exact phrase. Terms must appear in the same topic, excerpt or meeting details. Timelines show mentions. Verify decisions in the official documents. Shared links include your search terms.</p>'+
     link('Archive and research guide','https://github.com/jysc-curator/MeetingWatch/tree/codex/meetingwatch-archive')+'</details></div>';

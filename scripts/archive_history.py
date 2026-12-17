@@ -14,6 +14,7 @@ import requests
 from scraper import civic, civic_backup
 from scraper.main import SOURCE_CITIES, _meeting_key
 from scraper.utils import now_mt
+from scripts import alamosa_minutes
 
 SCHEMA = """
 PRAGMA foreign_keys=ON;
@@ -121,6 +122,38 @@ def ingest(db, directory, prefix=""):
     for feed in feeds:
         for m in feed["meetings"]:
             capture(db, m, observed)
+    extra = directory / f"{prefix}alamosa-minutes.json"
+    if extra.is_file():
+        payload = json.loads(extra.read_bytes())
+        if payload.get("generated_at_utc") == stamp:
+            for row in payload["meetings"]:
+                attach_alamosa(db, row, observed)
+
+
+def attach_alamosa(db, row, observed):
+    """Enrich only a unique existing historical event, never create one from a link."""
+    link = row.get("minutes_url")
+    if (row.get("city") != "Alamosa" or not alamosa_minutes.DETAIL.fullmatch(row.get("source") or "")
+            or (link is not None and not alamosa_minutes.SIGNED.fullmatch(link))):
+        return
+    found = db.execute("""SELECT record_json FROM meetings WHERE city='Alamosa' AND
+        official_url=? AND meeting_date=? AND session=? AND agenda_url=? AND status='Scheduled'""",
+        (row["source"], row["date"], row["meeting_type"], row.get("agenda_url"))).fetchall()
+    if len(found) != 1:
+        return
+    prior = json.loads(found[0][0])
+    if (prior.get("stale_from_previous_run") or prior.get("agenda_is_draft")
+            or prior.get("minutes_url") == link):
+        return
+    if not link and prior.get("minutes_url") != row.get("withdrawn"):
+        return
+    if link and (not row.get("start_time_local") or (prior.get("start_time_local") or "").lstrip("0")
+                 != row["start_time_local"].lstrip("0")):
+        return
+    prior["minutes_url"] = link
+    if prior.get("agenda_briefing"):
+        prior["agenda_briefing_provenance"] = prior["evidence"]
+    capture(db, prior, observed, "Alamosa signed minutes")
 
 
 def backfill(db, official, observed):
@@ -241,23 +274,33 @@ def fetch_minutes(url):
 
 def collect_minutes(db, limit, fetch):
     rows = db.execute("""
-        SELECT meeting_key,city,meeting_date,session,minutes_url FROM meetings m
-        WHERE minutes_url IS NOT NULL AND meeting_date<? AND status='Scheduled'
+        SELECT meeting_key,city,meeting_date,session,minutes_url,scheduled_time,official_url FROM meetings m
+        WHERE city IN ('Alamosa','Pueblo','Salida') AND minutes_url IS NOT NULL AND meeting_date<? AND status='Scheduled'
           AND NOT EXISTS(SELECT 1 FROM minutes WHERE meeting_key=m.meeting_key
                          AND url=m.minutes_url AND meeting_date=m.meeting_date)
         ORDER BY meeting_date DESC LIMIT ?
     """, (now_mt().date().isoformat(), limit)).fetchall()
-    for key, city, day, session, url in rows:
-        if city not in civic.HOSTS or not civic.file_id(city, url):
-            continue
-        text, _ = fetch(url)
-        if not text or not matches_minutes(city, day, session, text):
+    for key, city, day, session, url, clock, source in rows:
+        if city == "Alamosa":
+            if not alamosa_minutes.DETAIL.fullmatch(source or "") or not alamosa_minutes.SIGNED.fullmatch(url):
+                continue
+            text, _ = fetch(url)
+            valid = alamosa_minutes.valid_minutes(
+                dict(date=day, meeting_type=session, start_time_local=clock), text)
+            excerpts = alamosa_minutes.motions(text) if valid else ()
+        else:
+            if city not in civic.HOSTS or not civic.file_id(city, url):
+                continue
+            text, _ = fetch(url)
+            valid = text and matches_minutes(city, day, session, text)
+            excerpts = motions(text, city) if valid else ()
+        if not valid:
             print(f"Skipped unreadable or mismatched minutes for {city} {day}")
             continue
         digest = hashlib.sha256(text.encode()).hexdigest()
         doc = db.execute("INSERT INTO minutes VALUES(NULL,?,?,?,?,?)",
                          (key, day, url, digest, datetime.now(timezone.utc).isoformat())).lastrowid
-        for n, (page, result, excerpt) in enumerate(motions(text, city), 1):
+        for n, (page, result, excerpt) in enumerate(excerpts, 1):
             db.execute("INSERT INTO motion_excerpts VALUES(?,?,?,?,?)", (doc, n, page, result, excerpt))
 
 

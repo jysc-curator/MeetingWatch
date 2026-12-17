@@ -145,6 +145,9 @@ jobs:
               print()
           PY
 
+      - name: Check Alamosa signed public minutes
+        run: python -m scripts.alamosa_minutes
+
       - name: Upload data artifact
         uses: actions/upload-artifact@v7
         with:
@@ -153,6 +156,7 @@ jobs:
           path: |
             data/meetings.json
             data/history.json
+            data/alamosa-minutes.json
 
   build:
     runs-on: ubuntu-latest

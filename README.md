@@ -155,6 +155,25 @@ Both cities use the paginated public CivicClerk Events API. The scheduled Mounta
 
 MeetingWatch compares available times, dates and agenda versions with [MyTown](https://huggingface.co/datasets/jazzypajamas/mytown-local-gov-meetings). The system only uses a release from the past three days and checks the municipality's ID, slug, state and country. City data takes priority. A fallback must match the city, body, dated cover, time and official file link. During a calendar outage only a dated agenda can establish a new listing. Previously known cancellations and conflicting file revisions block recovery. MeetingWatch labels archive use and retains unmatched published dates as unconfirmed during an outage. Recovered cards use cached evidence or local extraction. They do not call paid inference.
 
+## Official minutes coverage
+
+The December 17, 2026 check compared [Research](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage) with the sources below. Counts refer to meetings in 2026. Zero means MeetingWatch has no verified link in this sample. A government may publish records elsewhere.
+
+| Jurisdiction | Minutes links | What the check established |
+|---|---:|---|
+| [Alamosa](https://cityofalamosa.community.diligentoneplatform.com/Portal/MeetingSchedule.aspx) | 4 | Of 16 tracked dates, 15 had a usable meeting ID. Four regular meetings had a public Signed Minutes link. Seven had other minutes formats. Four had no minutes entry in the listing. |
+| [Chaffee County](https://chaffeecoco.portal.civicclerk.com/) | 28 | All 28 eligible CivicClerk minutes files matched the event, date and link in Research. |
+| [Colorado Springs](https://coloradosprings.legistar.com/Calendar.aspx) | 0 | Legistar returned HTTP 403. MyTown listed candidate files, but the latest official PDF tested was also inaccessible. |
+| [El Paso County](https://clerkandrecorder.elpasoco.com/clerk-to-the-board/board-of-county-commissioners-meeting-information/) | 0 | [Document Search](https://www.agendasuite.org/iip/elpaso/search) returned results with Minutes selected and “Commissioners” as the search term. Sampled meeting pages labeled links “Private minutes”. Research offers the public search while file access and session identities remain unresolved. |
+| [Manitou Springs](https://manitouspringsco.portal.civicclerk.com/) | 27 | All 27 eligible CivicClerk links matched. |
+| [Pueblo](https://puebloco.portal.civicclerk.com/) | 22 | All 22 eligible CivicClerk links matched. |
+| [Salida](https://salidaco.portal.civicclerk.com/) | 22 | All 22 eligible CivicClerk links matched. |
+| [Trinidad](https://www.trinidad.co.gov/government/agendas___minutes/2026.php) | 0 | The 25 regular meeting rows reviewed on the city’s 2026 page linked agendas only. |
+
+The scheduled site job runs `python -m scripts.alamosa_minutes` after editorial processing. It checks up to 24 existing council records from the last 180 days. The city must show a signed-out reader a **Signed Minutes** link for the same event, public agenda ID and adopted open PDF revision. The PDF must match the city, session, date and time, with consecutive page numbers and an adjournment. The label comes from the portal. MeetingWatch does not authenticate signatures. Temporary lookup failures keep earlier links. A withdrawal from the matched listing removes the current link and its active excerpts.
+
+Recent links go into the existing 60-day history feed. For earlier meetings the same deployment sends a dated file of links to the archive job, which can only update an existing matching record. Page citations require a contiguous motion, mover, second and result on the same page. The collector uses local PDF reading without model calls. A motion excerpt may be procedural. No individual votes or final decisions are inferred.
+
 ## Long-term public history
 
 [Archive meeting history](https://github.com/jysc-curator/MeetingWatch/actions/workflows/archive.yml) runs after a successful production deployment. It reads that run's paired feeds and updates [the SQLite archive and research guide](https://github.com/jysc-curator/MeetingWatch/tree/codex/meetingwatch-archive) on its own branch. Archive errors cannot block the public site. Manual retries on main use the current live feeds. The archive requires an existing, nonempty database and checks integrity before pushing. It never prunes records at 60 days. The separate public history filter still uses 60 days.
@@ -341,6 +360,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-minutes-coverage-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-minutes-coverage-20261217) preserves the previous Colorado Springs release. Revert the Alamosa minutes commit on public main with `[no-paid-ai]` in the commit message to stop new discovery. Keep the archive and existing card feeds. This preserves previously recorded documents, URLs and saved searches.
 
 The [pre-springs-reliability-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-springs-reliability-20261217) preserves the previous calendar and coverage release. To restore it, revert the Colorado Springs recovery commit on public main and include `[no-paid-ai]` in the deployment commit message. Leave the archive branch, published feeds and browser watchlists intact. The next successful deployment refreshes Research.
 

@@ -17,7 +17,8 @@ function link(name, url, symbol='external') {
   return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+icon(symbol)+'</a>';
 }
 function sources(m) {
-  return '<div class="source-links">'+link('Agenda',m.agenda,'file')+link('Minutes',m.minutes,'file')+
+  return '<div class="source-links">'+link('Agenda',m.agenda,'file')+
+    link(m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
     (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+'</div>';
 }
@@ -503,6 +504,11 @@ function showRecord(m,tokens) {
   else if (verifiedDecisions(m).length) html+='<p class="note">Only exact matches show a result. An item without a verified outcome may still have been decided.</p>';
   else if (!awaitingMinutes(m)) html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
   if (m.minutes && !m.motions.length) html+='<p>Minutes are linked. No motion excerpts are available for this record.</p>';
+  if (!m.upcoming && m.area==='co-county-el-paso-county' && !m.minutes && m.status==='Scheduled') {
+    html+='<p class="note">Looking for minutes? Open '+countyMinutesSearch()+
+      ', check Minutes and search for “Commissioners” around '+esc(stamp(m.date))+
+      '. Check the meeting type before using a result.</p>';
+  }
   if (active.length && !selected) html+='<h3>Matching excerpts ('+active.length+')</h3>';
   entries.forEach((e,i)=>{
     if (active.length && i===active.length) html+='<h3>Other excerpts from this meeting</h3>';
