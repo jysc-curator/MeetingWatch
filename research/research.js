@@ -90,11 +90,13 @@ function discoveryText(text,t) {
 }
 function makeIndex(m,upcoming) {
   let entries=m.agendaItems.map(text=>({type:'agenda',text}));
-  if (m.status==='Scheduled' && !m.unconfirmed && Array.isArray(m.featured)) {
+  if (m.status==='Scheduled' && !m.unconfirmed && !m.draft && Array.isArray(m.featured)) {
     for (const topic of m.featured) {
       let entry=entries[topic?.position];
       if (!entry || !Number.isInteger(topic.position) || !/^[0-9a-f]{16}$/.test(topic.key) ||
-          typeof topic.headline!=='string' || !topic.headline) continue;
+          typeof topic.headline!=='string' || !topic.headline ||
+          (topic.passage!==undefined && (entry.text!==topic.passage ||
+            m.agendaItems.filter(text=>text===topic.passage).length!==1))) continue;
       // An agenda can repeat a passage that the historical index stores only once.
       const shared=m.featured.some(t=>t!==topic && t?.key===topic.key);
       if (shared && entry.topics) entry=entries.find(e=>!e.topics && e.text===entry.text)||entry;
@@ -109,7 +111,9 @@ function makeIndex(m,upcoming) {
     entry.search=plain(entry.text);
     if (!entry.topics) entry.discovery=(entry.item?'item ':'')+discoveryText(entry.text);
   }
-  return {...m, upcoming, entries, meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
+  const featured=entries.flatMap(e=>e.topics||[]);
+  return {...m, featured:featured.length?featured:undefined, upcoming, entries,
+    meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
 }
 function matchesText(text,needed) {
   return needed.every(t=>includesTerm(text,t));
@@ -140,6 +144,7 @@ function read() {
     from:day(p.get('from')),to:day(p.get('to')),mode,period,state,member,
     choice:member && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
     agendas:p.get('agendas')==='1',minutes:p.get('minutes')==='1',motions:p.get('motions')==='1',
+    featured:p.get('featured')==='1',
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
     topic:p.get('topic')||'',item:p.get('item')||'',
     ...(mode==='decisions'?{decision:p.get('decision')||'',split:p.get('split')==='1',
@@ -156,7 +161,7 @@ function update(change, push=true) {
   if (state.record && state.item) url.searchParams.set('item',state.item);
   if (state.issue && state.compare) url.searchParams.set('compare',state.compare);
   if (state.issue && state.guide) url.searchParams.set('guide',state.guide);
-  for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
+  for (const key of ['agendas','minutes','motions','featured']) if (state[key]) url.searchParams.set(key,'1');
   if (!state.issue && state.period!=='history') url.searchParams.set('period',state.period);
   if (!state.issue && state.mode==='timeline') url.searchParams.set('view','timeline');
   if (!state.issue && state.mode==='briefing') url.searchParams.set('view','briefing');
@@ -172,14 +177,14 @@ function update(change, push=true) {
   render();
 }
 function reset(extra={}) {
-  update({q:'',area:'',issue:'',compare:'',guide:'',state:'',period:'history',member:'',choice:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,...extra});
+  update({q:'',area:'',issue:'',compare:'',guide:'',state:'',period:'history',member:'',choice:'',mode:'list',sort:'desc',from:'',to:'',agendas:false,minutes:false,motions:false,featured:false,...extra});
 }
 function search(m, tokens, s=current) {
   if ((s.period!=='all' && m.upcoming!==(s.period==='upcoming')) ||
       (s.state && areas[m.area].state!==s.state) || (s.area && m.area!==s.area) ||
       (s.from && m.date<s.from) || (s.to && m.date>s.to) ||
       (s.agendas && !m.agendaItems.length) || (s.minutes && !m.minutes) ||
-      (s.motions && !m.motions.length)) return null;
+      (s.motions && !m.motions.length) || (s.featured && !m.featured?.length)) return null;
   const needed=tokens.filter(t=>!includesTerm(m.meta,t));
   let hits=m.entries;
   if (s.issue) {
@@ -241,14 +246,14 @@ function suggestedPhrase(e) {
 }
 function topicPath(m,e) {
   const phrase=suggestedPhrase(e);
-  if (e.issue || !phrase) return contextLink(m,e);
+  if (e.issue || e.item || !phrase) return contextLink(m,e);
   return '<button class="issue-link" data-mentions="'+esc(phrase)+'" data-area="'+esc(m.area)+'">'+
     'Find mentions of '+esc(phrase)+icon('arrow')+'</button>';
 }
 function topicList(m,entries,tokens) {
   const count=m.featured.length;
   const label=entries.length===count?plural(count,'featured topic'):entries.length+' of '+count+' featured topics';
-  return '<div class="featured"><div class="topic-label">'+label+' · On the agenda</div><ul>'+
+  return '<div class="featured"><div class="topic-label">'+label+(m.upcoming?' · On the agenda':' · Past agenda')+'</div><ul>'+
     entries.map(e=>{
       const t=e.topic;
       return '<li><button data-open="'+m.id+'" data-topic="'+t.key+'">'+
@@ -337,6 +342,24 @@ function profile() {
     (supplemental?'<div>'+issueLink(supplemental.area,supplemental.slug,
       'Also reviewed · '+supplemental.guide.title+' (outside these totals)','votes')+'</div>':'')+'</div>';
 }
+function featuredSummary(s,rows) {
+  if (s.mode!=='list' || s.member || s.q) return '';
+  const count=rows.reduce((n,{m})=>n+(m.featured?.length||0),0);
+  if (!count && !s.featured && (s.period!=='upcoming' || !rows.length)) return '';
+  const text=count?plural(count,'featured agenda topic'):'No featured topics in this selection';
+  let action;
+  if (s.featured) {
+    action='<button data-toggle-featured>Clear topic filter '+icon('x-icon')+'</button>';
+  } else if (count) {
+    action='<button data-toggle-featured>Show featured meetings '+icon('arrow')+'</button>';
+  } else {
+    const history=meetings.some(m=>!m.upcoming && m.featured && (!s.area || s.area===m.area));
+    action=history?'<a href="?featured=1'+(s.area?'&amp;area='+encodeURIComponent(s.area):'')+'">Browse past topics '+icon('arrow')+'</a>':'';
+  }
+  return '<div class="topic-summary"><div><b>'+text+'</b><small>'+
+    (count?'See what’s proposed and why it matters. Check the minutes for outcomes.':
+    'A calendar entry or draft can appear before a briefing is ready.')+'</small></div>'+action+'</div>';
+}
 function render() {
   current=read();
   const s=current, tokens=terms(s.q);
@@ -384,7 +407,7 @@ function render() {
   $('issue-view').replaceChildren();
   $('query').value=s.q;
   for (const key of ['from','to','sort','period','state']) $(key).value=s[key];
-  for (const key of ['agendas','minutes','motions']) $(key).checked=s[key];
+  for (const key of ['agendas','minutes','motions','featured']) $(key).checked=!!s[key];
   for (const btn of all('[data-mode]')) btn.setAttribute('aria-pressed',String(btn.dataset.mode===s.mode));
   const scope={...s,area:''};
   const found=meetings.map(m=>search(m,tokens,scope)).filter(Boolean);
@@ -400,7 +423,7 @@ function render() {
   $('context').innerHTML=timeline && n?'<p class="note">'+(tokens.length?
     'This timeline groups mentions by meeting date. Check the original documents to confirm that items concern the same case. A motion may cover only one step.':
     'Search for a project, topic or ordinance number to narrow this timeline.')+'</p>':'';
-  $('context').insertAdjacentHTML('beforeend',relatedDecisions(s,tokens));
+  $('context').insertAdjacentHTML('beforeend',featuredSummary(s,matches)+relatedDecisions(s,tokens));
   $('results').className=timeline && n?'chronology':'';
   $('results').innerHTML=n?slice.map(x=>card(x,tokens)).join(''):
     '<div class="empty"><h3>'+(s.from && s.to && s.from>s.to?'Check the date range':'No matching meetings')+
@@ -544,6 +567,7 @@ function bind() {
     const btn=e.target.closest('button');
     if (!btn) return;
     const d=btn.dataset;
+    if ('toggleFeatured' in d) update({featured:!current.featured});
     if (d.mode && d.mode!==current.mode) update({mode:d.mode,sort:defaultSort({...current,mode:d.mode}),q:$('query').value.trim()});
     if ('member' in d) {
       if (d.member) reset({member:d.member,area:people[d.member].area,

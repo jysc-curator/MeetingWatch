@@ -64,7 +64,7 @@ function scopeText(s) {
   if (s.mode==='decisions') return watchTitle(s);
   return [watchTitle(s),{history:'Past',upcoming:'Today and upcoming',all:'All dates'}[s.period],
     s.from && 'From '+s.from,s.to && 'To '+s.to,s.agendas && 'Agenda text',s.minutes && 'Minutes link',
-    s.motions && 'Motion excerpts'].filter(Boolean).join(' · ');
+    s.motions && 'Motion excerpts',s.featured && 'Featured topics'].filter(Boolean).join(' · ');
 }
 // Compare the matched passages, so unrelated agenda edits do not flag a topic.
 // A fingerprint is a compact change detector, never an identity or a credential.
@@ -126,6 +126,7 @@ function saveDialog() {
   const decisions=current.mode==='decisions';
   if (!decisions && $('query').value.trim()!==current.q) update({q:$('query').value.trim()});
   const {record,page,...searchScope}=current;
+  if (!searchScope.featured) delete searchScope.featured;
   const scope=decisions?decisionScope(current,!!current.record):searchScope;
   const alreadySaved=()=>watches.some(w=>JSON.stringify(scope)===JSON.stringify(w.scope));
   if (alreadySaved()) {

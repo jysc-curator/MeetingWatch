@@ -24,7 +24,8 @@ function supportingGroups(m) {
     const entry=entries[0], topic=entry.topics?.[0];
     if (county) {
       if (!valid(g.item) || !topic || topic.shared || topic.key!==g.topic || entry.topics.length!==1) continue;
-    } else if (topic || !entry.text.startsWith(g.label+(slug==='salidaco'?'. ':' '))) continue;
+    } else if (!entry.text.startsWith(g.label+(slug==='salidaco'?'. ':' ')) ||
+        (topic && (topic.shared || entry.topics.length!==1 || topic.passage!==g.passage))) continue;
     const files=[];
     for (const f of g.files) {
       if (!f || typeof f.title!=='string' || !f.title.trim() || f.title.length>160) continue;
@@ -36,7 +37,7 @@ function supportingGroups(m) {
       }
     }
     if (files.length) groups.push({entry,files,label:g.label,topic,official:county?portal+'agendaitem/details/'+g.item:'',
-      path:topic?'?period=all&record='+m.id+'&topic='+topic.key:proposalUrl(m,g.label)});
+      path:county?'?period=all&record='+m.id+'&topic='+topic.key:proposalUrl(m,g.label)});
   }
   return groups;
 }
@@ -71,7 +72,7 @@ function renderDocuments(area) {
     '<h2>'+esc(title(m))+'</h2><a href="?period=all&amp;record='+esc(m.id)+'">Full meeting '+icon('arrow')+'</a></div><div>'+
     groups.map(g=>{
       const decision=proposalDecision(m,g.entry);
-      const name=g.topic?.headline || decision?.title || headings[m.id]?.[g.label] || g.entry.text;
+      const name=decision?.title || headings[m.id]?.[g.label] || g.topic?.headline || g.entry.text;
       return '<article><div class="topic-label">Item '+esc(g.label)+' · '+(g.official?'County files':'City packet')+'</div>'+
         '<h3><a href="'+esc(g.path)+'">'+esc(name)+icon('arrow')+'</a></h3>'+documentLinks(g)+'</article>';
     }).join('')+'</div></section>').join('');

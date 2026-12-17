@@ -258,11 +258,15 @@ Run `python -m scripts.simulate_research` from the repository root with Python a
 
 ### Featured topics in Research
 
+Select **Show featured meetings** in [Research](https://jysc-curator.github.io/MeetingWatch/research/) or use **Has featured topics** under Records. [Browse featured meetings](https://jysc-curator.github.io/MeetingWatch/research/?featured=1) to read headlines and **Why it matters** together. Try [Salida’s First and D housing proposal](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=bdadd20ba7406a12&topic=6f480a7862ac75f6) and [Pueblo’s November 23 agenda item Q1](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=Q1). The filter limits results to meetings with features. Open the meeting title to see other agenda items.
+
 Open [upcoming meetings](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) to scan the featured topics on each verified meeting card. Choose a headline for the proposed action, its significance, the supporting passage and a **Copy link** button. A search narrows the topics within a meeting. Open the meeting title to read the other excerpts. A proposal alone does not establish an outcome.
 
 Try the [Colorado Springs airport item](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5&topic=bf5139db5ef36061). Search for FAA or Federal Aviation Administration. Use **Find mentions** to explore earlier records in the same jurisdiction and **Save search** to follow them. Keyword matches can concern unrelated projects. Numbered measures such as Ordinance 26-72 keep their separate, exact issue links.
 
-The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the evidence for sharing. When topics share a passage, Research distinguishes them by item and headline. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice. Where the historical index has its own document extracts, those take precedence.
+The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the original evidence for sharing. When topics share a passage, Research distinguishes them by item and headline. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice.
+
+Pueblo and Salida have independently indexed agenda excerpts. Match the city, meeting, date, official agenda file, item number and wording before adding an explanation. Keep longer passages intact and withhold ambiguous matches. For a Salida item skipped at a page break, a verified numbered quote from the same agenda can restore the missing text. Exclude contact information and avoid splicing fragments. Two older work-session cards quote a meeting header, so the entire headline must match the numbered item in the official transcript. The browser checks the linked passage before showing the topic. An explanation never supplies a decision or vote.
 
 ### Supporting documents
 
@@ -319,6 +323,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-research-headlines-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-headlines-20261217) preserves the supporting document release. Revert the headline changes, rerun tests and browser checks and redeploy with `[no-paid-ai]`. Allow the archive refresh to finish and verify city packet links. The previous reader ignores `featured=1`. Keep the database and saved watches. The new index uses the same archive tables.
 
 The [pre-supporting-documents-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-supporting-documents-20261217) preserves the previous preview. Revert the supporting document release, run the tests and browser checks and redeploy with `[no-paid-ai]`. Keep the archive and browser storage. The previous preview ignores `supporting` and the `research_packets` check times. It opens search for `?view=documents`.
 

@@ -157,6 +157,11 @@ h3 button{color:var(--ink);text-align:left;font-weight:650;letter-spacing:inheri
 .story.minutes strong{display:block;margin-bottom:4px}
 .timing{font-size:14px;color:var(--quiet);margin:5px 0 12px}
 .topic-label{font-size:12px;font-weight:700;letter-spacing:.065em;text-transform:uppercase;color:var(--quiet)}
+.topic-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px 18px;padding:15px 18px;margin:0 0 14px;border:1px solid #caddd6;border-radius:10px;background:#edf5f1}
+.topic-summary>div{flex:1 1 315px;font-size:16px}
+.topic-summary small{display:block;margin-top:3px;font-size:14px;color:#405354;line-height:1.45}
+.topic-summary button,.topic-summary a{display:inline-flex;align-items:center;gap:6px;color:var(--teal);font-size:14px;font-weight:650}
+.topic-summary svg{width:15px;height:15px}
 .featured{margin-top:15px}
 .featured ul{list-style:none;margin:6px 0 0;padding:0}
 .featured li{padding:13px 0;border-top:1px solid var(--line)}

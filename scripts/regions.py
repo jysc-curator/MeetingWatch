@@ -255,9 +255,9 @@ def refresh(db, area, now, cache=None):
     return len(seen)
 
 
-def add_topics(row, meeting):
-    """Enrich only the same verified passages already included in the public index."""
-    if (row["status"] != "Scheduled" or row.get("unconfirmed")
+def add_topics(row, meeting, *, locate=None):
+    """Keep the original evidence key even when the archive has a longer passage."""
+    if (row["status"] != "Scheduled" or row.get("unconfirmed") or row.get("draft")
             or meeting.get("agenda_briefing_status") != "verified"):
         return
     if meeting.get("timing_note"):
@@ -265,11 +265,21 @@ def add_topics(row, meeting):
     featured = []
     for item in (meeting.get("agenda_briefing") or {}).get("items", []):
         text = item.get("evidence")
-        if not text or text not in row["agendaItems"] or not item.get("headline"):
+        if not isinstance(text, str) or not text.strip() or not item.get("headline"):
+            continue
+        if locate:
+            position = locate(row, item)
+            if position is None:
+                continue
+        elif text in row["agendaItems"]:
+            position = row["agendaItems"].index(text)
+        else:
             continue
         # Focus links survive reordering. Never silently point to a replacement passage.
         key = hashlib.sha256(text.encode()).hexdigest()[:16]
-        topic = dict(key=key, position=row["agendaItems"].index(text))
+        topic = dict(key=key, position=position)
+        if locate:
+            topic["passage"] = row["agendaItems"][position]
         for field in ("agenda_item", "headline", "action", "why_it_matters"):
             if isinstance(item.get(field), str):
                 topic[field] = item[field]

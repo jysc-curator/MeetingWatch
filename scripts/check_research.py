@@ -467,6 +467,22 @@ def check_featured(page, payload):
     old = dict(event, id="e"*16, date="2026-10-01", featured=[], agendaItems=["FAA at Colorado Springs Airport"])
     payload.update(areas={area: dict(city=event["city"], state="CO", kind="city", zone="America/Denver")},
                    upcoming=[event], meetings=[old], people={})
+    page.goto(SITE+"?period=all")
+    page.click("[data-toggle-featured]")
+    assert "featured=1" in page.url and page.is_checked("#featured")
+    assert page.inner_text("#count") == "1 meeting"
+    page.reload()
+    page.wait_for_selector(".featured")
+    assert "2 featured agenda topics" in page.inner_text(".topic-summary")
+    page.click("[data-toggle-featured]")
+    assert page.inner_text("#count") == "2 meetings" and "featured=" not in page.url
+    payload.update(upcoming=[old], meetings=[event])
+    page.goto(SITE+"?period=upcoming")
+    page.click(".topic-summary a")
+    page.wait_for_selector(".featured")
+    assert "Past agenda" in page.text_content(".featured")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    payload.update(upcoming=[event], meetings=[old])
     page.goto(SITE+"?period=upcoming")
     page.wait_for_selector(".featured")
     assert page.locator("article").count() == 1 and page.locator(".featured li").count() == 2

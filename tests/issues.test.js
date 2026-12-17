@@ -640,3 +640,32 @@ test('county links cannot migrate to a shared headline or a different state',()=
   topic.shared=true;
   assert.equal(e.supportingGroups(m).length,0);
 });
+
+test('a featured city passage keeps its documents, timeline, search and original watch fingerprint',()=>{
+  const e=setup();
+  e.document={getElementById:()=>({hidden:true})};
+  vm.runInContext("areas={'co-city-salida':{city:'Salida',kind:'city',zone:'America/Denver'}}",e);
+  const passage='9. Ordinance 2026-28 Transfer of property';
+  const m={area:salida,city:'Salida',session:'City Council Meeting',status:'Scheduled',date:'2026-12-15',
+    id:'a'.repeat(16),source:'https://salidaco.portal.civicclerk.com/event/659/overview/files',
+    agenda:'https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=false)',
+    agendaItems:['8. Another transfer',passage],motions:[]};
+  const before=e.makeIndex(m,false);
+  m.featured=[{key:'b'.repeat(16),passage,position:1,agenda_item:'9',headline:'First and D',
+    why_it_matters:'Funding for affordable housing'}];
+  m.supporting={record:m.id,date:m.date,source:m.source,agenda:m.agenda,packet:1487,
+    checkedAt:new Date().toISOString(),items:[{label:'9',position:1,passage,files:[{title:'Map',page:49}]}]};
+  const after=e.makeIndex(m,false), scope={period:'history',q:''};
+  assert.equal(e.search(before,[],{...scope,featured:true}),null);
+  assert.equal(e.search(after,['affordable'],{...scope,featured:true}).hits.length,1);
+  assert.equal(e.fingerprint(e.search(before,[],scope),scope),e.fingerprint(e.search(after,[],scope),scope));
+  assert.equal(e.buildIssues([after]).get(salida+'/ordinance-2026-28').events.length,1);
+  assert.equal(e.supportingGroups(after)[0].path,'?period=all&record='+m.id+'&item=9');
+  assert.match(e.supportingPanel(after,e.displayEntries(after.entries)[1],true),/#page=49/);
+  for (const change of [{draft:true},{unconfirmed:true},{agendaItems:[passage,'9. Replacement']},
+                       {agendaItems:[passage,passage]}]) {
+    const revised=e.makeIndex({...m,...change},false);
+    assert.equal(revised.featured,undefined);
+    assert.equal(e.search(revised,['affordable'],scope),null);
+  }
+});

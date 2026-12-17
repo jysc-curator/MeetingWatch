@@ -12,9 +12,9 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
 | 4.5. Understanding local government | Four guides live · [automation evaluated](AUTOMATION_EVALUATION.md) | Understand a decision, check the debate and look up an official’s recorded votes |
 | 4.6. On-demand research and shared knowledge | Evaluation complete · [public requests deferred](ON_DEMAND_DECISION.md) | Follow [Pueblo outcomes](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=R11), read existing guides and copy a [newsroom briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) |
-| 5. MeetingWatch Pro feasibility | 5.1 in Research · [supporting documents](https://jysc-curator.github.io/MeetingWatch/research/?view=documents) | Open a county file or a specific city packet page from a matching proposal |
+| 5. Research and newsroom coverage | 5.2 in progress · [featured topics](https://jysc-curator.github.io/MeetingWatch/research/?featured=1) | Scan proposals, see why they matter and open the agenda, [supporting documents](https://jysc-curator.github.io/MeetingWatch/research/?view=documents) and verified outcomes where available |
 
-**Next milestone** · [Phase 5.2 — From a meeting card to Research](#phase-5--meetingwatch-pro-feasibility). Give a reporter a direct route from a featured topic to its exact Research entry, including supporting files and any verified outcome. Start with a matching Southern Colorado example. Preserve the current card and source links if the match is uncertain.
+**Next milestone** · [Phase 5.2 — Upcoming meetings and coverage](#phase-5--meetingwatch-pro-feasibility). Help a reporter see what is ready to cover, which dates are tentative and where the record is incomplete. Start in Research. Keep existing card links working, use the current data and add no paid services.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -190,11 +190,19 @@ Additional private packet exercises are deferred. The [rollback check](../README
 
 ## Phase 5 · MeetingWatch Pro feasibility
 
-This is a possible business direction. No price, launch date or paid service has been approved.
+Focus development on Research and consistent Southern Colorado coverage before geographic expansion or paid tools. Keep the original site available while Research gains the features reporters use. No price, launch date or paid service has been approved.
 
 - [x] **5.1 · Trace supporting documents.** [Checked all four jurisdictions](SUPPORTING_DOCUMENTS.md). The [Research directory](https://jysc-curator.github.io/MeetingWatch/research/?view=documents) links to El Paso County files and selected Salida and Pueblo packet pages. The county memo takes one click from the open proposal, down from three. The initial sample covered 12 agenda items in five meetings. Coverage changes as sources refresh.
-- [ ] **Colorado Springs coverage.** Recheck an official item and attachment when the city permits access. Keep the existing agenda links until a match can be verified.
-- [ ] **5.2 · Connect a featured card to Research.** Check the meeting, topic and exact agenda text. Verify the path to a supporting file on a phone and desktop. Keep cards usable when a match is missing or Research is unavailable.
+- [x] **5.2 · Featured headlines and explanations.** The December 17 [Research archive](https://jysc-curator.github.io/MeetingWatch/research/?featured=1) shows 316 topics across 73 meetings. This restores 61 [Salida topics](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-salida&featured=1) and 28 [Pueblo topics](https://jysc-curator.github.io/MeetingWatch/research/?area=co-city-pueblo&featured=1), including the 50 in the recent card feed. Open [First and D](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=bdadd20ba7406a12&topic=6f480a7862ac75f6) for the explanation and cited packet pages, or [Pueblo item Q1](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=Q1) for the decision and recorded votes. Unconfirmed meetings remain excluded from featured topics.
+- [ ] **5.2 · Upcoming meetings and coverage.** Group ready agendas, drafts, calendar-only dates and unconfirmed listings. Show which jurisdictions have searchable agendas, minutes, named votes, decisions, explanations and supporting files. Make gaps visible during quiet weeks. Research already offers a route to past topics when there are no upcoming briefings.
+- [ ] **5.3 · Source reliability.** Prioritize Colorado Springs schedule recovery, recheck official attachment access and expand minutes collection. Distinguish unavailable sources from a confirmed absence of documents.
+- [ ] **5.4 · Officials directory.** Verify offices, terms and rosters across all eight jurisdictions. Label participation separately from individual recorded votes.
+- [ ] **5.5 · Decisions and voting.** Extend source-linked outcomes and named votes where the public record supports them. Never infer individual votes from totals.
+- [ ] **5.6 · Supporting documents.** Automate more packet and attachment discovery, with checks for replaced files and ambiguous agenda items.
+- [ ] **5.7 · Unified MeetingWatch.** Consider making Research the main experience after checking access to current briefings, saved searches, existing bookmarks and rollback. Keep the free meeting cards available during the transition.
+
+### Future professional tools
+
 - [ ] Collect feedback as it arrives. Record which searches led to a story, which updates were missed and which tasks still took manual work.
 - [ ] Test interest in recurring digests, shared watchlists, cross-device access and professional reports. Compare time saved with the cost of delivery and support.
 - [ ] Evaluate priority requests, cross-jurisdiction comparisons and private impact assessments. Keep personal context separate from reusable public explanations.

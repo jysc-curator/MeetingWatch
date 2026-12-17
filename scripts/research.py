@@ -223,6 +223,86 @@ def safe_url(url):
     return None
 
 
+def numbered_position(row, item):
+    """Join a verified card to one numbered CivicClerk passage, never by number alone."""
+    city = row["city"]
+    label = str(item.get("agenda_item") or "")
+    quote = normalize(item["evidence"])
+    if city == "Pueblo":
+        if not re.fullmatch(r"[A-Z]\d{1,3}", label):
+            return None
+        prefix = label+" "
+    else:
+        match = re.fullmatch(r"(?:Consent Agenda item )?(\d{1,3})(?:\.(?: .*)?)?", label)
+        if not match:
+            return None
+        prefix = match[1]+". "
+        # A page footer can precede a new item or interrupt its text. Keep only
+        # a contiguous quotation. Never publish the contacts or join two halves.
+        footer = "Individuals with disabilities needing auxiliary aid(s)"
+        if quote.startswith(footer) or quote.startswith("City Council Work Session "):
+            _, marker, after = quote.partition(" "+prefix)
+            if marker:
+                quote = prefix+after
+            elif (quote.startswith("City Council Work Session ") and
+                  row["session"] == "City Council Work Session"):
+                # Some older cards quote only the cover. Require the complete
+                # headline verbatim in the numbered work-session transcript.
+                passage = prefix+item["headline"]
+                matches = [i for i, s in enumerate(row["agendaItems"]) if s.startswith(prefix)]
+                if len(matches) == 1 and row["agendaItems"][matches[0]] == passage:
+                    return matches[0]
+                return None
+            else:
+                return None
+        quote = quote.split(" "+footer, 1)[0]
+    if (len(quote) < 12 or CONTACT.search(quote) or
+            re.search(r"\b(?:meeting id|passcode|webinar)\b", quote, re.I)):
+        return None
+    passages = row["agendaItems"]
+    matches = [i for i, s in enumerate(passages) if s.startswith(prefix)]
+    if not matches:
+        # Some Salida numbers follow a page footer on the same line. Reuse
+        # the verified, explicitly numbered excerpt from this very version.
+        if (city != "Salida" or not quote.startswith(prefix) or len(quote) > 1100 or
+                any(" "+prefix in " "+s for s in passages) or
+                re.search(r" \d{1,3}\. [A-Z]", quote)):
+            return None
+        index = next((i for i, s in enumerate(passages)
+                      if (other := re.match(r"^(\d+)\. ", s)) and int(other[1]) > int(prefix[:-2])), len(passages))
+        passages.insert(index, quote)
+        return index
+    if len(matches) != 1:
+        return None
+    pos = matches[0]
+    passage = passages[pos]
+    if city == "Pueblo" and re.search(r" [A-Z]\d{1,3} (?:A Resolution|An Ordinance) ", passage, re.I):
+        return None
+    # A card can omit the printed number or cite just the start of a long item.
+    for candidate in (passage, passage[len(prefix):]):
+        if candidate == quote or (len(quote) >= 32 and candidate.startswith(quote+" ")):
+            return pos
+    return None
+
+
+def indexed_topics(rec, meta):
+    city = rec["city"]
+    if (city not in civic.HOSTS or meta.get("city") != city or meta.get("date") != rec["date"]
+            or meta.get("meeting_type") != rec["session"] or meta.get("agenda_url") != rec["agenda"]
+            or meta.get("status") != "Scheduled" or meta.get("draft") or meta.get("stale_from_previous_run")):
+        return
+    file_id = civic.file_id(city, rec["agenda"])
+    source = meta.get("evidence") or {}
+    if (not file_id or source.get("source_kind") != "text"
+            or source.get("source_url") != civic.file_url(city, file_id, True)):
+        return
+    regions.add_topics(rec, meta, locate=numbered_position)
+    # An inserted page-break item can move a topic encountered earlier in
+    # the card's ranking. Rebind by full text after restoring agenda order.
+    for topic in rec.get("featured", []):
+        topic["position"] = rec["agendaItems"].index(topic["passage"])
+
+
 def export(db, today):
     records = []
     for m in db.execute("""
@@ -240,6 +320,8 @@ def export(db, today):
         if m["status"] == "Scheduled" and rec["agenda"]:
             if m["excerpts"]:
                 rec["agendaItems"] = json.loads(m["excerpts"])
+                if m["briefing_status"] == "verified":
+                    indexed_topics(rec, meta)
             elif m["briefing_status"] == "verified":
                 rec["agendaItems"] = list(dict.fromkeys(r[0] for r in db.execute(
                     "SELECT evidence FROM agenda_items WHERE version=? ORDER BY position",

@@ -38,6 +38,82 @@ def row(m=BASE):
     return dict(m, meeting_date=m["date"], session=m["meeting_type"], scheduled_time=m["start_time_local"])
 
 
+def featured_card(**changes):
+    item = dict(agenda_item="M1", headline="Fund resurfacing", action="Transfer funds",
+                why_it_matters="The money would pay for resurfacing.",
+                evidence="A Resolution transferring funds in the amount of $100,000 for Street Resurfacing")
+    card = dict(BASE, agenda_briefing_status="verified", agenda_briefing=dict(items=[item]),
+                agenda_briefing_provenance=dict(source_kind="text", source_url=civic.file_url("Pueblo", 7478, True)))
+    return dict(card, **changes)
+
+
+def test_indexed_card_keeps_evidence_link_and_unfeatured_items(db):
+    card = featured_card()
+    history.capture(db, card, "1")
+    research.update(db, DAY, lambda _: TEXT)
+    saved, = research.export(db, DAY)["meetings"]
+    assert saved["agendaItems"] == research.extracts(row(), TEXT)
+    item, = card["agenda_briefing"]["items"]
+    topic, = saved["featured"]
+    assert topic["position"] == 0
+    assert topic["passage"] == "M1 "+item["evidence"]
+    assert topic["key"] == research.digest(item["evidence"])[:16]
+    assert topic["why_it_matters"] == item["why_it_matters"]
+    assert topic["headline"] == item["headline"]
+    revised = featured_card()
+    revised["agenda_briefing"]["items"][0]["evidence"] = item["evidence"].replace("100,000", "900,000")
+    history.capture(db, revised, "2")
+    newer, = research.export(db, DAY)["meetings"]
+    assert newer["agendaItems"] == saved["agendaItems"] and "featured" not in newer
+
+
+@pytest.mark.parametrize("changes", [
+    dict(stale_from_previous_run=True), dict(agenda_briefing_status="source-unavailable"),
+    dict(agenda_briefing_provenance=dict(source_kind="text", source_url=civic.file_url("Pueblo", 7479, True))),
+    dict(agenda_briefing_provenance=dict(source_kind="mytown-agenda", source_url=BASE["agenda_url"])),
+])
+def test_indexed_card_blocks_stale_unverified_or_different_sources(db, changes):
+    history.capture(db, featured_card(**changes), "1")
+    research.update(db, DAY, lambda _: TEXT)
+    m, = research.export(db, DAY)["meetings"]
+    assert "featured" not in m and m["agendaItems"]
+
+
+def test_restore_salida_page_break_in_agenda_order_and_keep_original_key():
+    footer = "Individuals with disabilities needing auxiliary aid(s) may call 555-555-5555 in advance. "
+    memo = "8. Ordinance 2026-27 Approve the property transfer"
+    later = "9. Ordinance 2026-28 Approve a separate transfer"
+    earlier = "7. Approve the prior minutes"
+    m = dict(city="Salida", date="2026-12-15", session="City Council Meeting", status="Scheduled",
+             agenda=civic.file_url("Salida", 1485), agendaItems=[earlier, later])
+    def item(label, evidence):
+        return dict(agenda_item=label, headline="Transfer", evidence=evidence, why_it_matters="Housing")
+    meta = dict(city=m["city"], date=m["date"], meeting_type=m["session"], status=m["status"],
+                agenda_url=m["agenda"], agenda_briefing_status="verified",
+                evidence=dict(source_kind="text", source_url=civic.file_url("Salida", 1485, True)),
+                agenda_briefing=dict(items=[item("9", later[3:]), item("8", footer+memo)]))
+    research.indexed_topics(m, meta)
+    assert m["agendaItems"] == [earlier, memo, later]
+    assert [t["position"] for t in m["featured"]] == [2, 1]
+    assert m["featured"][1]["key"] == research.digest(footer+memo)[:16]
+    assert "555-555" not in str(m)
+
+
+def test_numbered_topics_require_unambiguous_evidence():
+    passage = "1. Review the proposed housing plan"
+    m = dict(city="Salida", session="City Council Work Session", agendaItems=[passage])
+    item = dict(agenda_item="1.", headline=passage[3:], evidence="City Council Work Session October 6, 2026")
+    assert research.numbered_position(m, item) == 0
+    assert research.numbered_position(m, dict(item, headline="A different review")) is None
+    assert research.numbered_position(m, dict(item, evidence="1. Vote to reject the housing plan")) is None
+    assert research.numbered_position(m, dict(item, evidence="1. Review the proposed housing plan for 2027")) is None
+    assert research.numbered_position(m, dict(item, evidence="1. Contact 555-555-5555")) is None
+    m["agendaItems"].append("1. Second order of business")
+    assert research.numbered_position(m, dict(item, evidence=passage)) is None
+    m.update(city="Pueblo", agendaItems=["R1 An Ordinance to approve funding R2 An Ordinance to close a fund"])
+    assert research.numbered_position(m, dict(agenda_item="R1", evidence=m["agendaItems"][0])) is None
+
+
 def test_agenda_items_do_not_swallow_sections_or_turn_into_votes(db):
     history.capture(db, BASE, "1")
     assert research.update(db, DAY, lambda m: TEXT) == 1
