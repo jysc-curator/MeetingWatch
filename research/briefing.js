@@ -40,7 +40,7 @@ function briefPassage(m,e,topic) {
   return {id:m.id+':'+(topic?'topic:'+topic.key:e?'passage:'+m.entries.indexOf(e):'schedule'),
     m,group:canceled?'changes':m.upcoming?'upcoming':'context',label,headline,
     body:body+(m.upcoming && m.timingNote?' '+m.timingNote:''),measure:topic?.agenda_item?'Item '+topic.agenda_item:'',
-    path:'?period=all&record='+m.id+(topic?'&topic='+topic.key:''),
+    path:e?.item?proposalUrl(m,e.item):'?period=all&record='+m.id+(topic?'&topic='+topic.key:''),
     sources:[source||briefSource('Official listing',m.source),
       !motion && !canceled && m.archived?briefSource('MyTown',m.archive):null]};
 }
@@ -70,6 +70,8 @@ function briefingData() {
       return;
     }
     for (const e of hits) {
+      const result=proposalDecision(m,e);
+      if (result) { add(briefDecision(m,result),w,unread,change); continue; }
       if (e.type==='minutes') {
         // A vote can join a decision only through the existing exact binding.
         const d=verifiedDecisions(m).find(d=>decisionBallot(m,d)?.motion===e.index);

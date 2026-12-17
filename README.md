@@ -266,6 +266,10 @@ The archive reuses the existing briefings without generating new text. Optional 
 
 ### Pueblo council decisions
 
+Open [November 23 agenda item R11](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=R11) to see the proposal for hangar leases at 430 and 449 Skyway Street. **View decision and votes** opens Ordinance 11323 and its roll call. **View agenda item R11** returns to the original proposal. To share another proposal, open its numbered item link and choose **Copy link**. A meeting awaiting minutes offers a link to follow decisions for that date. An item with no verified outcome may still have been decided.
+
+The archive saves the full heading from the already checked municipal agenda. The browser requires a unique item and identical text, including any introduction date and sponsor, within that meeting. It separates adjacent proposals before matching them and preserves the archived text used for alerts. Approval links cite the checked agenda and minutes even when the original card links to an earlier agenda. If the wording differs, the verified decision can still be found in the decisions list. Search and decision watches that match the same approval share a single briefing entry.
+
 From Research, choose [Pueblo council decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions). Search by topic, agenda item or official number. Filter by date or [split votes](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&split=1). Open a title to copy a direct link, see the motion and verify the original pages. Try the [ice arena roof vote](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&record=02c73ed31418f5cc&decision=11203).
 
 The [newest approvals](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions) appear first. Coverage starts with regular Pueblo council meetings on October 26, 2026, plus the 33 separately reviewed June approvals. A pending date links to the meeting while the city prepares its minutes. Other items may also have passed. Approval alone cannot establish payment or completed work.
@@ -309,6 +313,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-pueblo-outcomes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-pueblo-outcomes-20261217) preserves the newsroom briefing. Revert the agenda link release, run the tests and browser checks, and redeploy with `[no-paid-ai]`. Keep the archive database, original documents and saved watches. The previous preview ignores `proposal` and opens item links at the full meeting. The next archive refresh rebuilds any approval cache with a different policy version.
 
 The [pre-newsroom-briefing-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-newsroom-briefing-20261217) preserves decision watches. To withdraw the briefing, revert the briefing release, rerun the tests and browser checks and redeploy with `[no-paid-ai]`. Keep the archive and browser storage intact. The previous preview opens search for `?view=briefing` and still reads saved searches, tracked issues and decision watches.
 

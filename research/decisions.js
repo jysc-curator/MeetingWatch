@@ -29,6 +29,68 @@ function decisionPath(m) {
   return count?'<a class="decision-path" href="?view=decisions&amp;date='+m.date+'">View '+
     plural(count,'verified decision')+icon('arrow')+'</a>':'';
 }
+// Keep the original archive passage for watch fingerprints. A PDF line can
+// contain two separate proposals, even two leases for the same address.
+function indexProposals(m,entries,upcoming) {
+  if (upcoming || m.area!=='co-city-pueblo' || m.session!=='Council Meeting' ||
+      !(m.decisionStatus || m.decisionReview || reviewedDays.includes(m.date))) return entries;
+  const heading=/^([A-Z]\d{1,3}) (A Resolution|An Ordinance) /i;
+  const parts=entries.flatMap(e=>{
+    if (!heading.test(e.text) || e.topics) return [e];
+    const texts=e.text.split(/ (?=[A-Z]\d{1,3} (?:A Resolution|An Ordinance) )/i);
+    return texts.length===1?[e]:texts.map(text=>({type:'agenda',text,passage:e}));
+  });
+  const seen=new Map();
+  for (const e of parts) {
+    const match=e.text.match(heading);
+    if (!match) continue;
+    const key=match[1].toUpperCase();
+    if (seen.has(key)) {
+      delete seen.get(key).item;
+      continue;
+    }
+    seen.set(key,e);
+    if (!e.topics || (e.topics.length===1 && !e.topics[0].shared && e.topics[0].agenda_item===key)) e.item=key;
+  }
+  return parts;
+}
+function proposalDecision(m,e) {
+  if (!e?.item || e.type!=='agenda' || m.archived || m.session!=='Council Meeting') return;
+  const decisions=verifiedDecisions(m);
+  const matches=decisions.filter(d=>d.item===e.item);
+  if (matches.length!==1) return;
+  const d=matches[0];
+  const prefix={Ordinance:'An Ordinance',Resolution:'A Resolution'}[d.measure];
+  const pages=xs=>Array.isArray(xs) && xs.length && xs.every(p=>Number.isSafeInteger(p) && p>0);
+  if (prefix && e.text.startsWith(e.item+' '+prefix+' ') && d.proposal===e.text &&
+      pages(d.agendaPages) && pages(d.minutesPages) && Number.isSafeInteger(d.number) &&
+      decisions.filter(x=>x.number===d.number).length===1) return d;
+}
+function proposalUrl(m,item) {
+  return '?period=all&record='+m.id+'&item='+encodeURIComponent(item);
+}
+function awaitingMinutes(m) {
+  const age=Date.now()-indexedAt;
+  return m.area==='co-city-pueblo' && m.session==='Council Meeting' && m.decisionStatus==='pending' &&
+    !m.minutes && !m.decisionReview && $('freshness').hidden && age>=-300000 && age<=2*86400000 &&
+    !m.upcoming && m.status==='Scheduled' && !m.draft && !m.unconfirmed;
+}
+function proposalOutcome(m,e,detail) {
+  if (!e?.item) return '';
+  const d=proposalDecision(m,e);
+  if (!d) {
+    if (awaitingMinutes(m)) return detail?'':'<span class="proposal-gap">Awaiting published minutes</span>';
+    return '<span class="proposal-gap">No verified outcome linked for '+esc(e.item)+'</span>';
+  }
+  const url='?view=decisions&amp;record='+m.id+'&amp;decision='+d.number;
+  const label=esc(d.measure)+' '+d.number+' · Approved '+esc(d.yes)+'–'+esc(d.no);
+  if (!detail) return '<a class="decision-path" href="'+url+'">'+esc(d.item)+' · '+label+icon('arrow')+'</a>';
+  return '<section class="proposal-result"><div class="vote-meta"><b>'+label+'</b>'+
+    '<a href="'+url+'">View decision and votes'+icon('arrow')+'</a></div>'+
+    '<p>'+esc(d.summary)+'</p>'+decisionPages(m,d)+
+    (puebloFile(m.decisionReview.files.Agenda)!==m.agenda?
+      '<small>Page links use the city’s updated agenda. This item matches the original wording.</small>':'')+'</section>';
+}
 // Use only the exact motion bound by the archive. Recheck every profile and
 // its indexed vote before showing any names, even for a unanimous decision.
 function decisionBallot(m,d) {
@@ -125,6 +187,7 @@ function decisionDialog(m,d) {
     return;
   }
   const action=d.measure==='Ordinance'?'the ordinance on final presentation':'the resolution';
+  const proposal=m.entries.find(e=>e.item===d.item && proposalDecision(m,e)===d);
   dialog('<div class="decision-detail"><p class="topic-label">Pueblo City Council</p>'+decisionInfo(m,d)+
     '<h2 id="heading">'+esc(d.title)+'</h2><p>'+esc(d.summary)+'</p>'+
     '<h3>What the minutes record</h3><p>The motion to approve '+action+' passed with '+esc(d.yes)+
@@ -133,7 +196,8 @@ function decisionDialog(m,d) {
     (puebloFile(m.decisionReview.files.Agenda)!==m.agenda?'<p>The city lists a different agenda from the original meeting card. The page links above use the city’s latest files.</p>':'')+
     '<p class="note">This vote establishes council approval. Check later records for changes, payments or completion.</p>'+
     '<div class="actions"><button id="watch-decision" class="primary"></button>'+
-    '<a class="decision-path" href="?record='+m.id+'">Open the full meeting record'+icon('arrow')+'</a></div></div>',true);
+    (proposal?'<a class="decision-path back-proposal" href="'+esc(proposalUrl(m,d.item))+'">View agenda item '+esc(d.item)+icon('arrow')+'</a>':
+      '<a class="decision-path" href="?record='+m.id+'">Open the full meeting record'+icon('arrow')+'</a>')+'</div></div>',true);
   $('watch-decision').onclick=saveDialog;
   decisionWatchStatus();
 }

@@ -42,6 +42,26 @@ def test_source_pages_and_current_roster_across_years(pdf_text):
     assert (item["item"], item["number"], item["yes"], item["no"]) == ("R1", 11400, 5, 2)
     assert item["agendaPages"] == item["minutesPages"] == [1, 2]
     assert "land lease" in item["summary"]
+    assert item["proposal"] == SUBJECT+" - Introduced December 14, 2026"
+
+
+@pytest.mark.parametrize("change", [
+    {"item": "R10"}, {"measure": "Resolution"}, {"agendaPages": [2]}
+])
+def test_pinned_proposal_requires_exact_section_and_pages(pdf_text, change):
+    agenda = votes.Document(b"%PDF-"+AGENDA.encode(), DAY, False)
+    decision, = parse()
+    decision.update(change)
+    votes.identify_proposals(agenda, [decision])
+    assert "proposal" not in decision and decision["number"] == 11400
+
+
+def test_repeated_agenda_item_is_never_used_for_a_proposal_link(pdf_text):
+    ambiguous = AGENDA.replace(" S. ADJOURN", " "+SUBJECT+" S. ADJOURN")
+    agenda = votes.Document(b"%PDF-"+ambiguous.encode(), DAY, False)
+    decision, = parse()
+    votes.identify_proposals(agenda, [decision])
+    assert "proposal" not in decision
 
 
 def test_lease_title_preserves_both_street_numbers():
@@ -185,6 +205,7 @@ def test_arrival_cache_same_id_replacement_and_recovery(pdf_text, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(votes, "extract", lambda *a: pytest.fail("unexpected reparse"))
         publisher.refresh(db, payload, NOW+timedelta(hours=12))
+        assert meeting["decisionReview"]["decisions"][0]["proposal"].startswith(SUBJECT)
         assert meeting["decisionStatus"] == "verified"
     files[102] = files[102].replace(b"5-2", b"6-1")
     publisher.refresh(db, payload, NOW+timedelta(days=1))

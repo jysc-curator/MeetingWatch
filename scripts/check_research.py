@@ -359,9 +359,18 @@ def check_decisions(page, payload):
                   source="https://puebloco.portal.civicclerk.com/event/1801/overview/files",
                   agenda=file_url("Pueblo", 9001), minutes=None, decisionStatus="pending")
     recent.pop("decisionReview")
+    proposal = "R1 An Ordinance approving a municipal airport lease"
+    recent["agendaItems"] = ["R10 An Ordinance approving a second lease " + proposal]
     payload["meetings"].append(recent)
-    page.goto(SITE+"?view=decisions")
+    item_url = SITE+"?period=all&record="+recent["id"]+"&item=R1"
+    payload["indexedAt"] = datetime.now(timezone.utc).isoformat()
+    page.goto(item_url)
+    page.wait_for_selector(".pending-outcome")
+    assert not page.locator(".proposal-result").count()
+    page.click(".pending-outcome a")
     page.wait_for_selector(".decision-status")
+    assert page.input_value("#decision-date") == recent["date"] and cards.count() == 0
+    page.select_option("#decision-date", "")
     assert "Awaiting published minutes" in page.inner_text(".decision-status") and cards.count() == 33
     page.select_option("#decision-date", recent["date"])
     page.click("#watch-decisions")
@@ -372,7 +381,7 @@ def check_decisions(page, payload):
     recent.update(minutes=file_url("Pueblo", 9003), decisionStatus="verified", decisionReview=dict(
         automatic=True, checkedAt=checked, listedAt=checked, event=1801, day=recent["date"],
         record=recent["id"], archiveAgenda=recent["agenda"], files=dict(Agenda=9002, Minutes=9003),
-        decisions=[dict(item="R1", number=11400, measure="Ordinance", title="Test lease",
+        decisions=[dict(item="R1", number=11400, measure="Ordinance", title="Test lease", proposal=proposal,
                         summary="Terms <img src=x>", yes=6, no=1, agendaPages=[3], minutesPages=[6])]))
     payload["indexedAt"] = "2027-01-18T04:00:00Z"
     page.goto(SITE+"?view=decisions")
@@ -390,6 +399,19 @@ def check_decisions(page, payload):
     assert cards.count() == 1 and "date=2027-01-11" in page.url
     page.click('[data-decision="11400"]')
     assert "different agenda" in page.inner_text(".decision-detail")
+    page.click(".back-proposal")
+    page.wait_for_selector(".proposal-result")
+    assert page.url == item_url
+    first = page.locator(".excerpt").first
+    assert proposal in first.inner_text() and "Approved 6–1" in first.inner_text()
+    assert page.locator(".proposal-result").count() == 1 and not first.locator("img").count()
+    assert "fileId=9002" in first.locator('a[href$="#page=3"]').get_attribute("href")
+    assert "fileId=9003" in first.locator('a[href$="#page=6"]').get_attribute("href")
+    assert "No verified outcome" in page.locator(".excerpt").nth(1).inner_text()
+    assert page.evaluate("document.getElementById('detail').scrollWidth <= innerWidth")
+    first.locator(".proposal-result a").first.click()
+    page.wait_for_selector(".decision-detail")
+    assert "decision=11400" in page.url
     recent["decisionReview"]["listedAt"] = "2020-01-01T00:00:00Z"
     page.reload()
     page.wait_for_selector("#heading")

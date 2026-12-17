@@ -69,8 +69,10 @@ function scopeText(s) {
 // Compare the matched passages, so unrelated agenda edits do not flag a topic.
 // A fingerprint is a compact change detector, never an identity or a credential.
 function fingerprint({m,hits},s) {
+  // A passage split for display still represents one archived excerpt.
+  const passages=[...new Set(hits.map(e=>e.passage||e))];
   const data=JSON.stringify([m.date,m.status,!!m.unconfirmed,!!m.draft,
-    !s.q && !s.member ? [m.agenda,m.minutes] : null,hits.map(e=>e.text)]);
+    !s.q && !s.member ? [m.agenda,m.minutes] : null,passages.map(e=>e.text)]);
   return textHash(data);
 }
 function textHash(data) {

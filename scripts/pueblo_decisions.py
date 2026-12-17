@@ -96,9 +96,14 @@ def attach(payload):
             meeting, = [m for m in payload["meetings"] if m["id"] == review["record"]]
             if not matches(meeting, events, review):
                 raise ValueError("Listing changed")
-            checked_file(review, "Agenda")
+            agenda = checked_file(review, "Agenda")
             minutes = checked_file(review, "Minutes")
             decisions = review["decisions"]
+            try:
+                doc = pueblo_votes.Document(agenda, review["day"], False)
+                pueblo_votes.identify_proposals(doc, decisions)
+            except Exception as exc:
+                print(f"::warning::Pueblo proposal links unavailable ({type(exc).__name__})")
             if meeting.get("motions"):
                 try:
                     doc = pueblo_votes.Document(minutes, review["day"], True)
@@ -119,7 +124,7 @@ def attach(payload):
 # meetings as they arrive. Older June approvals stay pinned to the manual audit.
 START = "2026-10-26"
 BUDGET = 4
-POLICY = 2
+POLICY = 3
 SCHEMA = """CREATE TABLE IF NOT EXISTS pueblo_approvals(
     event INTEGER PRIMARY KEY, attempted TEXT NOT NULL, review TEXT)"""
 

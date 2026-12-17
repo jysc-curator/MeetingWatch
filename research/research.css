@@ -93,6 +93,12 @@ h1,#heading{font:normal clamp(39px,4.1vw,58px)/1.1 Georgia,serif;letter-spacing:
 .ballot-row div{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;min-height:30px}
 .ballot-row a{padding:4px 0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#98b5aa}
 .motion-decision{margin-top:10px;max-width:100%;overflow-wrap:anywhere}
+.item-link,.proposal-result a,.pending-outcome a{display:inline-flex;align-items:center;gap:5px;font-weight:650;font-size:14px}
+.proposal-result{margin-top:12px;padding:14px 16px;background:var(--pale);border-left:3px solid var(--teal);border-radius:0 6px 6px 0}
+.proposal-result .vote-meta{color:var(--teal)}
+#content .proposal-result p{font-size:15px;margin:8px 0}
+.proposal-result small,.proposal-gap{display:block;margin-top:8px;font-size:13px;color:var(--quiet)}
+.proposal-result .source-links{margin:0}
 @media(max-width:520px){
  .decision-person,.ballot{padding:12px}
  .ballot-row{grid-template-columns:50px 1fr;gap:4px}

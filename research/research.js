@@ -89,7 +89,7 @@ function discoveryText(text,t) {
   return value;
 }
 function makeIndex(m,upcoming) {
-  const entries=m.agendaItems.map(text=>({type:'agenda',text}));
+  let entries=m.agendaItems.map(text=>({type:'agenda',text}));
   if (m.status==='Scheduled' && !m.unconfirmed && Array.isArray(m.featured)) {
     for (const topic of m.featured) {
       let entry=entries[topic?.position];
@@ -102,11 +102,12 @@ function makeIndex(m,upcoming) {
       (entry.topics??=[]).push({...topic,key,shared,search:discoveryText(entry.text,topic)});
     }
   }
+  entries=indexProposals(m,entries,upcoming);
   m.motions.forEach(([page,text],index)=>entries.push({type:'minutes',page,text,index}));
   for (const entry of entries) {
     // Exact issue matching and change detection use the original passage only.
     entry.search=plain(entry.text);
-    if (!entry.topics) entry.discovery=discoveryText(entry.text);
+    if (!entry.topics) entry.discovery=(entry.item?'item ':'')+discoveryText(entry.text);
   }
   return {...m, upcoming, entries, meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
 }
@@ -138,18 +139,19 @@ function read() {
     choice:member && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
     agendas:p.get('agendas')==='1',minutes:p.get('minutes')==='1',motions:p.get('motions')==='1',
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
-    topic:p.get('topic')||'',
+    topic:p.get('topic')||'',item:p.get('item')||'',
     ...(mode==='decisions'?{decision:p.get('decision')||'',split:p.get('split')==='1',
       decisionDate:day(p.get('date'))}:{}),
     sort:['asc','desc'].includes(p.get('sort'))?p.get('sort'):defaultSort({mode,period})};
 }
 function update(change, push=true) {
   if (!loaded) return;
-  const state={...current,record:'',topic:'',decision:'',page:1,...change};
+  const state={...current,record:'',topic:'',item:'',decision:'',page:1,...change};
   const url=new URL(location.href);
   url.search='';
   for (const key of ['q','area','issue','state','member','choice','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
   if (state.record && state.topic) url.searchParams.set('topic',state.topic);
+  if (state.record && state.item) url.searchParams.set('item',state.item);
   if (state.issue && state.compare) url.searchParams.set('compare',state.compare);
   if (state.issue && state.guide) url.searchParams.set('guide',state.guide);
   for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
@@ -188,7 +190,10 @@ function search(m, tokens, s=current) {
     if (!hits.length) return null;
   }
   if (needed.length) {
-    hits=hits.filter(e=>e.topics?e.topics.some(t=>matchesText(t.search,needed)):matchesText(e.discovery,needed));
+    hits=hits.filter(e=>{
+      if (e.item && needed.some(t=>/^(?:item )?[a-z]\d+$/.test(t) && t.replace(/^item /,'')!==plain(e.item))) return false;
+      return e.topics?e.topics.some(t=>matchesText(t.search,needed)):matchesText(e.discovery,needed);
+    });
     if (!hits.length) return null;
   }
   return {m,hits,needed};
@@ -213,8 +218,8 @@ function story(m,item, tokens, length) {
   return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item):'Agenda')+
     '</strong>'+excerpt(item.text,tokens,length)+'</p>';
 }
-function contextLink(m,entry) {
-  const decision=motionDecision(m,entry);
+function contextLink(m,entry,detail=false) {
+  const decision=motionDecision(m,entry)+proposalOutcome(m,entry,detail);
   if (!entry?.issue || entry.issue===current.issue) return decision;
   const item=issueIndex.get(m.area+'/'+entry.issue);
   if (item?.guide?.indexedVotes && current.member && entry.type==='minutes') return decision+guideVote(item,m,current.member);
@@ -406,7 +411,8 @@ function dialog(html,canCopy=false) {
 function showRecord(m,tokens) {
   const matched=search(m,tokens);
   const displayed=displayEntries(m.entries);
-  const selected=current.topic && displayed.find(e=>e.topic?.key===current.topic);
+  const selected=current.topic?displayed.find(e=>e.topic?.key===current.topic):
+    current.item && displayed.find(e=>e.item===current.item);
   const filtered=matched && (matched.needed.length||current.member||current.issue);
   const active=selected?[selected]:filtered?displayed.filter(e=>matched.hits.includes(e.original||e) &&
     (!e.topic || matchesText(e.topic.search,matched.needed))):[];
@@ -417,9 +423,13 @@ function showRecord(m,tokens) {
   if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
   if (m.archived) html+='<p>Selected evidence comes from an archived MyTown agenda.</p>';
   if (current.topic && !selected) html+='<p class="note">The linked topic is unavailable in this copy. Check the meeting documents for updates.</p>';
+  if (current.item && !selected) html+='<p class="note">This agenda item could not be identified. Check the original agenda.</p>';
+  if (awaitingMinutes(m)) html+='<p class="note pending-outcome">Awaiting published minutes. '+
+    '<a href="?view=decisions&amp;date='+m.date+'">Follow decisions for this meeting'+icon('arrow')+'</a></p>';
   if (!entries.length) html+='<p class="note">This record has no searchable excerpts. Check the official source for details.</p>';
   else if (m.upcoming && m.featured) html+='<p class="note">These are agenda proposals. Check the minutes after the meeting to see what happened.</p>';
-  else html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
+  else if (verifiedDecisions(m).length) html+='<p class="note">Only exact matches show a result. An item without a verified outcome may still have been decided.</p>';
+  else if (!awaitingMinutes(m)) html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
   if (m.minutes && !m.motions.length) html+='<p>Minutes are linked. No motion excerpts are available for this record.</p>';
   if (active.length && !selected) html+='<h3>Matching excerpts ('+active.length+')</h3>';
   entries.forEach((e,i)=>{
@@ -429,13 +439,15 @@ function showRecord(m,tokens) {
       (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
     const t=e.topic;
     html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
+      (e.item?(e===selected?'<b>Item '+esc(e.item)+'</b>':
+        '<a class="item-link" href="'+esc(proposalUrl(m,e.item))+'">Item '+esc(e.item)+icon('arrow')+'</a>'):'')+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+
       (t?'<h4>'+marked(t.headline,tokens)+'</h4>'+topicSummary(t,tokens,true)+
         (t.shared?'<p class="note">Several topics cite this same passage. Check the full agenda for the details of this item.</p>':'')+
         '<div class="topic-label">Agenda excerpt</div>':'')+
       marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
       (t?.page && m.agenda?'<span class="page-link">'+link('Agenda p. '+t.page,m.agenda.split('#')[0]+'#page='+t.page)+'</span>':'')+
-      '<div>'+contextLink(m,e)+'</div>';
+      '<div>'+contextLink(m,e,true)+'</div>';
     if (t && !e.issue) html+='<form class="mentions" data-area="'+esc(m.area)+'">'+
       '<label>Find mentions in '+esc(areaName(m.area))+'<input type="search" required maxlength="160" '+
       'placeholder="Keyword or phrase" value="'+esc(suggestedPhrase(e))+'"></label>'+

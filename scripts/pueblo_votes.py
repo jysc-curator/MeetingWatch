@@ -220,6 +220,27 @@ def identify_motions(doc, day, decisions):
         d["_proof"] = (digest, i)
 
 
+def identify_proposals(agenda, decisions):
+    """Retain the complete official item, including any introduction line.
+
+    A reviewed June summary can differ from its source wording. Locate the
+    item in the pinned pages instead of trying to reverse that summary.
+    """
+    items = dict(sections(agenda))
+    for decision in decisions:
+        decision.pop("proposal", None)
+        if decision["item"] not in items:
+            continue
+        heading, end = items[decision["item"]]
+        if heading[2].split()[-1].title() != decision["measure"]:
+            continue
+        text = agenda.text[heading.start():end]
+        subject = re.split(r" [-–] Introduced ", text, 1, flags=re.I)[0]
+        if (12 <= len(subject) <= len(text) <= 1000
+                and agenda.pages(heading.start(), heading.start()+len(subject)) == decision["agendaPages"]):
+            decision["proposal"] = text
+
+
 def public_decisions(meeting, decisions):
     """A stale or incomplete archive can still show the verified result without names."""
     motions = meeting.get("motions", [])
@@ -274,5 +295,6 @@ def extract(agenda_pdf, minutes_pdf, day):
         decisions.append(dict(item=item, measure=measure, number=number, title=title, summary=summary,
                               yes=yes, no=no, agendaPages=agenda.pages(heading.start(), title_end),
                               minutesPages=minutes.pages(entry.start(), stop)))
+    identify_proposals(agenda, decisions)
     identify_motions(minutes, day, decisions)
     return decisions

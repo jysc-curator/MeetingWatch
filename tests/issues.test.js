@@ -534,3 +534,69 @@ test('pending dates, missing evidence and cancellations do not create outcomes',
   assert.equal(groups.changes.length,1);
   assert.match(e.briefText(groups.changes[0]),/Meeting canceled/);
 });
+
+const proposal='R1 An Ordinance approving a lease for 430 Skyway Street - Introduced November 9, 2026';
+test('a joined Pueblo passage keeps two items, separate source links and the original watch fingerprint',()=>{
+  const {e,m,d}=decisionPilot();
+  d.proposal=proposal;
+  const neighbor=proposal.replace('R1 ','R10 ').replace('430','431');
+  m.agendaItems=[neighbor+' '+proposal];
+  const indexed=e.makeIndex(m,false);
+  const [first,second]=indexed.entries;
+  assert.equal(first.item,'R10');
+  assert.equal(second.item,'R1');
+  assert.equal(e.proposalDecision(indexed,first),undefined);
+  assert.equal(e.proposalDecision(indexed,second),d);
+  const html=e.proposalOutcome(indexed,second,true);
+  assert.match(html,/Approved 5–2/);
+  assert.match(html,/fileId=11,plainText=false\)#page=2/);
+  assert.match(html,/fileId=12,plainText=false\)#page=5/);
+  assert.match(html,/decision=11323/);
+  for (const q of ['r1','"item r1"','430','skyway']) {
+    const scope={period:'all',q};
+    const found=e.search(indexed,e.terms(q),scope);
+    assert.equal(found.hits.length,q==='skyway'?2:1);
+    assert.equal(e.fingerprint(found,scope),e.fingerprint({m,hits:[{text:m.agendaItems[0]}]},scope));
+  }
+});
+test('a matching number, address, shared passage or similar subject alone cannot establish an outcome',()=>{
+  for (const change of [
+    ({m})=>m.agendaItems.push(proposal),
+    ({m})=>m.agendaItems[0]=proposal.replace('430','431'),
+    ({m})=>m.agendaItems[0]=proposal.replace('November 9','October 26'),
+    ({m})=>m.agendaItems[0]=proposal.replace('R1 ','R10 '),
+    ({m})=>m.featured=[{position:0,key:'b'.repeat(16),headline:'Airport',agenda_item:'R10'}],
+    ({m})=>m.decisionReview.record='f'.repeat(16),
+    ({m})=>m.decisionReview.listedAt='2020-01-01',
+    ({m})=>m.decisionReview.decisions.push({...m.decisionReview.decisions[0],number:11400}),
+    ({m})=>m.archived=true,
+    ({d})=>d.measure='Resolution',
+    ({d})=>d.minutesPages=[],
+    ({d})=>delete d.proposal,
+    ({fresh})=>fresh.hidden=false
+  ]) {
+    const p=decisionPilot(),{m,d,e}=p;
+    m.agendaItems=[proposal];
+    d.proposal=proposal;
+    change(p);
+    const indexed=e.makeIndex(m,false);
+    for (const hit of indexed.entries) assert.equal(e.proposalDecision(indexed,hit),undefined,String(change));
+  }
+});
+test('agenda searches and decision watches share a single result only while the original wording agrees',()=>{
+  const {e,m,d}=briefingFixture();
+  d.proposal=proposal;
+  m.agendaItems=[proposal];
+  e.tracking.push({name:'Tip',scope:{period:'all',q:'Skyway'},pending:[],seen:{}});
+  vm.runInContext('meetings=[makeIndex(meeting,false)]',e);
+  let {groups}=e.briefingData();
+  assert.equal(groups.decisions.length,1);
+  assert.equal(groups.decisions[0].names.size,2);
+  assert.equal(groups.context.length,0);
+  m.agendaItems=[proposal.replace('430','431')];
+  vm.runInContext('meetings=[makeIndex(meeting,false)]',e);
+  groups=e.briefingData().groups;
+  assert.equal(groups.decisions[0].names.size,1);
+  assert.match(groups.context[0].path,/&item=R1$/);
+  assert.doesNotMatch(e.briefText(groups.context[0]),/Approved|11323/);
+});
