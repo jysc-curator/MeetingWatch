@@ -129,7 +129,8 @@ function read() {
   const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
   const state=states.includes(p.get('state'))?p.get('state'):'';
   const area=cities.includes(p.get('area'))?p.get('area'):legacyCity(p.get('city'));
-  const member=Object.hasOwn(people,p.get('member'))?p.get('member'):'';
+  const member=Object.hasOwn(people,p.get('member')) && (mode!=='decisions' ||
+    people[p.get('member')].area==='co-city-pueblo')?p.get('member'):'';
   return {q:(p.get('q')||'').trim().slice(0,160),area:!state||areas[area]?.state===state?area:'',
     from:day(p.get('from')),to:day(p.get('to')),mode,period,state,member,
     choice:member && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
@@ -210,10 +211,11 @@ function story(m,item, tokens, length) {
     '</strong>'+excerpt(item.text,tokens,length)+'</p>';
 }
 function contextLink(m,entry) {
-  if (!entry?.issue || entry.issue===current.issue) return '';
+  const decision=motionDecision(m,entry);
+  if (!entry?.issue || entry.issue===current.issue) return decision;
   const item=issueIndex.get(m.area+'/'+entry.issue);
-  if (item?.guide?.indexedVotes && current.member && entry.type==='minutes') return guideVote(item,m,current.member);
-  return issueLink(m.area,entry.issue);
+  if (item?.guide?.indexedVotes && current.member && entry.type==='minutes') return decision+guideVote(item,m,current.member);
+  return decision+issueLink(m.area,entry.issue);
 }
 function timing(m) {
   return m.upcoming && m.timingNote?'<p class="timing">'+esc(m.timingNote)+'</p>':'';
@@ -320,6 +322,7 @@ function profile() {
     '<p>'+esc(areaName(person.area))+' City Council · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
     '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>'+
     '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p>'+
+    profileDecisions(member,choice)+
     (example?guideProfile(example,member,'Explore both votes on '+example.name+' · '+example.guide.title):'')+
     (supplemental?'<div>'+issueLink(supplemental.area,supplemental.slug,
       'Also reviewed · '+supplemental.guide.title+' (outside these totals)','votes')+'</div>':'')+'</div>';
@@ -593,6 +596,6 @@ async function init() {
   bindIssues();
   render();
   bindWatches();
-  if (current.guide && !current.record) jump();
+  if (!current.record && (current.guide || (location.hash==='#profile' && current.member))) jump();
 }
 init();

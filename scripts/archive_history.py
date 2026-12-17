@@ -185,6 +185,12 @@ def matches_minutes(city, day, session, text):
 
 def motions(text, city=None):
     """Only quote explicit motion results. A vote on an amendment is not final passage."""
+    for page, result, excerpt, _ in motion_records(text, city):
+        yield page, result, excerpt
+
+
+def motion_records(text, city=None):
+    """Keep the text immediately after the tally for municipal measure identification."""
     # Large packets sometimes append Planning Commission minutes. Stop at
     # council adjournment and independently require the city's voting format.
     text = re.split(r"(?im)^\s*(?:[A-Z]\.\s*)?adjourn(?:ment)?\b|\badjourned the meeting\b",
@@ -203,7 +209,12 @@ def motions(text, city=None):
         if len(excerpt) > 1200 or not re.search(required, excerpt, re.I):
             continue
         pages = re.findall(r"\[PAGE (\d+)\]", flat[:result.start()])
-        yield int(pages[-1]) if pages else None, result[1].lower(), excerpt
+        yield int(pages[-1]) if pages else None, result[1].lower(), excerpt, flat[last:last+100]
+
+
+def numbered_pages(pages):
+    return "\n\n".join(f"[PAGE {i}]\n{page.strip()}" for i, page in enumerate(pages, 1)
+                       if page.strip())
 
 
 def fetch_minutes(url):
@@ -223,8 +234,7 @@ def fetch_minutes(url):
             return None, "unexpected document"
         data.seek(0)
         pages = extract_text(data, maxpages=40).split("\f")
-        return "\n\n".join(f"[PAGE {i}]\n{page.strip()}" for i, page in enumerate(pages, 1)
-                            if page.strip()), ""
+        return numbered_pages(pages), ""
     except Exception as exc:
         return None, type(exc).__name__
 

@@ -69,6 +69,26 @@ h1,#heading{font:normal clamp(39px,4.1vw,58px)/1.1 Georgia,serif;letter-spacing:
 .decision-detail #heading{font-size:clamp(29px,3vw,40px);letter-spacing:-1px;margin:18px 0 12px}
 .decision-detail .vote-meta{margin:10px 0}
 .decision-detail .check-date{font-size:13px;margin:9px 0;color:var(--quiet)}
+.decision-person,.ballot{margin:14px 0;background:#edf5f1;border:1px solid #cfdfd7;padding:14px 18px;border-radius:9px}
+.decision-person{display:flex;flex-wrap:wrap;align-items:center;gap:6px 15px;justify-content:space-between}
+.decision-person b{font-size:18px}
+.decision-person a,.ballot-row a{display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:14px}
+.decision-person svg,.ballot-row svg{width:14px!important}
+.member-vote{margin:8px 0 2px;font-size:14px;color:var(--teal)}
+.member-vote b{background:var(--pale);padding:2px 7px;border-radius:4px}
+#content .ballot h3{margin:0}
+#content .ballot p{font-size:14px;margin:3px 0 10px;color:#405354}
+.ballot-row{display:grid;grid-template-columns:60px 1fr;gap:8px;border-top:1px solid #cfdfd7;padding:8px 0 4px;font-size:14px}
+.ballot-row strong{padding-top:4px;color:var(--teal)}
+.ballot-row:last-child strong{color:#874319}
+.ballot-row div{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;min-height:30px}
+.ballot-row a{padding:4px 0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#98b5aa}
+.motion-decision{margin-top:10px;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:520px){
+ .decision-person,.ballot{padding:12px}
+ .ballot-row{grid-template-columns:50px 1fr;gap:4px}
+ .ballot-row a{min-height:36px}
+}
 @media(max-width:850px){
  .decision-layout{display:block;padding:20px 0}
  #decision-filters{position:static;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}

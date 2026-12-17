@@ -7,6 +7,7 @@ import pytest
 import requests
 
 from scraper.civic import file_url
+from scripts import archive_history, rollcalls
 from scripts import pueblo_decisions as publisher
 from scripts import pueblo_votes as votes
 
@@ -49,6 +50,87 @@ def test_lease_title_preserves_both_street_numbers():
                                     "at 430 and 449 Skyway Street", "Ordinance")
     assert title == "Hangar Lease Agreement templates · 430 and 449 Skyway Street"
     assert "Schedule A" in summary
+
+
+@pytest.fixture
+def named(pdf_text, monkeypatch):
+    area = "co-city-pueblo"
+    monkeypatch.setitem(rollcalls.ROSTERS, area,
+                        ("Alex A", "Blake B", "Chris C", "Dana D", "Erin E", "Fin F", "Gin G"))
+    day = "2026-11-23"
+    cover = COVER.replace("JANUARY 11, 2027", "NOVEMBER 23, 2026")
+    subjects = [SUBJECT.replace("R1", f"R{i}") + f" lot {i}" for i in range(1, 4)]
+    # Two identical actions and one with the same tally but different dissenters.
+    motions = [VOTE, VOTE.replace("11400", "11401"),
+               VOTE.replace("11400", "11402").replace("Councilor F", "Councilor Z")
+               .replace("Councilor B.", "Councilor F.").replace("Councilor B,", "Councilor F,")
+               .replace("Councilor Z", "Councilor B")]
+    agenda = cover + FINAL + " ".join(subjects) + " S. ADJOURN"
+    minutes = cover + ROSTER + FINAL + " ".join(f"{s} {v}" for s, v in zip(subjects, motions)) + " S. ADJOURN"
+    return area, day, agenda, minutes
+
+
+def publish_named(data, change=lambda s: s, archive_change=lambda s: s):
+    area, day, agenda, minutes = data
+    text = change(minutes)
+    decisions = votes.extract(b"%PDF-"+agenda.encode(), b"%PDF-"+text.encode(), day)
+    numbered = archive_history.numbered_pages(archive_change(text).split("\f"))
+    rows = [[p, t] for p, _, t in archive_history.motions(numbered, "Pueblo")]
+    m = dict(area=area, date=day, motions=rows)
+    # Simulate reloading cached results in a different presentation order.
+    m["decisionReview"] = dict(decisions=votes.public_decisions(m, decisions[::-1]))
+    rollcalls.attach({"meetings": [m]})
+    for d in m["decisionReview"]["decisions"]:
+        assert not any(key.startswith("_") for key in d)
+    return m
+
+
+def test_identical_actions_and_tallies_bind_to_assigned_number(named):
+    m = publish_named(named)
+    assert m["motions"][0] == m["motions"][1]
+    third, second, first = m["decisionReview"]["decisions"]
+    assert [(d["number"], d["rollCall"]["motion"]) for d in [first, second, third]] == [
+        (11400, 0), (11401, 1), (11402, 2)]
+    b = "co-city-pueblo-blake-b"
+    assert b in first["rollCall"]["yes"] and b in third["rollCall"]["no"]
+    assert m["votes"][b] == [[0, "Yes"], [1, "Yes"], [2, "No"]]
+
+
+def test_only_matched_page_break_in_named_vote_is_joined(named):
+    m = publish_named(named, lambda s: s.replace("Councilor D,", "Councilor\fD,", 1))
+    d = m["decisionReview"]["decisions"][-1]
+    assert d["minutesPages"] == [1, 2] and "[PAGE 2]" in m["motions"][0][1]
+    assert "co-city-pueblo-dana-d" in d["rollCall"]["yes"]
+
+
+@pytest.mark.parametrize("change", [
+    lambda s: s.replace("Alex A", "Different A"),
+    lambda s: s.replace("Alex A", "A. A"),
+])
+def test_never_resolve_against_a_different_roster(named, change):
+    m = publish_named(named, change)
+    assert not any("rollCall" in d for d in m["decisionReview"]["decisions"])
+
+
+@pytest.mark.parametrize("change", [
+    lambda s: s.replace("Councilor G.", "Councilor F.", 1),
+    lambda s: s.replace("Motion Passed 5-2", "Motion Failed 5-2", 1),
+    lambda s: s.replace("R1 An", "\fR1 An", 1),
+    lambda s: "",
+])
+def test_changed_archive_suppresses_names_without_losing_approved_outcomes(named, change):
+    m = publish_named(named, archive_change=change)
+    assert len(m["decisionReview"]["decisions"]) == 3
+    assert not any("rollCall" in d for d in m["decisionReview"]["decisions"])
+
+
+def test_roster_does_not_extend_to_next_year(named):
+    area, _, agenda, minutes = named
+    def move(s):
+        return s.replace("NOVEMBER 23, 2026", "JANUARY 11, 2027")
+    m = publish_named((area, DAY, move(agenda), move(minutes)))
+    assert len(m["decisionReview"]["decisions"]) == 3
+    assert "votes" not in m and not any("rollCall" in d for d in m["decisionReview"]["decisions"])
 
 
 @pytest.mark.parametrize("old,new", [

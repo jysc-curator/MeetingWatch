@@ -57,12 +57,30 @@ def parse(area, day, evidence):
     return {person: "Yes" if person in yes else "No" for person in yes + no}
 
 
+def without_break(text, page):
+    """Strip the archive's page marker only inside a source-matched motion."""
+    return text.replace(f" [PAGE {page}] ", " ")
+
+
 def attach(payload):
     people = {}
     for m in payload["meetings"]:
-        for i, (_, evidence) in enumerate(m["motions"]):
+        linked = {}
+        for d in m.get("decisionReview", {}).get("decisions", []):
+            index = d.pop("_motion", None)
+            if index is not None:
+                linked[index] = d if index not in linked else None
+        for i, (page, evidence) in enumerate(m["motions"]):
+            decision = linked.get(i) if m["area"] == "co-city-pueblo" else None
+            if decision:
+                evidence = without_break(evidence, page)
+            ballot = {"yes": [], "no": []}
             for name, vote in parse(m["area"], m["date"], evidence).items():
                 key = m["area"] + "-" + name.lower().replace(" ", "-")
                 people[key] = {"name": name, "area": m["area"]}
                 m.setdefault("votes", {}).setdefault(key, []).append([i, vote])
+                ballot[vote.lower()].append(key)
+            if (decision and page in decision["minutesPages"] and decision["yes"] + decision["no"] == 7
+                    and all(len(ballot[k]) == decision[k] for k in ballot)):
+                decision["rollCall"] = dict(motion=i, **ballot)
     payload["people"] = people

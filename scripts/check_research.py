@@ -162,6 +162,44 @@ def check_decisions(page, payload):
     assert "5 votes in favor and 2 against" in page.inner_text("#content")
     assert page.locator('#content a[href$="#page=13"]').count() == 1
     assert page.evaluate("document.getElementById('detail').scrollWidth <= innerWidth")
+    assert not page.locator(".ballot").count()
+    meeting = payload["meetings"][1]
+    decision = next(d for d in meeting["decisionReview"]["decisions"] if d["number"] == 11203)
+    ids = [area + "-example-" + str(i) for i in range(7)]
+    payload["people"] = {k: dict(name="Example "+str(i), area=area) for i, k in enumerate(ids)}
+    meeting.update(motions=[[13, "Test motion"]], votes={k: [[0, "Yes" if i < 5 else "No"]]
+                                                          for i, k in enumerate(ids)})
+    decision["rollCall"] = dict(motion=0, yes=ids[:5], no=ids[5:])
+    page.reload()
+    page.wait_for_selector(".ballot")
+    assert page.locator(".ballot-row a").count() == 7
+    page.locator(".ballot-row a").last.click()
+    page.wait_for_selector(".member-vote")
+    assert cards.count() == 1 and "Example 6 voted No" in cards.first.inner_text()
+    page.select_option("#decision-choice", "Yes")
+    assert not cards.count()
+    page.select_option("#decision-choice", "No")
+    page.reload()
+    page.wait_for_selector(".decision-person")
+    assert "choice=No" in page.url and page.input_value("#decision-member") == ids[-1]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click(".decision-person a")
+    page.wait_for_selector("#profile .decision-path")
+    page.click('[data-choice="No"]')
+    assert "Example 6 voted No" in page.inner_text("#profile")
+    page.click("#results .motion-decision")
+    page.wait_for_selector(".ballot")
+    assert "Ice Arena" in page.inner_text("#heading")
+    # A conflicting profile keeps the verified measure but hides all seven names.
+    meeting["votes"][ids[-1]] = [[0, "Yes"]]
+    page.reload()
+    page.wait_for_selector(".decision-detail")
+    assert not page.locator(".ballot").count() and "Ice Arena" in page.inner_text("#heading")
+    del decision["rollCall"], meeting["votes"]
+    meeting["motions"] = []
+    payload["people"] = {}
+    page.goto(shared)
+    page.wait_for_selector(".decision-detail")
     page.click(".decision-detail .decision-path")
     page.click("#content .decision-path")
     page.wait_for_selector(".decision-card")

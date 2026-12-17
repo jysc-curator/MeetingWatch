@@ -49,8 +49,11 @@ def pdf_bytes(number):
         return bytes(data)
 
 
-def pdf_digest(number):
-    return sha256(pdf_bytes(number)).hexdigest()
+def checked_file(review, role):
+    raw = pdf_bytes(review["files"][role])
+    if sha256(raw).hexdigest() != review["sha256"][role]:
+        raise ValueError("File changed")
+    return raw
 
 
 def matches(meeting, events, review):
@@ -93,13 +96,19 @@ def attach(payload):
             meeting, = [m for m in payload["meetings"] if m["id"] == review["record"]]
             if not matches(meeting, events, review):
                 raise ValueError("Listing changed")
-            for role in ("Agenda", "Minutes"):
-                if pdf_digest(review["files"][role]) != review["sha256"][role]:
-                    raise ValueError("File changed")
+            checked_file(review, "Agenda")
+            minutes = checked_file(review, "Minutes")
+            decisions = review["decisions"]
+            if meeting.get("motions"):
+                try:
+                    doc = pueblo_votes.Document(minutes, review["day"], True)
+                    pueblo_votes.identify_motions(doc, review["day"], decisions)
+                except Exception as exc:
+                    print(f"::warning::Pueblo named votes unavailable ({type(exc).__name__})")
             meeting["decisionReview"] = {
                 "checkedAt": datetime.now(timezone.utc).isoformat(),
                 "record": review["record"], "day": review["day"], "event": review["event"],
-                "files": review["files"], "decisions": review["decisions"],
+                "files": review["files"], "decisions": pueblo_votes.public_decisions(meeting, decisions),
             }
             print("Pueblo", review["day"], len(review["decisions"]), "verified decisions")
         except failures as exc:
@@ -110,7 +119,7 @@ def attach(payload):
 # meetings as they arrive. Older June approvals stay pinned to the manual audit.
 START = "2026-10-26"
 BUDGET = 4
-POLICY = 1
+POLICY = 2
 SCHEMA = """CREATE TABLE IF NOT EXISTS pueblo_approvals(
     event INTEGER PRIMARY KEY, attempted TEXT NOT NULL, review TEXT)"""
 
@@ -229,7 +238,8 @@ def refresh(db, payload, now):
             m["decisionStatus"] = "unmatched"
             continue
         m["decisionStatus"] = "verified"
-        m["decisionReview"] = {k: review[k] for k in ("record", "day", "event", "files", "checkedAt", "decisions")}
-        m["decisionReview"].update(automatic=True, archiveAgenda=m["agenda"], listedAt=stamp)
+        m["decisionReview"] = {k: review[k] for k in ("record", "day", "event", "files", "checkedAt")}
+        m["decisionReview"].update(automatic=True, archiveAgenda=m["agenda"], listedAt=stamp,
+                                   decisions=pueblo_votes.public_decisions(m, review["decisions"]))
     print("Pueblo automatic approvals", sum(len(m.get("decisionReview", {}).get("decisions", []))
                                             for m in candidates.values()), "across", len(candidates), "listings")

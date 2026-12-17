@@ -1,10 +1,14 @@
 """Read Pueblo's regular council format. Never infer a vote from its position."""
 from collections import Counter
 from datetime import date
+from hashlib import sha256
 from io import BytesIO
+import json
 import re
 
 from pdfminer.high_level import extract_text
+
+from scripts import archive_history, rollcalls
 
 HEADING = re.compile(r"\b([A-Z]\d+) (A Resolution|An Ordinance) ", re.I)
 BOUNDARY = re.compile(r" (?:[A-Z]\d+ (?:An? |AN? |[A-Z]{2,})|[A-Z]\. [A-Z]{3,})")
@@ -19,6 +23,8 @@ class Document:
         # Appended exhibits can have their own actions and page numbering.
         # Require the council's actual closing heading before the extraction limit.
         pages = extract_text(BytesIO(raw), maxpages=40).split("\f")
+        if minutes:
+            self.numbered = archive_history.numbered_pages(pages)
         self.starts = []
         self.text = ""
         for page in pages:
@@ -46,7 +52,7 @@ class Document:
                 if pos < end and (i == len(self.starts) or self.starts[i] > start)]
 
 
-def attendance(text):
+def attendance_names(text):
     """Cross-check against this meeting's signed-in roster, including remote attendees."""
     match = re.search(r"\bD\. ROLL CALL Council Members Present: (.{1,300}?)\. "
                       r"Council Members Present via Zoom: (.{1,300}?)\. Council Members Absent: None\.", text[:1400])
@@ -55,7 +61,11 @@ def attendance(text):
     names = [name.strip() for group in match.groups() if group != "None" for name in group.split(",")]
     if len(names) != 7 or not all(re.fullmatch(r"[A-Za-z'-]+(?: [A-Za-z'-]+)+", n) for n in names):
         return set()
-    return {n.split()[-1] for n in names}
+    return set(names)
+
+
+def attendance(text):
+    return {n.split()[-1] for n in attendance_names(text)}
 
 
 def voters(group):
@@ -163,6 +173,67 @@ def describe(subject, measure):
     return title[0].upper()+title[1:], sentence.rstrip(".")+"."
 
 
+def motion_digest(rows):
+    return sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+
+
+def identify_motions(doc, day, decisions):
+    """Bind each approval to the roll call immediately before its assigned number.
+
+    Several motions on the same page can be word-for-word identical. Only the
+    municipal assignment following that particular vote distinguishes them.
+    Store a private proof, checked again against the exported motion stream.
+    """
+    area = "co-city-pueblo"
+    names = attendance_names(doc.text)
+    if day[:4] != "2026" or names != set(rollcalls.ROSTERS[area]):
+        return
+    roster = {n.split()[-1] for n in names}
+    items = dict(sections(doc))
+    rows = list(archive_history.motion_records(doc.numbered, "Pueblo"))
+    digest = motion_digest([[page, text] for page, _, text, _ in rows])
+    for d in decisions:
+        if d["item"] not in items:
+            continue
+        heading, end = items[d["item"]]
+        number, kind = d["number"], d["measure"]
+        if (heading[2].split()[-1].title() != kind or
+                len(re.findall(r"\b"+str(number)+r"\b", doc.text)) != 1):
+            continue
+        body = doc.text[heading.end():end]
+        start = body.find("A staff report ")
+        if start < 0 or re.search(r"\bmoved to\b|\broll call\b|\breconsider", body[:start], re.I):
+            continue
+        vote = roll_call(body[start:], kind, roster)
+        if vote != (number, d["yes"], d["no"]):
+            continue
+        suffix = f". This {kind} was assigned as {number}."
+        found = [(i, page, text) for i, (page, result, text, after) in enumerate(rows)
+                 if page and result == "passed" and after.replace(f"[PAGE {page+1}] ", "").startswith(suffix)]
+        if len(found) != 1:
+            continue
+        i, page, text = found[0]
+        evidence = rollcalls.without_break(text, page)
+        if (page not in d["minutesPages"] or not body.endswith(evidence + suffix)
+                or len(rollcalls.parse(area, day, evidence)) != 7):
+            continue
+        d["_proof"] = (digest, i)
+
+
+def public_decisions(meeting, decisions):
+    """A stale or incomplete archive can still show the verified result without names."""
+    motions = meeting.get("motions", [])
+    digest = motion_digest(motions)
+    result = []
+    for decision in decisions:
+        d = decision.copy()
+        proof = d.pop("_proof", None)
+        if proof and proof[0] == digest and 0 <= proof[1] < len(motions):
+            d["_motion"] = proof[1]
+        result.append(d)
+    return result
+
+
 def extract(agenda_pdf, minutes_pdf, day):
     agenda = Document(agenda_pdf, day, False)
     minutes = Document(minutes_pdf, day, True)
@@ -203,4 +274,5 @@ def extract(agenda_pdf, minutes_pdf, day):
         decisions.append(dict(item=item, measure=measure, number=number, title=title, summary=summary,
                               yes=yes, no=no, agendaPages=agenda.pages(heading.start(), title_end),
                               minutesPages=minutes.pages(entry.start(), stop)))
+    identify_motions(minutes, day, decisions)
     return decisions

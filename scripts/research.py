@@ -298,10 +298,10 @@ def main():
         result = export(db, today)
         active = json.loads(args.active.read_bytes()) if args.active else None
         regions.attach(db, result, active, now, unavailable)
-        rollcalls.attach(result)
         if args.regions:
             pueblo_decisions.attach(result)
             pueblo_decisions.refresh(db, result, now)
+        rollcalls.attach(result)
         print("Upcoming", len(result["upcoming"]), "roll call profiles", len(result["people"]))
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Archive integrity check failed")
