@@ -305,6 +305,8 @@ def attach(db, payload, feed=None, now=None, unavailable=()):
             check = sources.get(name, {}).get("scrape_status")
             if check in ("ok", "partial", "error", "not-run"):
                 payload["areas"][area.key]["calendarCheck"] = check
+            if name == "Colorado Springs" and (checks := sources.get(name, {}).get("schedule_checks")):
+                payload["areas"][area.key]["scheduleChecks"] = checks
     for key in unavailable:
         if key in payload["areas"]:
             payload["areas"][key]["calendarCheck"] = "error"
@@ -327,6 +329,8 @@ def attach(db, payload, feed=None, now=None, unavailable=()):
                 agendaItems=evidence, motions=[], unconfirmed=bool(m.get("stale_from_previous_run")))
             if m.get("agenda_is_draft") and row["agenda"]:
                 row["draft"] = True
+            if m.get("city_notice"):
+                row["cityNotice"] = True
             if m.get("agenda_briefing_status") == "source-unavailable":
                 row["agendaUnavailable"] = True
             add_topics(row, m)

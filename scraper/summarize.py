@@ -519,11 +519,12 @@ def _unsupported_overview_count(overview: str, evidence: str) -> bool:
 
 
 def _springs_agenda(source: str) -> bool:
-    return bool(re.match(r"^(?:City of )?Colorado Springs\s+City Council\b",
+    return bool(re.match(r"^(?:(?:City of )?Colorado Springs\s+City Council\b|"
+                         r"City Council(?: Work Session)?\s+City of Colorado Springs\b)",
                          source.removeprefix("[SOURCE TEXT]").strip(), re.I))
 
 
-def _springs_citation(item: Dict[str, Any], blocks: List[str]) -> None:
+def _springs_citation(item: Dict[str, Any], blocks: List[str], source: str = "") -> None:
     """Prefer the printed item number over a file ID or attachment filename."""
     excerpt = _evidence_key(item["evidence"])
     matches = [b for b in blocks if len(excerpt) >= 35 and
@@ -531,6 +532,15 @@ def _springs_citation(item: Dict[str, Any], blocks: List[str]) -> None:
     if len(matches) == 1:
         block = _normalize_ws(matches[0])
         number = _deterministic_agenda_item(block)
+        if not number and source.count(matches[0]) == 1:
+            # Older exports put the printed number after the presenter names,
+            # immediately before a separate legislative file ID.
+            tail = source.partition(matches[0])[2][:650]
+            after = re.match(
+                r"\s*Presenters?\s*:[ \t]*\n(?:[^\n\d][^\n]{0,129}\n){1,5}"
+                r"(\d{1,2}[A-Z]?\.[A-Z])\.\s*\n(?:\d{2}-\d+|[A-Z]+-\d+-\d+)\b", tail)
+            if after:
+                number = after[1]
         if number:
             item["agenda_item"] = number
             if _evidence_key(block) in excerpt:
@@ -603,7 +613,7 @@ def _validate_briefing(raw: Dict[str, Any], source: str) -> Tuple[Dict[str, Any]
         elif "[PAGE " not in source:
             item["source_page"] = None
         if springs:
-            _springs_citation(item, blocks)
+            _springs_citation(item, blocks, source)
         fields = [item["headline"], item["action"], item["why_it_matters"], *item["key_facts"]]
         generated_claims = " ".join(fields)
         if springs and (
@@ -785,6 +795,8 @@ def _deterministic_why(category: str) -> str:
 
 
 def _deterministic_agenda_item(text: str) -> Optional[str]:
+    if re.match(r"^A (?:resolution|contract|public hearing|proposed|request)\b", text, re.I):
+        return None
     match = re.match(r"^((?:[A-Z]\d+|\d+(?:[A-Z]?\.[A-Z])?|[a-z])\.?)\s+", text, re.I)
     return match.group(1).rstrip(".") if match else None
 
@@ -801,6 +813,18 @@ def _action_paragraphs(source: str) -> List[str]:
         if blocks:
             return blocks
     if _springs_agenda(source):
+        if text.startswith("City Council\nCity of Colorado Springs") or text.startswith(
+            "City Council Work Session\nCity of Colorado Springs"
+        ):
+            # In the older export item numbers often follow the presenter and
+            # attachments. Quote only a contiguous description from this page.
+            return re.findall(
+                r"(?im)^(?:\d{1,2}[A-Z]?\.[A-Z]\.?\s*\n)?"
+                r"(?:(?:an? )?(?:resolution|ordinance|public hearing|agreement|contract)\b|"
+                r"City Council Town Hall for Public Comment\b)[^\n]*"
+                r"(?:\n(?![ \t]*(?:Presenters?\b|Attachments?:|Page \d+|\d+\.))[^\n]+){0,18}"
+                r"(?=\n[ \t]*Presenters?[ \t]*:?[ \t]*$)", text,
+            )
         blocks = re.findall(
             r"(?ms)^\d{1,2}[A-Z]?\.[A-Z]\.?[ \t]*\n"
             r"(?:(?!^\d{1,2}[A-Z]?\.[A-Z]\.?\s|^Page \d+ of \d+).)+?"
@@ -1079,10 +1103,8 @@ def summarize_meeting(meeting: Dict[str, Any], cache_dir: Optional[Path] = None)
         except (OSError, KeyError, ValueError, TypeError):
             _log("Ignoring unreadable briefing cache entry")
 
-    # Newly recovered CivicClerk records must not create a paid model request.
-    backup = meeting.get("city") in {"Pueblo", "Salida"} and (
-        used_kind == "mytown-agenda" or meeting.get("schedule_from_archive")
-    )
+    # Recovery uses validated cache entries or local extraction only.
+    backup = used_kind == "mytown-agenda" or bool(meeting.get("schedule_from_archive"))
     models = [] if backup else _configured_models()
     briefing, model, method, attempts, warnings, issue = _generate(source, models)
     if briefing:

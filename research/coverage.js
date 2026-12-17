@@ -22,6 +22,7 @@ function stageNote(m) {
   if (key==='unconfirmed') return 'This date could not be rechecked. Confirm it with the jurisdiction before attending.';
   if (key==='canceled') return 'The jurisdiction marked this meeting canceled.';
   if (key==='draft') return 'This agenda is a draft. Items may change.';
+  if (m.cityNotice) return 'The city posted this date. Check Legistar for the agenda and any changes.';
   if (m.agendaUnavailable) return 'MeetingWatch could not retrieve the agenda. Check the official source.';
   if (key==='calendar') return 'Only a calendar listing is available here. Check the official source for an agenda.';
   if (!m.agendaItems.length) return 'An agenda is linked. Searchable text is unavailable.';
@@ -43,8 +44,15 @@ function calendarWarning(ids) {
     const check=areas[id].calendarCheck;
     const held=meetings.filter(m=>m.upcoming && m.area===id && agendaStage(m)==='unconfirmed');
     if (!held.length && !['partial','error','not-run'].includes(check)) continue;
-    const reason=check==='error'?'Calendar check failed.':check==='not-run'?'Calendar not checked.':'Schedule may be incomplete.';
-    const common=held.length && held.every(m=>m.source===held[0].source) && link('Official calendar',held[0].source);
+    let reason=check==='error'?'Calendar check failed.':check==='not-run'?'Calendar not checked.':'Schedule may be incomplete.';
+    let common=held.length && held.every(m=>m.source===held[0].source) && link('Official calendar',held[0].source);
+    const checks=areas[id].scheduleChecks;
+    if (id==='co-city-colorado-springs' && checks && checks.expanded===null) {
+      reason=checks.events===null?'Legistar unavailable.':'Full Legistar calendar unavailable.';
+      if (checks.city===0 && checks.mytown===0) reason+=' No matching council dates found on the city calendar or MyTown.';
+      common=link('City calendar','https://coloradosprings.gov/calendar')+' · '+
+        link('Legistar','https://coloradosprings.legistar.com/Calendar.aspx');
+    }
     const count=held.length?'<a href="?period=upcoming&amp;area='+encodeURIComponent(id)+'&amp;stage=unconfirmed">'+
       plural(held.length,'unconfirmed date')+icon('arrow')+'</a>':'';
     warnings.push('<div><span><strong>'+esc(areaName(id))+'</strong> · '+reason+' '+

@@ -23,6 +23,14 @@ def _table(coverage: dict) -> str:
             f"{item.get('retained_count', 0)} | {item.get('archive_count', 0)} | "
             f"{item.get('consecutive_incomplete_runs', 0)} |"
         )
+    checks = coverage.get("sources", {}).get("Colorado Springs", {}).get("schedule_checks", {})
+    if checks:
+        lines.extend(["", "Colorado Springs council listings by source (before matching)", ""])
+        for key, label in (("events", "Legistar API"), ("expanded", "Full Legistar calendar"),
+                           ("city", "City public notices"), ("mytown", "MyTown")):
+            if key in checks:
+                value = checks[key] if checks[key] is not None else "unavailable"
+                lines.append(f"- {label} · {value}")
     return "\n".join(lines)
 
 

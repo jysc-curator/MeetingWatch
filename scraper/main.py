@@ -154,6 +154,7 @@ def _build_source_coverage(
         incomplete = status.get("status") in {"partial", "error"}
         prior_runs = prior.get("consecutive_incomplete_runs", int(prior.get("scrape_status") == "error"))
         sources[city] = {
+            **({"schedule_checks": status["schedule_checks"]} if "schedule_checks" in status else {}),
             "scrape_status": status.get("status", "not-run"),
             "consecutive_incomplete_runs": prior_runs + 1 if incomplete else 0,
             "last_complete_utc": checked_at if status.get("status") == "ok" else prior.get("last_complete_utc"),
@@ -391,12 +392,12 @@ def run():
             if city in HOSTS:
                 discovered = scraper(city, previous_active, existing_history, now_mt().date(), status, checks)
             else:
-                discovered = scraper(coverage=status) if scraper is parse_legistar else scraper()
+                discovered = scraper(coverage=status, previous=previous_active) if scraper is parse_legistar else scraper()
             meetings.extend(discovered)
             scrape_status[city] = {**status, "discovered": len(discovered)}
         except Exception as exc:
             print(f"{label} error:", exc)
-            scrape_status[city] = {"status": "error", "discovered": 0}
+            scrape_status[city] = {**status, "status": "error", "discovered": 0}
 
     checked_mt = now_mt()
     generated_at_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -437,12 +438,12 @@ def run():
     history_combined = existing_history + expired_from_previous + expired_from_new
     history_deduped = _dedupe_keep_latest(history_combined)
     history_kept = _apply_retention(history_deduped, cutoff_date, today_mt)
-    if scrape_status["Colorado Springs"]["status"] != "ok":
-        from .springs_archive import recover_recent
-        try:
-            recover_recent(history_kept, today_mt)
-        except Exception as exc:
-            print(f"Colorado Springs history recovery unavailable ({type(exc).__name__})")
+    # A successful calendar sweep does not guarantee older PDFs are readable.
+    from .springs_archive import recover_recent
+    try:
+        recover_recent(history_kept, today_mt, days=RETENTION_DAYS)
+    except Exception as exc:
+        print(f"Colorado Springs history recovery unavailable ({type(exc).__name__})")
     # A later document outage must not erase an already checked archived card.
     _attach_previous_verified_editorial(history_kept, history_kept)
     history_kept.sort(key=lambda m: (str(m.get("date") or ""), str(m.get("city") or ""), str(m.get("meeting_type") or "")), reverse=True)

@@ -330,6 +330,8 @@ def export(db, today):
                     (m["version"],)) if r[0]))
                 if (meta.get("evidence") or {}).get("source_kind") == "mytown-agenda":
                     rec["archived"] = True
+                    if m["city"] == "Colorado Springs" and meta.get("start_time_local"):
+                        rec["time"] = meta["start_time_local"]
                 regions.add_topics(rec, meta)
         if m["status"] == "Scheduled" and rec["minutes"]:
             doc = db.execute("""SELECT document,text_sha256 FROM minutes WHERE meeting_key=? AND

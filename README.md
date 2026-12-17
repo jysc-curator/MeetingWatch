@@ -143,11 +143,11 @@ Expected outputs include:
 
 ## Colorado Springs schedule recovery
 
-The Legistar events API and expanded city calendar run independently. When the expanded calendar fails, MeetingWatch also checks the Colorado Springs listing and public API from [MyTown](https://mytown.theboringparts.com/city/coloradosprings/). Previously published dates remain visible with a warning until the schedule can be rechecked. A partial refresh cannot establish that a meeting was removed.
+The Legistar events API and expanded calendar run independently. A partial calendar triggers separate checks of [city public notices](https://coloradosprings.gov/calendar) and the city listing and public API from [MyTown](https://mytown.theboringparts.com/city/coloradosprings/). An official notice needs a dated council meeting or work session, an exact local start time, the city department and a city event link. A recurring schedule, a staff event or a missing listing cannot confirm or cancel a date. Keep conflicting times unconfirmed until they can be resolved. Only a full Legistar sweep can clear the source outage.
 
-The city's PDF has priority. If it is inaccessible, the reader can use the raw agenda from [Jacob Greene's MyTown open dataset](https://huggingface.co/datasets/jazzypajamas/mytown-local-gov-meetings) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The reader checks the city, body, date, time, official PDF link and numbered pages. It reads selected Parquet columns through bounded HTTP range requests and caches matched text by dataset revision and meeting ID. The same checks apply to unavailable agenda cards from the preceding 14 days. The site identifies archived documents and links to their sources.
+The city's PDF has priority. For inaccessible agendas, MeetingWatch checks the raw text in [Jacob Greene's MyTown open dataset](https://huggingface.co/datasets/jazzypajamas/mytown-local-gov-meetings) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The lookup follows up to six pages and checks the city, body, date, time, official PDF link and numbered pages. Older printed agendas must also end with adjournment and repeat the meeting identity on continuation pages. The job reads selected Parquet columns through bounded HTTP range requests and caches matched text by dataset revision and meeting ID. The compressed agenda column limit is 420 MB per batch, or 550 MB for a backlog of seven or more records. Recovery covers the 60-day card history and preserves the original agenda links. Archived text uses revalidated cache entries or local extraction. The site identifies archived documents and links to their sources.
 
-The Actions schedule report counts retained listings and consecutive incomplete runs. A second consecutive incomplete refresh creates a persistent outage error annotation while unaffected jurisdictions continue publishing. A successful expanded calendar resets the count.
+The Actions schedule report counts retained listings and consecutive incomplete runs. In the Colorado Springs `schedule_checks` report, zero means the source returned no matching listings, null means unavailable and omitted checks were unnecessary. A second consecutive incomplete refresh creates a persistent outage error annotation while unaffected jurisdictions continue publishing. A successful expanded calendar resets the count.
 
 ## Pueblo and Salida
 
@@ -341,6 +341,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-springs-reliability-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-springs-reliability-20261217) preserves the previous calendar and coverage release. To restore it, revert the Colorado Springs recovery commit on public main and include `[no-paid-ai]` in the deployment commit message. Leave the archive branch, published feeds and browser watchlists intact. The next successful deployment refreshes Research.
 
 The [pre-research-coverage-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-coverage-20261217) preserves the featured headlines release. Revert the coverage release, rerun the tests and browser checks and deploy with `[no-paid-ai]`. Keep the archive and browser data. The previous reader opens a general meeting list for coverage links and ignores the status filter. Status watches use a separate `meetingwatch.research.agendaStatus.v1` key so older readers leave them untouched.
 

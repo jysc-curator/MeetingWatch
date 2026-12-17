@@ -80,7 +80,7 @@ function title(m) {
 function when(m) {
   const zone=areas[m.area].zone;
   const suffix=zone==='America/Denver'?'MT':zone==='America/Chicago'?'CT':'local';
-  return stamp(m.date)+(m.upcoming && m.time?' · '+m.time+' '+suffix:'');
+  return stamp(m.date)+((m.upcoming || m.archived) && m.time?' · '+m.time+' '+suffix:'');
 }
 function discoveryText(text,t) {
   const value=t?plain([text,t.agenda_item,t.headline,t.action,t.why_it_matters].join(' ')):plain(text);

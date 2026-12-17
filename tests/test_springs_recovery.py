@@ -5,6 +5,7 @@ import pytest
 
 from scraper import coloradosprings_legistar as cs
 from scraper import springs_archive as archive
+from scraper import springs_notices as notices
 from scraper import summarize
 from scraper.main import _build_source_coverage, _preserve_upcoming_on_scrape_errors
 from scripts.build_site import _static_card
@@ -32,6 +33,11 @@ City of Colorado Springs City Council"""
 
 def fail(*args, **kwargs):
     raise RuntimeError("403")
+
+
+@pytest.fixture(autouse=True)
+def offline_city_calendar(monkeypatch):
+    monkeypatch.setattr(notices, "_get", fail)
 
 
 def test_api_denial_allows_independent_expanded_calendar(monkeypatch):
@@ -86,6 +92,54 @@ def test_live_cancellation_beats_archive(monkeypatch):
     assert cs.parse_legistar() == [dict(ROW, status="Canceled", agenda_url=None)]
 
 
+def test_explicit_paged_city_notices_never_turn_an_outage_into_complete_coverage(monkeypatch):
+    from types import SimpleNamespace
+    from datetime import datetime
+
+    monkeypatch.setattr(cs, "datetime", type("Clock", (datetime,), {"now": lambda tz: datetime(2026, 12, 15)}))
+    monkeypatch.setattr(cs, "_api_meetings", fail)
+    monkeypatch.setattr(cs, "_parse_calendar_fallback", fail)
+    monkeypatch.setattr(archive, "archived_meetings", lambda *a: [])
+    def event(name, day="January 11, 2027", path="/node/154586", tag="City Council and Legislative Services"):
+        return f"""<div class="row"><div class="event-tags"><li>{tag}</li></div>
+            <div class="event-title"><a href="{path}">{name}</a></div>
+            <div class="event-dates">{day} 9:00am - 12:00pm</div></div>"""
+
+    html = [event("City Council Staff Planning Lunch", "December 22, 2026") +
+            '<a rel="next" href="https://example.org">Next</a>',
+            event("City Council Work Session") +
+            event("Canceled - City Council Regular Meeting", "January 12, 2027") +
+            event("City Council Regular Meeting", "January 26, 2027", path="https://example.org") +
+            event("City Council Regular Meeting", "February 9, 2027", tag="Other") +
+            event("City Council Regular Meeting", "February 23") +
+            event("City Council Regular Meeting", "June 8, 2027")]
+    pages = dict(zip([notices.CALENDAR, notices.CALENDAR+"?page=1"], html))
+    monkeypatch.setattr(notices, "_get", lambda url: SimpleNamespace(url=url, content="<main>"+pages[url]+"</main>"))
+    state = {}
+    rows = cs.parse_legistar(coverage=state)
+    assert state == {"status": "partial", "schedule_checks": {
+        "events": None, "expanded": None, "city": 2, "mytown": 0}}
+    assert [(m["date"], m["status"]) for m in rows] == [("2027-01-11", "Scheduled"), ("2027-01-12", "Canceled")]
+    assert rows[0]["meeting_type"] == "City Council Work Session" and rows[0]["source"] == cs.CALENDAR_URL
+    assert "City notice" in _static_card(dict(rows[0], agenda_briefing_status="not-published"))
+    assert "not yet published" not in _static_card(dict(rows[0], agenda_briefing_status="not-published"))
+    prior = [dict(rows[0], status="Canceled"), dict(rows[1], start_time_local="2:00 PM")]
+    with pytest.raises(RuntimeError):
+        cs.parse_legistar(previous=prior, coverage=state)
+    assert state["status"] == "error" and state["schedule_checks"]["city"] == 2
+
+
+def test_empty_backup_is_distinct_from_unavailable_and_cannot_restore_canceled_meeting(monkeypatch):
+    monkeypatch.setattr(cs, "_api_meetings", fail)
+    monkeypatch.setattr(cs, "_parse_calendar_fallback", fail)
+    monkeypatch.setattr(archive, "archived_meetings", lambda *a: [ROW])
+    monkeypatch.setattr(notices, "notices", lambda *a: [])
+    state = {}
+    with pytest.raises(RuntimeError):
+        cs.parse_legistar(coverage=state, previous=[dict(ROW, status="Canceled")])
+    assert state["schedule_checks"]["city"] == 0 and state["schedule_checks"]["expanded"] is None
+
+
 @pytest.mark.parametrize("url,valid", [
     (PDF, True), (PDF.replace("16_", "17_"), False),
     (PDF.replace("City_Council", "Planning"), False),
@@ -136,6 +190,103 @@ def test_parquet_selects_only_matching_raw_agenda(monkeypatch):
                              "minutes_text": ["other"] * 3}), buf, row_group_size=1)
     monkeypatch.setattr(archive, "_Ranges", lambda *a: io.BytesIO(buf.getvalue()))
     assert list(archive._records("a" * 40, len(buf.getvalue()), {42})) == [(42, TEXT)]
+
+
+OCTOBER = """City Council Work Session
+City of Colorado Springs
+Special Meeting Agenda - Final
+City Hall
+Accessibility criteria.
+Council Chambers
+5:30 PM
+Monday, October 26, 2026
+City Council Town Hall for Public Comment on the Mayor's proposed 2027 City Budget
+ Presenter:
+Finance Officer
+2.A.
+Budget.pdf
+Page 1
+City of Colorado Springs
+Printed on 10/20/2026
+
+October 26, 2026
+City Council Work Session
+Special Meeting Agenda -
+Final
+3. Adjourn
+Page 2
+City of Colorado Springs
+Printed on 10/20/2026"""
+OCT_PDF = archive.PDF_PREFIX + "2026/10/2861_A_City_Council_Work_Session_26-10-26_Special_Meeting_Agenda.pdf"
+OCT_ROW = dict(ROW, date="2026-10-26", start_time_local="5:30 PM", meeting_type="City Council Work Session",
+               agenda_url=OCT_PDF, agenda_briefing_status="source-unavailable")
+
+
+def test_archive_lookup_checks_later_pages_and_keeps_original_links(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    official = "https://coloradosprings.legistar.com/View.ashx?M=A&ID=1&GUID=" + "A"*36
+    history = [dict(OCT_ROW, start_time_local="9:00 AM"), dict(OCT_ROW, agenda_url=official)]
+    def get(url, params=None):
+        if url == archive.CITY:
+            return SimpleNamespace(content=f"""<div class="mtg" id="m42">
+                <div class="small muted">Mon Oct 26, 2026 · 5:30 PM</div>
+                <h3>City Council Work Session</h3><a href="{OCT_PDF}">Agenda</a></div>""")
+        if url == archive.LOOKUP:
+            entry = dict(date=OCT_ROW["date"], body="City Council Work Session", agenda_url=OCT_PDF)
+            page = params.get("cursor")
+            assert page in (None, "10")
+            return SimpleNamespace(json=lambda: dict(city="Colorado Springs", state="CO", period="recent",
+                generated=TODAY.isoformat(), next_cursor="10", results=[entry] if page else []))
+        return SimpleNamespace(json=lambda: dict(sha="b"*40, siblings=[dict(rfilename=archive.TABLE, size=99)]))
+    monkeypatch.setattr(archive, "_get", get)
+    monkeypatch.setattr(archive, "CACHE", tmp_path)
+    monkeypatch.setattr(archive, "_records", lambda *args: [(42, OCTOBER)])
+    archive.recover_recent(history, TODAY)
+    assert "archive_url" not in history[0]
+    assert history[1]["agenda_url"] == official and history[1]["archive_agenda_url"] == OCT_PDF
+    monkeypatch.setattr(summarize, "_fetch_pdf_url", lambda url: (None, "403"))
+    monkeypatch.setattr(summarize, "_configured_models", lambda: pytest.fail("unexpected inference"))
+    result = summarize.summarize_meeting(history[1], tmp_path)
+    assert result.ok and result.method == "archive-extraction"
+    assert result.briefing["items"][0]["evidence"].endswith("2027 City Budget")
+
+
+@pytest.mark.parametrize("bad", [
+    OCTOBER.replace("Page 2", "Page 3"), OCTOBER.split("Page 2")[0], OCTOBER.split("\n\n")[0],
+    OCTOBER.replace("5:30 PM", "9:00 AM"), OCTOBER.replace("City Council Work Session", "City Council"),
+    OCTOBER.replace("\nOctober 26,", "\nOctober 27,"), OCTOBER.replace("Final", "Draft"),
+])
+def test_older_agenda_must_have_matching_identity_and_complete_pages(bad):
+    assert not archive._document(dict(OCT_ROW), bad)
+
+
+def test_older_resolution_uses_printed_item_after_presenter_not_the_article_a():
+    doc = OCTOBER.replace("City Council Town Hall for Public Comment on", "A Resolution approving").replace(
+        "2.A.\nBudget.pdf", "2.B.\n26-123\nBudget.pdf")
+    source = archive._document(dict(OCT_ROW), doc)
+    briefing, _ = summarize._deterministic_briefing(source)
+    assert briefing["items"][0]["agenda_item"] == "2.B"
+    assert "Finance Officer" not in briefing["items"][0]["evidence"]
+    changed, _ = summarize._deterministic_briefing(source.replace("26-123", "Other text"))
+    assert changed["items"][0]["agenda_item"] is None
+
+
+def test_numbered_archive_checks_body_and_total_on_continuation_pages():
+    text = """COLORADO SPRINGS
+CITY COUNCIL
+Special Meeting Agenda - Final
+Wednesday, December 16, 2026 | 3:00 PM
+Council Chambers
+Page 1 of 2
+City Council
+Special Meeting Agenda - Final
+December 16, 2026
+3.
+Adjourn
+Page 2 of 2"""
+    assert archive._document(dict(ROW), text)
+    assert not archive._document(dict(ROW), text.replace("Page 2 of 2", "Page 2 of 3"))
+    assert not archive._document(dict(ROW), text.replace("City Council", "City Council Work Session"))
 
 
 def test_reader_rejects_whole_file_response(monkeypatch):

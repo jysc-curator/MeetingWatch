@@ -312,15 +312,23 @@ def _calendar_html_pages(today_date, end_date) -> List[str]:
                 for body in CALENDAR_BODIES:
                     # Telerik attaches its RadComboBox handlers after DOMContentLoaded;
                     # wait for network idle so clicking the arrow opens the live menu.
-                    response = page.goto(CALENDAR_URL, wait_until="networkidle", timeout=45_000)
+                    try:
+                        response = page.goto(CALENDAR_URL, wait_until="networkidle", timeout=45_000)
+                    except Exception as exc:
+                        _LOG.warning("Calendar navigation failed (%s)", type(exc).__name__)
+                        return pages
                     if response and not response.ok:
-                        raise RuntimeError(f"Calendar returned HTTP {response.status}")
-                    _select_legistar_filter(page, control="lstYears", value=str(year))
-                    _select_legistar_filter(page, control="lstBodies", value=body)
-                    page.locator("#ctl00_ContentPlaceHolder1_gridCalendar_ctl00").wait_for(
-                        state="attached", timeout=30_000
-                    )
-                    pages.append(page.content())
+                        _LOG.warning("Calendar returned HTTP %s", response.status)
+                        return pages
+                    try:
+                        _select_legistar_filter(page, control="lstYears", value=str(year))
+                        _select_legistar_filter(page, control="lstBodies", value=body)
+                        page.locator("#ctl00_ContentPlaceHolder1_gridCalendar_ctl00").wait_for(
+                            state="attached", timeout=30_000
+                        )
+                        pages.append(page.content())
+                    except Exception as exc:
+                        _LOG.warning("Missing calendar filter %s %s (%s)", year, body, type(exc).__name__)
         finally:
             browser.close()
     return pages
@@ -393,7 +401,8 @@ def _parse_calendar_fallback(today_date, end_date=None, *, html_pages=None, cove
         try:
             html_pages = _calendar_html_pages(today_date, end_date)
             if coverage is not None:
-                coverage["expanded"] = bool(html_pages)
+                expected = (end_date.year - today_date.year + 1) * len(CALENDAR_BODIES)
+                coverage["expanded"] = len(html_pages) == expected
         except Exception as exc:
             _LOG.warning("Expanded Calendar.aspx sweep failed: %s", exc)
             html_pages = []
@@ -554,17 +563,21 @@ def _api_meetings(today, in_120) -> List[Dict]:
     return meetings
 
 
-def parse_legistar(*, coverage=None) -> List[Dict]:
+def parse_legistar(*, coverage=None, previous=()) -> List[Dict]:
     """Try sources independently. Only a successful expanded calendar covers future dates."""
     from .springs_archive import archived_meetings
+    from . import springs_notices
 
     today = datetime.now(MT).date()
     end = today + timedelta(days=SCHEDULE_HORIZON_DAYS)
     state = {}
+    checks = {}
     meetings = []
     try:
         meetings = _api_meetings(today, end)
+        checks["events"] = len(meetings)
     except Exception as exc:
+        checks["events"] = None
         _LOG.warning("Legistar events unavailable: %s", exc)
     try:
         calendar = _parse_calendar_fallback(today, end, coverage=state)
@@ -574,6 +587,7 @@ def parse_legistar(*, coverage=None) -> List[Dict]:
         calendar = []
 
     complete = bool(calendar and state.get("expanded"))
+    checks["expanded"] = len(calendar) if complete else None
     if not complete:
         try:
             # Do not let an archive replace a live record or reinstate a cancellation.
@@ -581,13 +595,26 @@ def parse_legistar(*, coverage=None) -> List[Dict]:
                 return m["date"], m["meeting_type"], m["start_time_local"]
 
             seen = {identity(m) for m in meetings}
-            meetings.extend(m for m in archived_meetings(today, end) if identity(m) not in seen)
+            seen.update(identity(m) for m in previous if m.get("city") == "Colorado Springs"
+                        and m.get("status") == "Canceled")
+            archive = archived_meetings(today, end)
+            checks["mytown"] = len(archive)
+            meetings.extend(m for m in archive if identity(m) not in seen)
         except Exception as exc:
+            checks["mytown"] = None
             _LOG.warning("MyTown lookup unavailable (%s)", type(exc).__name__)
+        try:
+            notices = springs_notices.notices(today, end)
+            springs_notices.supplement(meetings, previous, notices, CALENDAR_URL)
+            checks["city"] = len(notices)
+        except Exception as exc:
+            checks["city"] = None
+            _LOG.warning("City public notices unavailable (%s)", type(exc).__name__)
+    if coverage is not None:
+        coverage["schedule_checks"] = checks
+        coverage["status"] = "ok" if complete else ("partial" if meetings else "error")
     if not meetings:
         raise RuntimeError("No Colorado Springs council records could be refreshed")
-    if coverage is not None:
-        coverage["status"] = "ok" if complete else "partial"
 
     merged = _merge_duplicate_meetings(meetings)
     return sorted(merged, key=lambda x: (x.get("date") or "", x.get("start_time_local") or ""))

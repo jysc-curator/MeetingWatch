@@ -670,6 +670,23 @@ test('a featured city passage keeps its documents, timeline, search and original
   }
 });
 
+test('Springs distinguishes missing listings from inaccessible calendars and separates archived sessions',()=>{
+  const e=setup();
+  const id='co-city-colorado-springs';
+  vm.runInContext(`areas={'co-city-colorado-springs':{city:'Colorado Springs',state:'CO',kind:'city',
+    zone:'America/Denver',calendarCheck:'error',scheduleChecks:{expanded:null,events:null,city:0,mytown:0}}};
+    meetings=[{area:'co-city-colorado-springs',upcoming:true,unconfirmed:true}];`,e);
+  const warning=e.calendarWarning([id]);
+  assert.match(warning,/Legistar unavailable/);
+  assert.match(warning,/No matching council dates/);
+  assert.match(warning,/coloradosprings.gov\/calendar/);
+  assert.match(warning,/1 unconfirmed date/);
+  vm.runInContext('areas["co-city-colorado-springs"].scheduleChecks.city=null',e);
+  assert.doesNotMatch(e.calendarWarning([id]),/No matching/);
+  assert.match(e.when({area:id,date:'2026-10-26',time:'5:30 PM',archived:true}),/5:30 PM MT/);
+  assert.match(e.stageNote({cityNotice:true,status:'Scheduled'}),/Check Legistar/);
+});
+
 test('readiness groups count each date once and never promote a retained agenda or a cancellation',()=>{
   const e=setup();
   const ready={upcoming:true,status:'Scheduled',agenda:'https://example.org/a.pdf',agendaItems:[]};

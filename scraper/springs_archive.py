@@ -131,7 +131,9 @@ def _records(revision, size, wanted):
         return group, {key: i for i, key in enumerate(ids) if key in wanted}
 
     remaining = set(wanted)
-    budget = 420_000_000
+    # The 60-day backlog spans five compressed groups. Keep the smaller cap
+    # for routine checks. Unread groups are retried on later refreshes.
+    budget = 550_000_000 if len(wanted) >= 7 else 420_000_000
     reader = pq.ParquetFile(_Ranges(revision, size), metadata=meta)
     with ThreadPoolExecutor(max_workers=4) as pool:
         for last in range(meta.num_row_groups, 0, -8):
@@ -149,17 +151,65 @@ def _records(revision, size, wanted):
                     return
 
 
+def _earlier_agenda(text, body, kind, date, time):
+    """Validate the older printed-page and transitional numbered-page agendas."""
+    label = kind + r" Meeting Agenda -\s*(Final|Closed)"
+    old = text.startswith(body + "\nCity of Colorado Springs\n")
+    if old:
+        cover = re.match(re.escape(body) + r"\nCity of Colorado Springs\n" + label +
+                         r"\s*\nCity Hall\n.{1,600}?criteria\.\s*\n([^\n]+(?:\n[^\n]+){0,2}?)\n" +
+                         time + r"\n" + date + r"[ \t]*\n", text, re.I | re.S)
+        footer = r"(?m)^Page (\d+)[ \t]*\nCity of Colorado Springs\n(?:Printed on|Published On) [\d/]+[ \t]*$"
+    else:
+        cover = re.match(r"COLORADO SPRINGS\nCITY COUNCIL\n" + label + r"\n" + date +
+                         r" \| " + time + r"\n([^\n]+)\n", text, re.I)
+        footer = r"(?m)^Page (\d+) of \d+[ \t]*$"
+    if not cover or (cover[1].lower() == "closed" and kind != "WORK SESSION"):
+        return None
+    footers = list(re.finditer(footer, text))
+    if not footers or len(footers) != len(re.findall(r"(?m)^Page \d+", text)):
+        return None
+    # Printed pages omit the total. Require a terminal numbered adjournment
+    # and the same date, body and agenda title on every continuation page.
+    if not re.search(r"(?m)^\d+\.?\s+Adjourn\s*\Z", text[:footers[-1].start()]):
+        return None
+    short_date = date.split(", ", 1)[1]
+    heading = re.escape(body) + r"\s+" + kind + r" Meeting Agenda -\s*" + cover[1]
+    header = short_date + r"\s+" + heading if old else heading + r"\s+" + short_date
+    for i, f in enumerate(footers, 1):
+        if f[1] != str(i) or (not old and f[0].strip() != f"Page {i} of {len(footers)}"):
+            return None
+        tail = text[f.end():].lstrip()
+        if i < len(footers):
+            if not re.match(header + r"\s", tail, re.I):
+                return None
+        elif tail:
+            return None
+    return " ".join(cover[2].split())
+
+
 def _document(meeting, text):
-    """Check both city cover formats, meeting identity and consecutive page footers."""
+    """Check the city's cover formats, meeting identity and consecutive page footers."""
     if not text or len(text) > 90000:
         return None
     header = text[:4200]
     dt = datetime.strptime(meeting["date"], "%Y-%m-%d")
     date = dt.strftime("%A, %B %d, %Y").replace(" 0", " 0?")
     is_work = meeting["meeting_type"] == "City Council Work Session"
-    is_special = "_Special_" in meeting["agenda_url"]
+    is_special = "_Special_" in (meeting.get("archive_agenda_url") or meeting["agenda_url"])
     kind = "WORK SESSION" if is_work else "SPECIAL" if is_special else "REGULAR"
     time = re.escape(meeting["start_time_local"])
+    if re.search(r"\bcancell?ed\b", header[:180], re.I):
+        return None
+    if re.search(r"(?im)^(?:work session|special|regular) meeting agenda -", header[:180]):
+        body = "City Council Work Session" if is_work else "City Council"
+        location = _earlier_agenda(text, body, "SPECIAL" if is_special else kind, date, time)
+        if not location:
+            return None
+        meeting["location"] = location
+        if is_special:
+            meeting["title"] = "Special " + body + ("" if is_work else " Meeting")
+        return "[SOURCE TEXT]\n" + text.strip()
     cover = re.match(r"COLORADO SPRINGS\s+CITY COUNCIL\s+" + date.upper()
                      + r" \| " + time + r"\s*\n([^\n]+)", header)
     if cover:
@@ -171,8 +221,6 @@ def _document(meeting, text):
             return None
         if kind not in header[:100].upper() or not re.search(r"\bFinal\b", header[:160]):
             return None
-    if re.search(r"\bcancell?ed\b", header[:180], re.I):
-        return None
     pages = re.findall(r"(?m)^Page (\d+) of (\d+)\s*$", text)
     if not pages or pages != [(str(i), str(len(pages))) for i in range(1, len(pages) + 1)]:
         return None
@@ -218,9 +266,33 @@ def archived_text(meeting):
     return _document(meeting, path.read_text(encoding="utf-8")) if path.exists() else None
 
 
+def _lookup(today, end, *, start=None):
+    """The lookup API pages include other boards and only ten rows at a time."""
+    params = {"period": "recent" if start else "upcoming", "limit": 10, "country": "US"}
+    html = _get(CITY).content
+    unique, conflicts = {}, set()
+    for page in range(6):
+        data = _get(LOOKUP, params=dict(params)).json()
+        for row in _listings(data, html, today, end, start=start):
+            slot = _slot(row)
+            if slot in unique and unique[slot] != row:
+                conflicts.add(slot)
+            unique[slot] = row
+        cursor = data.get("next_cursor")
+        if str(cursor) != str((page + 1) * 10):
+            break
+        params["cursor"] = cursor
+    return [row for key, row in unique.items() if key not in conflicts]
+
+
+def _slot(m):
+    return m["date"], m["start_time_local"], m["meeting_type"]
+
+
 def archived_meetings(today, end):
-    data = _get(LOOKUP, params={"period": "upcoming", "limit": 10, "country": "US"}).json()
-    meetings = _listings(data, _get(CITY).content, today, end)
+    meetings = _lookup(today, end)
+    for meeting in meetings:
+        meeting["schedule_from_archive"] = True
     if meetings:
         try:
             _attach_documents(meetings)
@@ -229,28 +301,39 @@ def archived_meetings(today, end):
     return meetings
 
 
-def recover_recent(history, today):
+def recover_recent(history, today, *, days=60):
     """Recheck unavailable recent cards without adding dates to the historical feed."""
     from datetime import timedelta
 
-    def key(m):
-        return m["date"], m["start_time_local"], m["meeting_type"]
-
-    start = today - timedelta(days=14)
-    missing = {key(m): m for m in history if m.get("city") == "Colorado Springs"
-               and m["date"] >= start.isoformat() and m.get("status") == "Scheduled"
-               and m.get("agenda_briefing_status") == "source-unavailable"}
+    start = today - timedelta(days=days)
+    missing = {}
+    for m in history:
+        if (m.get("city") == "Colorado Springs" and start.isoformat() <= m["date"] < today.isoformat()
+                and m.get("status") == "Scheduled" and m.get("agenda_briefing_status") == "source-unavailable"):
+            slot = _slot(m)
+            missing[slot] = m if slot not in missing else None
     if not missing:
         return
-    data = _get(LOOKUP, params={"period": "recent", "limit": 10, "country": "US"}).json()
-    rows = _listings(data, _get(CITY).content, today, today - timedelta(days=1), start=start)
-    matches = [row for row in rows if key(row) in missing]
+    rows = _lookup(today, today - timedelta(days=1), start=start)
+    matches = []
+    for row in rows:
+        original = missing.get(_slot(row))
+        if not original or original.get("source") != row["source"]:
+            continue
+        url = original.get("agenda_url") or ""
+        if url != row["agenda_url"] and not re.fullmatch(
+            r"https://coloradosprings\.legistar\.com/View\.ashx\?M=A&ID=\d+&GUID=[0-9a-fA-F-]{36}", url
+        ):
+            continue
+        if original.get("archive_agenda_url", row["agenda_url"]) == row["agenda_url"]:
+            matches.append(row)
     if matches:
         _attach_documents(matches)
     for row in matches:
         if row.get("archive_revision"):
-            original = missing[key(row)]
+            original = missing[_slot(row)]
+            original["archive_agenda_url"] = row["agenda_url"]
             for field in ("archive_url", "archive_pdf_url", "archive_revision", "title",
-                          "location", "timing_note", "agenda_url"):
+                          "location", "timing_note"):
                 if field in row:
                     original[field] = row[field]
