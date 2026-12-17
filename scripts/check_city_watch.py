@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 
 from . import city_watch as city
 from .rental_guide import ISSUE, REVIEWED_SUMMARY
+from .check_reviewer_access import sign_in
 from .research_workbench import workbench
 
 
@@ -64,7 +65,7 @@ def exercise(folder, screenshots=None):
                     for page in (desk, reader):
                         page.on("pageerror", lambda e: errors.append(str(e)))
                         page.set_default_timeout(15000)
-                    desk.goto(base + "studio?issue=" + ISSUE + "&view=review")
+                    sign_in(desk, base + "studio?issue=" + ISSUE + "&view=review")
                     reader.goto(base + "?issue=" + ISSUE)
                     desk.locator(".current-guide.ready").wait_for()
                     reader.locator(".intro").get_by_text(REVIEWED_SUMMARY, exact=True).wait_for()

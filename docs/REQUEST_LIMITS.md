@@ -6,7 +6,7 @@ The local workbench assembles drafts from existing material. It has no model cli
 
 ## Check the queue
 
-Open the [saved reviewer](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-28&view=review) and select **Trial controls → Request limits**. On desktop there is also a link below the issue list. The meter shows today's preparation attempts. **Refresh counts** updates the open panel after activity in another tab.
+Open the [saved reviewer](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-28&view=review), [sign in](REVIEWER_ACCESS.md) and select **Trial controls → Request limits**. On desktop there is also a link below the issue list. The meter shows today's preparation attempts. **Refresh counts** updates the open panel after activity in another tab.
 
 The [reader](http://127.0.0.1:8770/?issue=co-city-salida%2Fordinance-2026-28) sees the guide or its status. If the queue is paused, the page explains why. Approved answers stay available while their evidence matches. Status checks and page views do not use the allowance.
 

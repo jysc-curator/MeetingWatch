@@ -8,7 +8,7 @@ The [September meeting](https://salidaco.portal.civicclerk.com/event/643/overvie
 
 ## Automatic city checks
 
-Open the [saved reviewer](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) and look under **Source review → City records · Salida**. The panel shows the last attempt, the last match with the original guide and the next check in your browser’s time zone. The [reader](http://127.0.0.1:8770/?issue=co-city-salida%2Fordinance-2026-22) sees when the city records were checked and which answers are on hold.
+Open the [saved reviewer](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-22&view=review), [sign in](REVIEWER_ACCESS.md) and look under **Source review → City records · Salida**. The panel shows the last attempt, the last match with the original guide and the next check in your browser’s time zone. The [reader](http://127.0.0.1:8770/?issue=co-city-salida%2Fordinance-2026-22) sees when the city records were checked and which answers are on hold. Signing out leaves automatic checks running.
 
 **First live check** · December 16, 2026 at 5:30 p.m. Central. The [August 4](https://salidaco.portal.civicclerk.com/event/642/overview/files) and [September 1](https://salidaco.portal.civicclerk.com/event/643/overview/files) council meetings listed all six expected IDs. The SHA-256 hash of every PDF matched its reviewed copy. The seven responses totaled 21,611,646 bytes, about 20.6 MiB. No draft preparation, AI calls, hosting changes or publication occurred.
 
@@ -95,4 +95,4 @@ python -m scripts.check_source_watch data/cache/salida-snapshot
 
 ## Next decision
 
-An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. The [replacement review trial](REPLACEMENT_REVIEW.md) demonstrates citation updates, a fictional change in outcome, dated history and rollback. Before extending access beyond the trusted local operator, test who can view drafts, approve changes and restore editions.
+An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. The [replacement review trial](REPLACEMENT_REVIEW.md) demonstrates citation updates, a fictional change in outcome, dated history and rollback. The next private check will look for later meetings and let the reviewer assess whether a supplement changes an answer.

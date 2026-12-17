@@ -6,6 +6,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
+from .check_reviewer_access import sign_in
 from .research_workbench import ZONING, workbench
 from .rental_guide import ISSUE, REVIEWED_RESIDENCY, REVIEWED_SUMMARY
 
@@ -47,7 +48,7 @@ def check(browser, base, width, screenshots=None):
     def state(page, name):
         page.locator(".hero .status." + name).wait_for()
 
-    desk.goto(base + "/studio")
+    sign_in(desk, base + "/studio")
     reader.goto(base + "/")
     state(reader, "unrequested")
     assert reader.is_hidden("#tools")

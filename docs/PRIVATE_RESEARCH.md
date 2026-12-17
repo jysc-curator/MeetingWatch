@@ -8,6 +8,8 @@ Use the [private library](LOCAL_LIBRARY.md) on port 8770 to keep approvals acros
 
 On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20trial.cmd) in the project’s scripts folder. Alternatively, run `python -m scripts.research_workbench --open` from the repository root with the project environment and Node available. The [studio](http://127.0.0.1:8765/studio) and [reader view](http://127.0.0.1:8765/) share one temporary database. The links only work on the computer running the trial. The existing [Research preview](https://jysc-curator.github.io/MeetingWatch/research/) is still the link to share with a friend.
 
+The reader opens directly. To [sign in to the studio](REVIEWER_ACCESS.md), open [Reviewer code.cmd](../scripts/Reviewer%20code.cmd) in the same folder. Type **8765** for the disposable trial or press Enter for saved research. Enter the code in the studio within five minutes.
+
 ### A two-minute walkthrough
 
 1. In the studio, start on **Zoning at 505 Oak Street**. The trial simulates a revision to the 2023 staff report that omits the home and lot counts. The original source has not changed. The reader can still open four unaffected answers.
@@ -19,7 +21,7 @@ On Windows, double-click [Open research trial.cmd](../scripts/Open%20research%20
 
 **Reset entire trial** starts over for all tabs and preserves the [request limits](REQUEST_LIMITS.md) and attempts used. **Stop trial** closes the server and discards the temporary session. Followed issue IDs remain in this browser’s local storage until unfollowed. This list is independent of the public watchlist. The server keeps no reader profiles or request logs. Opening an original source link takes you to the external source.
 
-**Privacy boundary** · The [server](../scripts/research_workbench.py) listens only on 127.0.0.1. The reader page receives approved sections and status. The studio simulates both roles for one trusted operator. Anyone with local access to the studio can review or reset the trial. Keep it on the local machine. Real reviewer authentication and public hosting remain open work.
+**Privacy boundary** · The [server](../scripts/research_workbench.py) listens only on 127.0.0.1. Readers receive approved sections and status. The studio requires a [separate sign-in per tab](REVIEWER_ACCESS.md) and trusts one computer account. Use **Sign out** before leaving. The studio's Reader switch keeps the reviewer signed in. Individual accounts and public hosting remain open work.
 
 **Evidence boundary** · The zoning example deliberately removes figures from a local excerpt. The check for those figures applies only to this exercise. Reviewers check the meaning of the text. The other examples use saved guide templates. Editing changes headings and ordinary paragraphs while preserving tables, diagrams, citations and vote data. The disposable trial runs offline. The saved launcher also enables a daily [check of Salida’s public records](SOURCE_CHECKS.md#automatic-city-checks). Neither uses paid generation.
 
@@ -76,4 +78,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · [Test reviewer access privately](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until access controls, real free capacity, service failure and rollback have been demonstrated.
+**Next step** · [Test later meetings and corrections privately](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.

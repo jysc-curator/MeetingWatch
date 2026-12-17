@@ -6,7 +6,7 @@ The real September 1 vote kept the residency amendment and removed the minimum-n
 
 ## Try both kinds of review
 
-Open the [local reviewer](http://127.0.0.1:8769/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) and [local reader](http://127.0.0.1:8769/?issue=co-city-salida%2Fordinance-2026-22) in separate tabs on the computer running this trial. Changes affect all tabs on this port. The public site and other trials stay independent.
+Open the [local reviewer](http://127.0.0.1:8769/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) and [local reader](http://127.0.0.1:8769/?issue=co-city-salida%2Fordinance-2026-22) in separate tabs on the computer running this trial. Use port **8769** when getting a [reviewer code](REVIEWER_ACCESS.md) for this exercise. Changes affect all tabs on this port. The public site and other trials stay independent.
 
 ### How to tell which guide is active
 

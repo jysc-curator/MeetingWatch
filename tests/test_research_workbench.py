@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 import pytest
 
 from scripts.research_workbench import Trial, ZONING, workbench
+from scripts.reviewer_access import issue_code
 
 
 @pytest.fixture
@@ -101,22 +102,24 @@ def test_loopback_reader_cannot_issue_desk_operations():
         Thread(target=server.serve_forever, daemon=True).start()
         origin = f"http://127.0.0.1:{server.server_port}"
 
-        def post(action, **headers):
-            body = json.dumps(dict(action=action, issue=ZONING, run=server.trial.run)).encode()
-            request = Request(origin + "/trial", body, {"Content-Type": "application/json", "Origin": origin, **headers})
+        def post(action, path="/trial", code=None, **headers):
+            body = json.dumps(dict(action=action, issue=ZONING, run=server.trial.run, code=code)).encode()
+            request = Request(origin + path, body, {"Content-Type": "application/json", "Origin": origin, **headers})
             with urlopen(request, timeout=4) as response:
                 return json.load(response)
 
         try:
-            with urlopen(origin, timeout=4) as page:
-                assert server.key.encode() not in page.read()
-                assert page.headers["Cache-Control"] == "no-store"
+            key = post("signIn", "/reviewer", issue_code(server.server_port))["session"]
+            for path in ("/", "/studio"):
+                with urlopen(origin + path, timeout=4) as page:
+                    assert key.encode() not in page.read()
+                    assert page.headers["Cache-Control"] == "no-store"
             assert post("view")["active"]["partial"]
             for action, headers in (("pause", {}), ("view", {"Origin": "https://example.org"}),
                                     ("view", {"Host": "example.org"}), ("view", {"X-Trial-Desk": "old"})):
                 with pytest.raises(HTTPError) as exc:
                     post(action, **headers)
                 assert exc.value.code == 403
-            assert post("pause", **{"X-Trial-Desk": server.key})["paused"]
+            assert post("pause", **{"X-Trial-Desk": key})["paused"]
         finally:
             server.shutdown()

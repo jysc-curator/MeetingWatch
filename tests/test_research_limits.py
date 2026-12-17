@@ -14,6 +14,7 @@ from scripts import research_limits as rl
 from scripts.private_research import MAX_ATTEMPTS, MAX_PENDING, LEASE_SECONDS, Store, fingerprint
 from scripts.research_library import Library
 from scripts.research_workbench import Trial, ZONING, rental, workbench
+from scripts.reviewer_access import issue_code
 from scripts.simulate_research import fixtures, together
 from test_source_watch import folder
 
@@ -272,7 +273,7 @@ def test_http_rate_limit_retry_header_privacy_and_reader_permissions():
         def send(action, issue=HOUSING, reviewer=False):
             headers = {"Content-Type": "application/json", "Origin": origin}
             if reviewer:
-                headers["X-Trial-Desk"] = server.key
+                headers["X-Trial-Desk"] = server.access.sign_in(issue_code(server.server_port))
             data = json.dumps(dict(action=action, issue=issue, run=server.trial.run)).encode()
             with urlopen(Request(origin + "/trial", data, headers), timeout=5) as response:
                 return json.load(response)

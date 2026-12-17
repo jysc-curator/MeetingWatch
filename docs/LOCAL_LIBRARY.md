@@ -7,8 +7,9 @@ Use the private library to keep approved research between sessions. The saved Wi
 ## Open the library
 
 1. On Windows, double-click [Open saved research.cmd](../scripts/Open%20saved%20research.cmd). If it is already running, open the [reviewer](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) or [reader](http://127.0.0.1:8770/?issue=co-city-salida%2Fordinance-2026-22). Look for **Private library** in the header.
-2. In Reviewer, select **Saved on this computer · Backup verified** to see the number of approved editions and last save time. **Check backup** compares the backup with the loaded approved copy and refreshes it if needed. Resolve any disk or permissions error before closing.
-3. Use **Stop workspace** to disconnect all tabs on this port. Open the same launcher again and reload any old tabs. It is safe to stop between approvals. Finish and approve edits first if you want to keep them.
+2. To [sign in as the reviewer](REVIEWER_ACCESS.md), double-click [Reviewer code.cmd](../scripts/Reviewer%20code.cmd) and press **Enter** for saved research. Enter the code in that tab within five minutes. On the recovery copy, type **8771** in the code window instead. Readers skip this step.
+3. In Reviewer, select **Saved on this computer · Backup verified** to see the number of approved editions and last save time. **Check backup** compares the backup with the loaded approved copy and refreshes it if needed. Resolve any disk or permissions error before closing.
+4. Use **Sign out** to leave the monitor running. **Stop workspace** disconnects all tabs on this port and discards drafts. Finish and approve edits first if you want to keep them. Open the same launcher again and sign in with a new code.
 
 The [temporary trial](REPLACEMENT_REVIEW.md#try-both-kinds-of-review) on port 8769 stays independent. Its practice edits and history are separate. The library starts with four reviewed guides including Salida’s short-term rental ordinance. First & D housing starts on request.
 

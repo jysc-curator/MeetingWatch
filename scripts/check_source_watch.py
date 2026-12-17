@@ -9,6 +9,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 
 from .rental_guide import ISSUE, REVIEWED_SUMMARY
+from .check_reviewer_access import sign_in
 from .research_workbench import workbench
 from .source_watch import EVENTS, Watch, digest, inspect_pdf
 
@@ -28,7 +29,7 @@ def check(browser, base, width, screenshots):
     for page in (desk, reader):
         page.set_default_timeout(12000)
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-    desk.goto(base + "/studio?issue=" + ISSUE + "&view=review")
+    sign_in(desk, base + "/studio?issue=" + ISSUE + "&view=review")
     reader.goto(base + "/?issue=" + ISSUE)
     reader.locator(".hero .available").wait_for()
     assert REVIEWED_SUMMARY in reader.inner_text("main")
@@ -104,7 +105,7 @@ def exercise(folder, screenshots=None):
                 # No UI actions or manual scans here. Wait for the server's background check.
                 page = browser.new_page()
                 page.set_default_timeout(24000)
-                page.goto(base + "/studio?issue=" + ISSUE + "&view=review")
+                sign_in(page, base + "/studio?issue=" + ISSUE + "&view=review")
                 page.locator(".hero .available").wait_for()
                 listing = copy / "643.json"
                 raw = listing.read_bytes()

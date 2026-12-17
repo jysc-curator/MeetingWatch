@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from .private_research import Store, encode, paragraphs
 from .research_library import Library, LibraryError
 from .research_limits import RequestLimit, RequestLimits
+from .reviewer_access import AccessDenied, ReviewerAccess
 from . import rental_guide as rental
 from .source_watch import Watch, MODES
 from .city_watch import CityWatch
@@ -376,12 +377,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # No request histories.
 
-    def send(self, code, content, mime="application/json", *, retry=None):
+    def send(self, code, content, mime="application/json", *, retry=None, studio=False):
         body = content if isinstance(content, bytes) else content.encode()
         self.send_response(code)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if studio:
+            # A public identifier for the local code helper. No sign-in secret in HTML.
+            self.send_header("X-Reviewer-Workspace", self.server.access.pending.parent.name)
         if retry is not None:
             self.send_header("Retry-After", str(retry))
         self.send_header("Referrer-Policy", "no-referrer")
@@ -406,9 +410,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/favicon.ico":
             return self.send(204, b"")
         if path in ("/", "/studio"):
-            key = self.server.key if path == "/studio" else ""
-            page = (ASSETS / "index.html").read_text(encoding="utf-8")
-            return self.send(200, page.replace("TRIAL_KEY", key), "text/html")
+            return self.send(200, (ASSETS / "index.html").read_bytes(), "text/html", studio=path == "/studio")
         if path in FILES:
             file, mime = FILES[path]
             return self.send(200, file.read_bytes(), mime)
@@ -428,11 +430,9 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
-        if not self.local() or self.path != "/trial" or self.headers.get_content_type() != "application/json":
+        if not self.local() or self.path not in ("/trial", "/reviewer") or self.headers.get_content_type() != "application/json":
             return self.reject_post()
         key = self.headers.get("X-Trial-Desk", "")
-        if key and not secrets.compare_digest(key.encode(), self.server.key.encode()):
-            return self.reject_post(encode({"error": "This session ended. Reload the page."}))
         try:
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 65536:
@@ -441,17 +441,29 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise TypeError
             trial = self.server.trial
-            if data.get("action") == "stop" and key and data.get("run") == trial.run:
-                self.send(200, encode({"stopped": True}))
-                self.server.shutdown()
-                return
-            if data.get("action") == "view":
-                result = trial.view(data.get("issue"), bool(key))
-            else:
-                result = trial.action(data, bool(key))
+            access = self.server.access
+            action = data.get("action")
+            # A queued request must still be authorized when it actually gets the desk.
+            with trial.lock:
+                if self.path == "/reviewer":
+                    result = access.session(action, key, data.get("code"))
+                else:
+                    if key or action not in ("view", "request"):
+                        access.require(key, active=action not in ("view", "request"))
+                    if action == "stop" and data.get("run") == trial.run:
+                        access.sessions.clear()
+                        result = {"stopped": True}
+                    elif action == "view":
+                        result = trial.view(data.get("issue"), bool(key))
+                    else:
+                        result = trial.action(data, bool(key))
             self.send(200, encode(result))
+            if result.get("stopped"):
+                self.server.shutdown()
+        except AccessDenied as exc:
+            self.send(403, encode({"error": str(exc)}))
         except PermissionError:
-            self.send(403, encode({"error": "Use the local review desk for that action."}))
+            self.send(403, encode({"error": "Reviewer access unavailable."}))
         except RequestLimit as exc:
             self.send(429, encode({"error": str(exc)}), retry=exc.seconds)
         except LibraryError as exc:
@@ -471,7 +483,7 @@ def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover
     session = Library(library, recover_from).open() if library else nullcontext()
     with session as archive, TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
         with LocalServer(("127.0.0.1", port), Handler) as server:
-            server.key = secrets.token_hex(24)
+            server.access = ReviewerAccess(folder)
             server.trial = Trial(folder, restore_rental=restore_rental, watch=watch, library=archive, live=live)
             worker = threading.Thread(target=server.trial.worker, daemon=True)
             worker.start()

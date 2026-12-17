@@ -7,6 +7,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from .check_reviewer_access import sign_in
 from .research_workbench import workbench, ZONING
 from .research_limits import REQUESTS_PER_WINDOW, WINDOW_SECONDS
 
@@ -55,7 +56,7 @@ def check(browser, server, width, screenshots):
         click(desk, "limits")
         desk.locator(".limit-meter").wait_for()
 
-    desk.goto(base + "/studio?issue=" + HOUSING + "&view=review")
+    sign_in(desk, base + "/studio?issue=" + HOUSING + "&view=review")
     reader.goto(base + "/?issue=" + HOUSING)
     desk.locator(".hero").wait_for()
     reader.locator(".hero").wait_for()

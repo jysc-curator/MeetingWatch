@@ -8,6 +8,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 
 from .rental_guide import ISSUE, REVIEWED_SUMMARY, url
+from .check_reviewer_access import sign_in
 from .research_workbench import workbench
 
 
@@ -59,7 +60,7 @@ def check(browser, base, width, screenshots):
         assert desk.locator(".current-guide.ready").count()
         assert REVIEWED_SUMMARY in reader.inner_text(".intro")
 
-    desk.goto(base + "/studio?issue=" + ISSUE + "&view=review")
+    sign_in(desk, base + "/studio?issue=" + ISSUE + "&view=review")
     reader.goto(base + "/?issue=" + ISSUE)
     reader.locator(".hero .available").wait_for()
     desk.locator(".current-guide.ready").wait_for()
@@ -132,7 +133,7 @@ def check(browser, base, width, screenshots):
         other = ctx.new_page()
         other.set_default_timeout(15000)
         other.on("pageerror", lambda exc: errors.append(str(exc)))
-        other.goto(base + "/studio?issue=" + ISSUE + "&view=review")
+        sign_in(other, base + "/studio?issue=" + ISSUE + "&view=review")
         other.get_by_role("button", name="Choose a test").click()
         other.locator('input[value=motion]').check()
         choose_test("motion")
@@ -168,7 +169,7 @@ def check_recovery(browser, folder, library, width, screenshots):
             ctx = browser.new_context(viewport={"width": width, "height": 900})
             try:
                 desk, reader = ctx.new_page(), ctx.new_page()
-                desk.goto(base + "/studio?issue=" + ISSUE + "&view=review")
+                sign_in(desk, base + "/studio?issue=" + ISSUE + "&view=review")
                 reader.goto(base + "/?issue=" + ISSUE)
                 reader.locator(".intro").get_by_text(REVIEWED_SUMMARY, exact=True).wait_for()
                 assert not reader.locator(".library, .storage button").count()

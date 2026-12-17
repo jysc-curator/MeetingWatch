@@ -240,6 +240,8 @@ Open [the private workspace](docs/PRIVATE_RESEARCH.md#try-the-reader-and-reviewe
 
 To keep approved research, use the separate [private library](docs/LOCAL_LIBRARY.md) with a saved Salida capture. [Open saved research.cmd](scripts/Open%20saved%20research.cmd) starts it on port 8770. Approvals and history are saved automatically. [Recovery](docs/LOCAL_LIBRARY.md#recover-a-backup) opens a separate copy and leaves the original intact. Drafts and private notes remain temporary.
 
+Readers can open approved guides directly. For [reviewer sign-in](docs/REVIEWER_ACCESS.md), open [Reviewer code.cmd](scripts/Reviewer%20code.cmd) on this computer. Press Enter for saved research or enter the studio port for another trial. Use the code once within five minutes. Each tab locks after 15 minutes of inactivity. Only the owner of the local workspace should use the helper.
+
 In Reviewer, choose **Trial controls → Request limits** to check [local cost protection](docs/REQUEST_LIMITS.md). All readers share the same preparation allowance. Approved guides remain readable when new work pauses. The simulation makes no model calls or changes to the public meeting-card workflow.
 
 Select **Short-term rental licenses** in the studio to read [Salida Ordinance 2026-22](docs/SALIDA_2026_22.md). The case study links to the official records and explains how to replay the request, return, corrections and approval in a separate session.

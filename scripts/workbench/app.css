@@ -37,6 +37,29 @@ nav{margin-left:auto;gap:18px}
 .switch button[aria-pressed=true]{background:white;color:var(--deep);box-shadow:0 1px 4px #18343524}
 #count{font-size:12px;background:var(--teal);color:white;min-width:20px;border-radius:12px}
 nav [data-action=settings]{padding:10px}
+.locked aside{display:none}
+.locked .layout{display:block;min-height:calc(100vh - 145px);padding:clamp(22px,7vh,84px) 0}
+.signin{margin:auto;width:min(100%,478px);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:white;box-shadow:0 8px 32px #1739330a}
+.signin .heading{margin:0;background:#f3f1e7 url(/range.svg) right bottom/cover no-repeat;padding:26px 30px 36px}
+.signin h1{font-size:34px;margin-top:7px}
+.signin .entry{padding:24px 30px}
+.signin p{margin-bottom:18px}
+.signin label{display:block;font-weight:650;font-size:14px}
+.signin input{display:block;border:1px solid #98b6ae;border-radius:7px;padding:10px 12px;width:100%;margin-top:6px;letter-spacing:2px;font:18px/1.4 Consolas,monospace}
+.signin button{width:100%;margin:14px 0 10px;padding:12px}
+.signin small{display:block;line-height:1.45}
+.signin a{display:flex;border-top:1px solid var(--line);padding:17px 20px;justify-content:center;align-items:center;gap:8px}
+.signin [role=alert]{font-size:14px;color:#923b28;margin:12px 0}
+.signin [role=alert]:empty{display:none}
+.signin [role=status]:not(:empty){margin-bottom:16px;background:var(--mist);padding:10px 14px;border-radius:7px;color:var(--deep)}
+nav [data-action=signOut]{padding:9px 10px}
+@media(max-width:520px){
+ .signin .entry,.signin .heading{padding:20px}
+ .signin .heading{background-image:linear-gradient(90deg,#f3f1e7 6%,#f3f1e7b8 54%,transparent),url(/range.svg)}
+ .signin h1{font-size:29px}
+ nav [data-action=signOut]{font-size:13px;padding:9px 6px}
+ nav [data-action=settings]{padding:8px}
+}
 .storage{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;margin:12px 0;color:var(--quiet);font-size:13px}
 .storage button{background:transparent;border:0;padding:3px 0;font-size:13px;text-align:left}
 .storage button:hover{text-decoration:underline;text-underline-offset:3px}

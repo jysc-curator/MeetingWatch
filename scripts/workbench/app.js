@@ -1,6 +1,8 @@
 'use strict';
 const $ = s => document.querySelector(s);
-const key = $('meta[name=trial-desk]').content;
+const studio = location.pathname === '/studio';
+// Each studio tab holds its own session in memory. Reader links carry no credentials.
+let key = '', lastActivity = 0;
 const esc = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon = id => '<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const day = iso => new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
@@ -9,7 +11,7 @@ const rental = 'co-city-salida/ordinance-2026-22';
 let outcomes = ['',''];
 const params = new URLSearchParams(location.search);
 let issue = params.get('issue') || zone;
-let reviewer = !!key && params.get('view') === 'review';
+let reviewer = studio && params.get('view') === 'review';
 let data, selected, followingOnly = false, sequence = 0, busy = false, polling = false, timer;
 let checked = new Set(), following = new Set();
 try { following = new Set(JSON.parse(localStorage.getItem('trial-following') || '[]')); } catch {}
@@ -41,6 +43,87 @@ function syncUrl() {
   if (reviewer) url.searchParams.set('view','review');
   else url.searchParams.delete('view');
   history.replaceState(null,'',url);
+}
+function lockDesk(message='') {
+  if (!studio || !$('#main')) return;
+  key = '';
+  sequence++;
+  data = selected = null;
+  busy = polling = followingOnly = false;
+  checked.clear();
+  outcomes = ['',''];
+  $('#modal').close();
+  $('#modal').replaceChildren();
+  delete $('#modal').dataset.startToken;
+  $('#tools').hidden = $('#notice').hidden = $('#error').hidden = true;
+  for (const selector of ['#issues','#mobile','#note','#count','#notice','#error']) $(selector).textContent='';
+  $('#mobile').disabled = false;
+  document.body.removeAttribute('aria-busy');
+  document.body.classList.add('locked');
+  document.title = 'Reviewer sign-in · MeetingWatch';
+  const instructions = location.port==='8770' ? 'Press Enter for saved research' : 'Type port '+location.port+' and press Enter';
+  $('#main').innerHTML = '<form class="signin" autocomplete="off"><div class="heading">'+
+    '<span class="eyebrow">Private workspace · '+location.port+'</span><h1>Reviewer sign-in</h1></div>'+
+    '<div class="entry"><div id="session-status" role="status"></div><p>Open <b>Reviewer code.cmd</b> in the MeetingWatch <b>scripts</b> folder on this computer. '+
+    instructions+' to get a code.</p><label for="desk-code">One-time code</label>'+
+    '<input id="desk-code" type="password" autocomplete="one-time-code" maxlength="32" required spellcheck="false" aria-describedby="access-note">'+
+    '<div id="access-note" role="alert"></div><button class="primary">Sign in '+icon('arrow')+'</button>'+
+    '<small>Use the code within 5 minutes. This tab locks after 15 minutes of inactivity or when you reload it.</small></div>'+
+    '<a href="/?issue='+encodeURIComponent(issue)+'">'+icon('book')+'Read approved guides without signing in</a></form>';
+  $('#access-note').textContent = message;
+  $('#desk-code').focus({preventScroll:true});
+}
+async function session(action, code) {
+  const headers = {'Content-Type':'application/json'};
+  if (key) headers['X-Trial-Desk'] = key;
+  const response = await fetch('/reviewer',{method:'POST',headers,signal:AbortSignal.timeout(6000),
+    keepalive:action==='signOut',body:JSON.stringify({action,code})});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Check that the updated workspace is running.');
+  return result;
+}
+document.addEventListener('submit',async event=>{
+  if (!event.target.matches('.signin')) return;
+  event.preventDefault();
+  if (!studio || key || busy) return;
+  busy = true;
+  const id = ++sequence, input = $('#desk-code');
+  $('.signin button').disabled = true;
+  try {
+    const request = session('signIn',input.value);
+    input.value = '';
+    const result = await request;
+    if (id!==sequence) return;
+    key = result.session;
+    lastActivity = Date.now();
+    busy = false;
+    document.body.classList.remove('locked');
+    choose(issue);
+  } catch (error) {
+    if (id===sequence) lockDesk(error.name==='Error' ? error.message : 'Could not reach the workspace. Reopen it and get a new code.');
+  }
+});
+async function checkAccess(action='check') {
+  if (!key) return;
+  const token = key;
+  try {
+    await session(action);
+  } catch {
+    if (token===key) lockDesk('Reviewer access ended. Get a new code to continue.');
+  }
+}
+async function signOut(all) {
+  const ending = session(all ? 'signOutAll' : 'signOut');
+  lockDesk();
+  $('#session-status').textContent = 'Signing out…';
+  const id = sequence;
+  try {
+    await ending;
+    if (all) trialTabs?.postMessage('checkAccess');
+    if (id===sequence) $('#session-status').textContent = all ? 'Signed out of all reviewer tabs.' : 'You’re signed out.';
+  } catch {
+    if (id===sequence) lockDesk('This tab is locked. Could not confirm sign-out with the workspace.');
+  }
 }
 function sidebar() {
   $('.private').textContent = data.recovered ? 'Recovery copy' : data.library ? 'Private library' : 'Private trial';
@@ -466,6 +549,8 @@ function controls() {
     '<div class="row"><b>'+(info.backup?'Backup verified':'Backup out of date')+'</b><button data-action="backup">Check backup</button></div>'+
     '<p>The backup is a second copy on this computer. Each approval updates it automatically.</p><hr>' : '';
   dialog('Trial controls',saved+'<p>Changes apply to all tabs in this workspace. Nothing is published.</p>'+
+    '<div class="row"><b>Reviewer access</b><button data-action="signOutPrompt">Sign out all tabs</button></div>'+
+    '<p>Each tab locks after 15 minutes of inactivity or 8 hours total. Save drafts before leaving. The reader link stays open.</p>'+
     (data.sources?.scenario && data.sources.scenario!=='observed'?
       '<div class="note">To finish the rental test and keep your history, close this window. In Reviewer, choose <b>End test &amp; restore original</b>.</div>':'')+
     '<h3>505 Oak staff report</h3><div class="options">'+[['original','Original report'],['revised','Revised excerpt'],['missing','Missing report']].map(
@@ -509,6 +594,7 @@ function accept(result, force) {
   if (mainChanged) render(); else sidebar();
 }
 async function load(action='view', extra={}, force=false) {
+  if (studio && !key) return;
   if (busy || (polling && !force && action==='view')) return;
   const write = action!=='view', id = ++sequence;
   busy = write || force;
@@ -527,6 +613,7 @@ async function load(action='view', extra={}, force=false) {
     }
     const result = await response.json();
     if (id!==sequence) return;
+    if (response.status===403 && key) return lockDesk('Reviewer access ended. Get a new code to continue.');
     if (response.status===429 && action==='request') {
       toast(result.error);
       setTimeout(()=>load('view',{},true),0);
@@ -541,6 +628,7 @@ async function load(action='view', extra={}, force=false) {
     if (!response.ok) throw new Error(result.error || 'Refresh to reconnect to the trial.');
     if (write) $('#modal').close();
     if (result.stopped) {
+      key = '';
       clearInterval(refreshTimer);
       document.body.innerHTML=data.library?
         '<main class="wrap"><h2>Workspace stopped</h2><p>Your approved editions are on this computer. Reopen the same library and reload this page to continue.</p></main>':
@@ -614,6 +702,11 @@ document.addEventListener('click', e=>{
   switch (action) {
     case 'reader': return choose(issue,false);
     case 'reviewer': return choose(issue,true);
+    case 'signOut': return signOut(false);
+    case 'signOutPrompt': return dialog('Sign out all reviewer tabs?',
+      '<p>This cancels unused codes and closes access to drafts and controls in every reviewer tab here. Unsaved edits will be lost. Readers can keep reading.</p>',
+      'signOutAll','Sign out all tabs');
+    case 'signOutAll': return signOut(true);
     case 'refresh': return choose(issue);
     case 'choose': return choose(id);
     case 'section': selected=id; render(); return;
@@ -706,9 +799,32 @@ document.addEventListener('change',e=>{
 if (!/^co-city-(salida\/ordinance-2026-(18|22|23|28)|pueblo\/project-26-020)$/.test(issue)) issue=zone;
 // Let background tabs update their titles too. Each tab reads its own role's view.
 const trialTabs = 'BroadcastChannel' in window ? new BroadcastChannel('meetingwatch-private-trial') : null;
-if (trialTabs) trialTabs.onmessage = () => {
+if (trialTabs) trialTabs.onmessage = event => {
+  if (event.data==='checkAccess') return checkAccess();
   if (!busy && !$('#modal')?.open && $('#main')) load();
 };
-load('view',{},true);
+if (studio) {
+  lockDesk();
+  // Polls never renew a session, even when a dialog is open. Only deliberate input counts.
+  for (const event of ['pointerdown','keydown','input','wheel']) {
+    document.addEventListener(event,e=>{
+      if (key && e.isTrusted && Date.now()-lastActivity >= 15000) {
+        lastActivity = Date.now();
+        checkAccess('activity');
+      }
+    },{passive:true});
+  }
+  setInterval(()=>{
+    if (key && (!reviewer || $('#modal').open || document.hidden || !$('#error').hidden)) checkAccess();
+  },4000);
+  window.addEventListener('pagehide',()=>{
+    if (key) session('signOut').catch(()=>{});
+    lockDesk();
+  });
+} else load('view',{},true);
 const refreshTimer=setInterval(()=>{ if (!document.hidden && !$('#modal').open && !busy) load(); },1600);
-document.addEventListener('visibilitychange',()=>{ if (!document.hidden && $('#modal') && !$('#modal').open) load(); });
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden || !$('#modal')) return;
+  if ($('#modal').open || !reviewer) checkAccess();
+  if (!$('#modal').open) load();
+});
