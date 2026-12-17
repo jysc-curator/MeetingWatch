@@ -128,6 +128,8 @@ function read() {
       record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
   if (p.get('view')==='briefing') return {mode:'briefing',q:'',period:'history'};
+  if (p.get('view')==='documents') return {mode:'documents',period:'history',q:'',
+    area:cities.includes(p.get('area'))?p.get('area'):''};
   const mode=['timeline','decisions'].includes(p.get('view'))?p.get('view'):'list';
   const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
   const state=states.includes(p.get('state'))?p.get('state'):'';
@@ -252,7 +254,7 @@ function topicList(m,entries,tokens) {
       return '<li><button data-open="'+m.id+'" data-topic="'+t.key+'">'+
         (t.agenda_item?'<span class="item-number">'+esc(t.agenda_item)+'</span>':'')+
         '<span>'+marked(t.headline,tokens)+'</span>'+icon('arrow')+'</button>'+
-        topicSummary(t,tokens)+topicPath(m,e)+'</li>';
+        topicSummary(t,tokens)+supportingPanel(m,e)+topicPath(m,e)+'</li>';
     }).join('')+'</ul></div>';
 }
 function card({m,hits,needed},tokens) {
@@ -273,7 +275,7 @@ function card({m,hits,needed},tokens) {
     const stage=timeline && needed.length && primary.type==='agenda' &&
       primary.text.match(/\b(first reading|second reading|final reading|public hearing)\b/i);
     if (stage) sample='<span class="stage">Agenda mentions '+esc(stage[0].toLowerCase())+'</span>';
-    sample+=story(m,primary,needed,timeline?490:205)+contextLink(m,primary);
+    sample+=story(m,primary,needed,timeline?490:205)+supportingPanel(m,primary)+contextLink(m,primary);
     const motion=hits.find(e=>e.type==='minutes');
     if (primary!==motion && motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
   } else {
@@ -340,13 +342,23 @@ function render() {
   const s=current, tokens=terms(s.q);
   const decisions=s.mode==='decisions' && !s.issue;
   const briefing=s.mode==='briefing';
-  $('explorer').hidden=!!s.issue || decisions || briefing;
+  const documents=s.mode==='documents';
+  $('documents-view').hidden=!documents;
+  $('explorer').hidden=!!s.issue || decisions || briefing || documents;
   $('briefing-view').hidden=!briefing;
   document.querySelector('.brief-tab').setAttribute('aria-current',briefing?'page':'false');
   $('decision-view').hidden=!decisions;
   $('issue-view').hidden=!s.issue;
   const warning=$('freshness');
   $('main-results').prepend(warning,$('alert-banner'));
+  if (documents) {
+    if ($('detail').open) $('detail').close();
+    for (const id of ['decision-view','issue-view','briefing-view']) $(id).replaceChildren();
+    renderDocuments(s.area);
+    $('documents-view').prepend(warning);
+    return;
+  }
+  $('documents-view').replaceChildren();
   if (briefing) {
     $('issue-view').replaceChildren();
     $('decision-view').replaceChildren();
@@ -412,7 +424,7 @@ function showRecord(m,tokens) {
   const matched=search(m,tokens);
   const displayed=displayEntries(m.entries);
   const selected=current.topic?displayed.find(e=>e.topic?.key===current.topic):
-    current.item && displayed.find(e=>e.item===current.item);
+    current.item && displayed.find(e=>e.item===current.item || filesFor(m,e)?.label===current.item);
   const filtered=matched && (matched.needed.length||current.member||current.issue);
   const active=selected?[selected]:filtered?displayed.filter(e=>matched.hits.includes(e.original||e) &&
     (!e.topic || matchesText(e.topic.search,matched.needed))):[];
@@ -447,7 +459,7 @@ function showRecord(m,tokens) {
         '<div class="topic-label">Agenda excerpt</div>':'')+
       marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
       (t?.page && m.agenda?'<span class="page-link">'+link('Agenda p. '+t.page,m.agenda.split('#')[0]+'#page='+t.page)+'</span>':'')+
-      '<div>'+contextLink(m,e,true)+'</div>';
+      '<div>'+contextLink(m,e,true)+'</div>'+supportingPanel(m,e,true);
     if (t && !e.issue) html+='<form class="mentions" data-area="'+esc(m.area)+'">'+
       '<label>Find mentions in '+esc(areaName(m.area))+'<input type="search" required maxlength="160" '+
       'placeholder="Keyword or phrase" value="'+esc(suggestedPhrase(e))+'"></label>'+

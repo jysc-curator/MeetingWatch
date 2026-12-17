@@ -6,16 +6,17 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>MeetingWatch Research · Public meetings</title>
-<link rel="stylesheet" href="research.css?v=46d8">
+<link rel="stylesheet" href="research.css?v=51a">
 <script defer src="explainers.js?v=454"></script>
 <script defer src="housing.js?v=452"></script>
 <script defer src="zoning.js?v=453"></script>
 <script defer src="spending.js?v=454"></script>
 <script defer src="issues.js?v=452"></script>
 <script defer src="watchlist.js?v=46d8"></script>
-<script defer src="decisions.js?v=46d8"></script>
+<script defer src="decisions.js?v=51a"></script>
+<script defer src="documents.js?v=51a"></script>
 <script defer src="briefing.js?v=46d8"></script>
-<script defer src="research.js?v=46d8"></script>
+<script defer src="research.js?v=51a"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -63,6 +64,7 @@
     </div>
     <div class="examples compare-examples"><span>Compare records</span>
       <a class="decision-example" href="?view=decisions">Pueblo council decisions <svg><use href="#arrow"/></svg></a>
+      <a class="decision-example" href="?view=documents">Supporting documents <svg><use href="#arrow"/></svg></a>
       <button id="zoning-example" data-area="co-city-salida" data-issue="ordinance-2026-18" data-guide="map" hidden>Salida zoning explained</button>
       <button id="housing-example" data-area="co-city-salida" data-issue="ordinance-2026-28" hidden>Salida housing explained</button>
       <button id="energy-example" data-area="co-city-salida" data-issue="ordinance-2026-23">Salida energy code</button>
@@ -118,6 +120,7 @@
 <main id="issue-view" hidden></main>
 <main id="decision-view" hidden></main>
 <main id="briefing-view" hidden></main>
+<main id="documents-view" hidden></main>
 <footer><div class="wrap">MeetingWatch Research · Preview <span id="asof"></span><br>Check original records before citing a decision. Selected agenda text adapted from <a href="https://mytown.theboringparts.com/">MyTown by Jacob Greene</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></footer>
 <dialog id="detail" aria-labelledby="heading">
   <div class="bar dialog-head"><b>MeetingWatch Research</b><button class="copy" id="copy-record"><svg><use href="#link"/></svg> Copy link</button><button aria-label="Close" id="close"><svg><use href="#x-icon"/></svg></button></div>

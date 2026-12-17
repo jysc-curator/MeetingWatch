@@ -46,7 +46,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "watchlist.js", "briefing.js", "issues.js", "explainers.js", "housing.js",
+        if name not in {"research.js", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
                         "zoning.js", "spending.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
@@ -117,6 +117,7 @@ def check(browser, width):
     assert page.inner_text("#count") == "1 meeting"
     assert "El Paso County, TX" in page.inner_text("article h3")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check_documents(page, payload)
     check_issues(page, payload)
     check_explanation(page, payload)
     check_housing(page, payload)
@@ -132,6 +133,32 @@ def check(browser, width):
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_documents(page, payload):
+    from datetime import datetime, timezone
+
+    m = payload["meetings"][0]
+    m["source"] = "https://www.agendasuite.org/iip/elpaso/meeting/details/17"
+    m["agenda"] = "https://www.agendasuite.org/iip/elpaso/file/getfile/10"
+    m["featured"] = [dict(key="e"*16, position=0, headline="County budget", agenda_item="7")]
+    item = dict(position=0, label="7", item=22, topic="e"*16, passage=m["agendaItems"][0],
+                files=[dict(title="Budget memo <img>", file=12, size="1 MB")])
+    m["supporting"] = dict(record=m["id"], source=m["source"], date=m["date"], agenda=m["agenda"],
+                           checkedAt=datetime.now(timezone.utc).isoformat(), items=[item])
+    page.goto(SITE)
+    page.click('.examples a[href="?view=documents"]')
+    page.wait_for_selector(".doc-meeting")
+    assert not page.locator(".doc-links img").count()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('.doc-filters a[href$="'+CO+'"]')
+    page.click(".doc-meeting h3 a")
+    page.wait_for_selector(".excerpt .doc-links")
+    assert page.locator(".excerpt .doc-links a").get_attribute("href") == m["agenda"][:-2]+"12"
+    m["agendaItems"] = ["Updated budget"]
+    page.goto(SITE+"?view=documents")
+    page.wait_for_selector(".doc-body .note")
+    assert not page.locator(".doc-links").count()
 
 
 def check_briefing(page, payload):

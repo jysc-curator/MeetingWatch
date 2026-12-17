@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal,URL});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','briefing','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','documents','briefing','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -599,4 +599,44 @@ test('agenda searches and decision watches share a single result only while the 
   assert.equal(groups.decisions[0].names.size,1);
   assert.match(groups.context[0].path,/&item=R1$/);
   assert.doesNotMatch(e.briefText(groups.context[0]),/Approved|11323/);
+});
+
+test('packet links belong to a single current city passage and a numeric page',()=>{
+  const e=setup(), warning={hidden:true};
+  e.document={getElementById:()=>warning};
+  const passage='9. Housing proposal';
+  const m={id:'a'.repeat(16),area:salida,status:'Scheduled',date:'2026-12-15',
+    source:'https://salidaco.portal.civicclerk.com/event/659/overview/files',
+    agenda:'https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1485,plainText=false)',
+    agendaItems:[passage],entries:[{type:'agenda',text:passage}]};
+  const group={position:0,label:'9',passage,files:[{page:49,title:'Map <img>'},{page:'2',title:'Bad'}]};
+  const s=m.supporting={record:m.id,date:m.date,source:m.source,agenda:m.agenda,packet:1487,
+    checkedAt:new Date().toISOString(),items:[group]};
+  const [g]=e.supportingGroups(m);
+  assert.equal(g.files.length,1);
+  assert.equal(g.files[0].url,m.agenda.replace('1485','1487')+'#page=49');
+  assert.match(e.supportingPanel(m,m.entries[0],true),/Map &lt;img&gt;/);
+  for (const patch of [{record:'other'},{packet:'javascript:'},{date:'2026-12-16'},{items:[group,group]},
+    {agenda:'different'},{checkedAt:new Date(Date.now()-49*3600000).toISOString()}]) {
+    assert.equal(e.supportingGroups({...m,supporting:{...s,...patch}}).length,0);
+  }
+  assert.equal(e.supportingGroups({...m,agendaItems:['9. Revised']}).length,0);
+  warning.hidden=false;
+  assert.equal(e.supportingGroups(m).length,0);
+});
+
+test('county links cannot migrate to a shared headline or a different state',()=>{
+  const e=setup();
+  e.document={getElementById:()=>({hidden:true})};
+  const passage='7. Zoning request', topic={key:'b'.repeat(16)};
+  const m={id:'a'.repeat(16),area:'co-county-el-paso-county',status:'Scheduled',date:'2026-12-10',
+    source:'https://www.agendasuite.org/iip/elpaso/meeting/details/2713',
+    agenda:'https://www.agendasuite.org/iip/elpaso/file/getfile/10',
+    agendaItems:[passage],entries:[{type:'agenda',text:passage,topics:[topic]}]};
+  m.supporting={record:m.id,date:m.date,source:m.source,agenda:m.agenda,checkedAt:new Date().toISOString(),
+    items:[{position:0,label:'7',item:9842,topic:topic.key,passage,files:[{file:57341,title:'Memo'}]}]};
+  assert.equal(e.supportingGroups(m)[0].files[0].url,'https://www.agendasuite.org/iip/elpaso/file/getfile/57341');
+  assert.equal(e.supportingGroups({...m,area:'tx-county-el-paso-county'}).length,0);
+  topic.shared=true;
+  assert.equal(e.supportingGroups(m).length,0);
 });

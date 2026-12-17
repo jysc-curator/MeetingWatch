@@ -264,6 +264,12 @@ Try the [Colorado Springs airport item](https://jysc-curator.github.io/MeetingWa
 
 The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the evidence for sharing. When topics share a passage, Research distinguishes them by item and headline. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice. Where the historical index has its own document extracts, those take precedence.
 
+### Supporting documents
+
+In [Research](https://jysc-curator.github.io/MeetingWatch/research/), choose [Supporting documents](https://jysc-curator.github.io/MeetingWatch/research/?view=documents). Filter by jurisdiction and open a file or select the headline for agenda context. City links open a full PDF. Use the packet page shown if your viewer opens on the first page.
+
+The [coverage notes](docs/SUPPORTING_DOCUMENTS.md) describe automatic county discovery, selected city packet pages, the Colorado Springs gap and when a link is withheld. These documents describe proposals. Use the separate minutes and vote records to verify an outcome.
+
 ### Pueblo council decisions
 
 Open [November 23 agenda item R11](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=R11) to see the proposal for hangar leases at 430 and 449 Skyway Street. **View decision and votes** opens Ordinance 11323 and its roll call. **View agenda item R11** returns to the original proposal. To share another proposal, open its numbered item link and choose **Copy link**. A meeting awaiting minutes offers a link to follow decisions for that date. An item with no verified outcome may still have been decided.
@@ -313,6 +319,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-supporting-documents-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-supporting-documents-20261217) preserves the previous preview. Revert the supporting document release, run the tests and browser checks and redeploy with `[no-paid-ai]`. Keep the archive and browser storage. The previous preview ignores `supporting` and the `research_packets` check times. It opens search for `?view=documents`.
 
 The [pre-pueblo-outcomes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-pueblo-outcomes-20261217) preserves the newsroom briefing. Revert the agenda link release, run the tests and browser checks, and redeploy with `[no-paid-ai]`. Keep the archive database, original documents and saved watches. The previous preview ignores `proposal` and opens item links at the full meeting. The next archive refresh rebuilds any approval cache with a different policy version.
 

@@ -1,0 +1,26 @@
+# Phase 5.1 · Supporting document discovery
+
+On December 17, 2026, the first [Research sample](https://jysc-curator.github.io/MeetingWatch/research/?view=documents) connected 12 agenda items across five meetings to 10 county PDF links and 18 page links inside three city packets. These are 28 destinations. Some share a file. A proposal, memo or draft ordinance does not establish what passed.
+
+## What a reporter can open
+
+| Place | Official source and check | Coverage |
+| --- | --- | --- |
+| El Paso County | The [December 10 agenda](https://www.agendasuite.org/iip/elpaso/meeting/details/2713) lists [item 7](https://www.agendasuite.org/iip/elpaso/agendaitem/details/9842) and [item 8](https://www.agendasuite.org/iip/elpaso/agendaitem/details/9843). The two [memo](https://www.agendasuite.org/iip/elpaso/file/getfile/57341) [links](https://www.agendasuite.org/iip/elpaso/file/getfile/57340) returned identical copies of the P-26-011 and P-26-012 packet. Each item keeps its own link. | Automatic discovery for matching featured topics. The first sample had six item summaries and four attachment links across December 10 and 15. |
+| Pueblo | [November 23, R11](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=R11) links to the [background paper on packet page 437](https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=7464,plainText=false)#page=437), a schedule, two lease templates and their proposed edits. The packet has 653 pages. | Six reviewed page links for one proposal. The same links appear alongside the matched decision. |
+| Salida | [December 15, item 9](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=bdadd20ba7406a12&item=9) links to the [action form and map on page 49](https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=1487,plainText=false)#page=49), proposed ordinance on page 53 and legal description on page 56. The packet has 247 pages. | Twelve reviewed page links across five items from the December 14 work session and December 15 council meeting. |
+| Colorado Springs | Access to the official calendar, meeting details, PDF and event items with attachments returned HTTP 403 during discovery. The available agenda text did not verify a file for a specific item. | Unknown availability. Retain existing [agenda context](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5&topic=9bfae1479242165e). Revisit when an official item and file can both be checked. |
+
+From the open [county proposal](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=0b777a496186e8a3&topic=30d3a8dc98301a04), the previous route took three selections through the official meeting, agenda item and PDF. The memo link now takes one. From the Research home page, select **Supporting documents** and then the file. These counts measure navigation only. PDF downloads and reporting time vary.
+
+## Why older links were missing
+
+[Issue 4](https://github.com/jysc-curator/MeetingWatch/issues/4) describes earlier support. The [previous CivicClerk integration](https://github.com/jysc-curator/MeetingWatch/commit/6f16fdf5) supplied card attachments. The [briefing renderer](https://github.com/jysc-curator/MeetingWatch/commit/4ebfc3c5) stopped displaying that field. The [current city scraper](../scraper/civic.py) collects agendas and minutes. The county's [earlier table scan](../scraper/epc_agendasuite.py) misses attachment rows on separate item pages. None of the 98 cards in the initial snapshot had the old field. Research checks the official sources independently of card generation.
+
+## Limits and recovery
+
+- The existing [archive refresh](../.github/workflows/archive.yml) runs [discovery](../scripts/supporting_documents.py). There is no new subscription, paid inference, scheduled job, file hosting or daily review assignment.
+- The county check considers up to five upcoming or recent board meetings with featured topics, looking back 45 days. It checks up to six items and six files per item, with a shared 100-second budget for starting work. The meeting date, board, agenda, section, number, passage, item page and return link must agree. Only official file IDs returning PDF headers qualify. This verifies the source association. It cannot guarantee the publisher supplied the right exhibit.
+- The city pilot uses reviewed page numbers from packet bookmarks and the documents themselves. It checks the original passage, official event and current listing on each run. A successful packet checksum is reused for up to 24 hours. A failed listing or changed file removes the links. The three full packets total about 59 MB per normal daily byte check. New city packets need separate page verification before inclusion.
+- [Research](../research/documents.js) suppresses links on the backup index, after 48 hours without a successful check, or when the matching passage is ambiguous or changed. A missing link says nothing about whether a file exists. Check the official meeting listing. A packet link can download the entire file even with a page fragment.
+- Run the offline tests and browser checks before expanding. The [rollback instructions](../README.md#research-rollback) preserve meetings, votes and saved watches.

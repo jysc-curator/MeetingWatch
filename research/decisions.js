@@ -194,6 +194,7 @@ function decisionDialog(m,d) {
     ' votes in favor and '+esc(d.no)+' against.</p>'+namedVotes(m,d)+'<h3>Check the original documents</h3>'+
     decisionPages(m,d)+'<p class="check-date">City files checked '+stamp(m.decisionReview.checkedAt.slice(0,10))+' (UTC)</p>'+
     (puebloFile(m.decisionReview.files.Agenda)!==m.agenda?'<p>The city lists a different agenda from the original meeting card. The page links above use the city’s latest files.</p>':'')+
+    (proposal?supportingPanel(m,proposal,true):'')+
     '<p class="note">This vote establishes council approval. Check later records for changes, payments or completion.</p>'+
     '<div class="actions"><button id="watch-decision" class="primary"></button>'+
     (proposal?'<a class="decision-path back-proposal" href="'+esc(proposalUrl(m,d.item))+'">View agenda item '+esc(d.item)+icon('arrow')+'</a>':

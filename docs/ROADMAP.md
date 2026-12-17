@@ -12,9 +12,9 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
 | 4.5. Understanding local government | Four guides live · [automation evaluated](AUTOMATION_EVALUATION.md) | Understand a decision, check the debate and look up an official’s recorded votes |
 | 4.6. On-demand research and shared knowledge | Evaluation complete · [public requests deferred](ON_DEMAND_DECISION.md) | Follow [Pueblo outcomes](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=R11), read existing guides and copy a [newsroom briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) |
-| 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
+| 5. MeetingWatch Pro feasibility | 5.1 in Research · [supporting documents](https://jysc-curator.github.io/MeetingWatch/research/?view=documents) | Open a county file or a specific city packet page from a matching proposal |
 
-**Next milestone** · [Phase 5 — Test newsroom value](#phase-5--meetingwatch-pro-feasibility). Trace one Southern Colorado agenda item to a published staff report or application. Count the steps from MeetingWatch, identify any missing link and decide whether a direct link would save work. Use existing public records at no added cost. Feedback is optional.
+**Next milestone** · [Phase 5.2 — From a meeting card to Research](#phase-5--meetingwatch-pro-feasibility). Give a reporter a direct route from a featured topic to its exact Research entry, including supporting files and any verified outcome. Start with a matching Southern Colorado example. Preserve the current card and source links if the match is uncertain.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -192,7 +192,9 @@ Additional private packet exercises are deferred. The [rollback check](../README
 
 This is a possible business direction. No price, launch date or paid service has been approved.
 
-- [ ] **Trace a supporting document.** Use [earlier attachment work](https://github.com/jysc-curator/MeetingWatch/issues/4) as a starting point. Verify one official item-to-document link and record the steps to reach it. Distinguish a missing municipal document from a missing link in MeetingWatch. Keep the cards and briefing available throughout.
+- [x] **5.1 · Trace supporting documents.** [Checked all four jurisdictions](SUPPORTING_DOCUMENTS.md). The [Research directory](https://jysc-curator.github.io/MeetingWatch/research/?view=documents) links to El Paso County files and selected Salida and Pueblo packet pages. The county memo takes one click from the open proposal, down from three. The initial sample covered 12 agenda items in five meetings. Coverage changes as sources refresh.
+- [ ] **Colorado Springs coverage.** Recheck an official item and attachment when the city permits access. Keep the existing agenda links until a match can be verified.
+- [ ] **5.2 · Connect a featured card to Research.** Check the meeting, topic and exact agenda text. Verify the path to a supporting file on a phone and desktop. Keep cards usable when a match is missing or Research is unavailable.
 - [ ] Collect feedback as it arrives. Record which searches led to a story, which updates were missed and which tasks still took manual work.
 - [ ] Test interest in recurring digests, shared watchlists, cross-device access and professional reports. Compare time saved with the cost of delivery and support.
 - [ ] Evaluate priority requests, cross-jurisdiction comparisons and private impact assessments. Keep personal context separate from reusable public explanations.

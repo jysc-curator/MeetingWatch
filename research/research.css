@@ -602,3 +602,42 @@ th:first-child,td:first-child{text-align:left}
  .brief-tools{padding:12px;gap:8px}
  .brief-tools button{font-size:13px}
 }
+
+/* Supporting documents */
+#documents-view .hero .topic-label{color:var(--teal);margin-bottom:9px}
+#documents-view .hero p{max-width:min(615px,68%)}
+.doc-filters,.doc-shortcut,.doc-panel .bar a,.doc-date a,.doc-body>.bar a{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.doc-filters{flex-wrap:wrap;gap:8px}
+.doc-filters a{background:white;border:1px solid #b9c9c0;padding:6px 14px;border-radius:24px}
+.doc-filters [aria-current]{background:var(--teal);color:white;border-color:var(--teal)}
+.doc-body{max-width:1030px;padding:26px 0 42px}
+.doc-body>.bar{margin-bottom:16px;flex-wrap:wrap}
+.doc-meeting{border-top:1px solid #cbd7d1;padding:25px 0 12px;display:grid;grid-template-columns:225px minmax(0,1fr);gap:32px}
+.doc-date time{color:var(--quiet);font-weight:600}
+.doc-date h2{font:normal 27px/1.16 Georgia,serif;letter-spacing:-.6px;margin:5px 0 13px}
+.doc-meeting .topic-label{color:var(--teal)}
+.doc-meeting h3 a{color:var(--ink)}
+.doc-meeting h3 svg{color:var(--teal);margin-left:6px}
+.doc-shortcut{width:fit-content;margin:9px 0}
+.doc-panel{margin:15px 0 10px;background:#fafbf8;border:1px solid var(--line);border-radius:8px;padding:14px 17px}
+.doc-panel .bar{flex-wrap:wrap}
+.doc-panel small,.doc-links small{color:var(--quiet);font-size:13px;font-weight:400}
+.doc-links{margin-top:12px}
+.doc-links a{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:10px 0;border-top:1px solid var(--line);font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.doc-links svg:last-child{width:14px;color:var(--quiet)}
+.doc-links a:last-child{padding-bottom:5px}
+@media(max-width:760px){
+ .doc-meeting{grid-template-columns:minmax(0,1fr);gap:14px;padding:20px 0 9px}
+ .doc-date{display:grid;grid-template-columns:auto auto;align-items:center}
+ .doc-date a{justify-self:end}
+ .doc-date h2{grid-area:2/1/3/3;font-size:24px;margin-bottom:0}
+ #documents-view .hero p{max-width:100%}
+}
+@media(max-width:520px){
+ .doc-meeting article,.doc-panel{padding:13px}
+ .doc-meeting h3{font-size:18px}
+ .doc-filters a{font-size:13px;padding:5px 10px}
+ .doc-links a{grid-template-columns:auto minmax(0,1fr) auto;gap:1px 8px;font-size:14px}
+ .doc-links small{grid-column:2}
+ .doc-links svg:last-child{grid-area:1/3/3/4}
+}

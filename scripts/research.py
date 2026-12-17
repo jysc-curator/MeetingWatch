@@ -15,7 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
-from scripts import pueblo_decisions, regions, rollcalls
+from scripts import pueblo_decisions, regions, rollcalls, supporting_documents
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -301,6 +301,7 @@ def main():
         if args.regions:
             pueblo_decisions.attach(result)
             pueblo_decisions.refresh(db, result, now)
+            supporting_documents.attach(db, result, now)
         rollcalls.attach(result)
         print("Upcoming", len(result["upcoming"]), "roll call profiles", len(result["people"]))
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
