@@ -129,6 +129,83 @@ def check(browser, width):
     print(width, "px preview checks passed")
 
 
+def check_decision_watches(page, payload, meeting, decision, ids):
+    """A correction can move an approval outside an official's saved No votes."""
+    page.select_option("#decision-date", meeting["date"])
+    page.check("#split-votes")
+    page.fill("#decision-query", "Ice Arena")
+    page.click("#watch-decisions")
+    assert "Example 6 voted No" in page.input_value("#watch-name")
+    assert "only the selected meeting date" in page.inner_text("#save-form")
+    page.fill("#watch-name", "Arena <img src=x>")
+    page.click("#save-form button")
+    assert not page.locator(".watch img").count()
+    assert "Airport coverage" in page.inner_text("#content")
+    assert page.locator(".watch").count() == 2 and page.is_hidden("#unread")
+    page.click("#close")
+    page.reload()
+    page.wait_for_selector("#watch-decisions.watching")
+    page.click("#watch-decisions")
+    assert "already saved" in page.inner_text("#content")
+    page.click(".watch:first-of-type [data-view]")
+    assert page.input_value("#decision-query") == "Ice Arena" and page.is_checked("#split-votes")
+    assert page.input_value("#decision-date") == meeting["date"]
+    assert page.input_value("#decision-member") == ids[-1] and page.input_value("#decision-choice") == "No"
+    page.click("#watchlist")
+    if page.get_attribute("#desktop", "data-on") != "true":
+        page.click("#desktop")  # The mock permission resets on every navigation.
+    start = page.evaluate("window.notifications")
+
+    def refresh(tick, count):
+        payload["indexedAt"] = f"2027-01-18T03:{tick:02}:00Z"
+        page.click("#check-now")
+        page.wait_for_selector("#check-now:enabled")
+        assert page.locator("[data-decision-notice]").count() == count
+
+    refresh(1, 0)
+    meeting["votes"][ids[-1]] = [[0, "Yes"]]
+    refresh(2, 0)  # Profile conflict with the named roll call.
+    meeting["votes"][ids[4]] = [[0, "No"]]
+    decision["rollCall"].update(yes=ids[:4]+ids[-1:], no=ids[4:6])
+    refresh(3, 1)
+    assert "No → Yes" in page.inner_text("[data-decision-notice]")
+    assert "No longer matches" in page.inner_text("[data-decision-notice]")
+    refresh(4, 1)
+    assert page.evaluate("window.notifications") == start + 1
+    page.click("[data-decision-notice]")
+    page.wait_for_selector(".ballot")
+    assert "decision=11203" in page.url and "Example 6" in page.locator(".ballot-row").first.inner_text()
+    assert page.is_hidden("#unread")
+    page.click("#watch-decision")
+    assert "only this measure" in page.inner_text("#save-form")
+    page.fill("#watch-name", "One ordinance")
+    page.click("#save-form button")
+    assert page.locator(".watch").count() == 3
+    page.click("section.watch:first-of-type [data-view]")
+    page.wait_for_selector("#watch-decision.watching")
+    assert "decision=11203" in page.url and "member=" not in page.url and "split=" not in page.url
+    page.click("#watch-decision")
+    page.click("section.watch:first-of-type [data-remove]")
+    page.click("#close")
+    page.click("#watchlist")
+    page.click("section.watch:first-of-type [data-view]")
+    assert not page.locator(".decision-card").count()
+    page.click("#watchlist")
+    page.click("section.watch:first-of-type [data-pause]")
+    decision["rollCall"].update(yes=ids[:5], no=ids[5:])
+    meeting["votes"][ids[4]] = [[0, "Yes"]]
+    meeting["votes"][ids[-1]] = [[0, "No"]]
+    refresh(5, 0)
+    page.click("section.watch:first-of-type [data-pause]")
+    refresh(6, 0)
+    page.click("section.watch:first-of-type [data-remove]")
+    assert page.locator(".watch").count() == 1 and "Airport coverage" in page.inner_text(".watch")
+    assert page.evaluate("localStorage.getItem('meetingwatch.research.decisions.v1')") is None
+    page.click("#close")
+    page.goto(SITE+"?view=decisions&member="+ids[-1]+"&choice=No")
+    page.wait_for_selector(".decision-person")
+
+
 def check_decisions(page, payload):
     from datetime import datetime, timezone
     from scraper.civic import file_url
@@ -183,6 +260,7 @@ def check_decisions(page, payload):
     page.wait_for_selector(".decision-person")
     assert "choice=No" in page.url and page.input_value("#decision-member") == ids[-1]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check_decision_watches(page, payload, meeting, decision, ids)
     page.click(".decision-person a")
     page.wait_for_selector("#profile .decision-path")
     page.click('[data-choice="No"]')
@@ -216,15 +294,27 @@ def check_decisions(page, payload):
     page.goto(SITE+"?view=decisions")
     page.wait_for_selector(".decision-status")
     assert "Awaiting published minutes" in page.inner_text(".decision-status") and cards.count() == 33
+    page.select_option("#decision-date", recent["date"])
+    page.click("#watch-decisions")
+    page.click("#save-form button")
+    assert not page.locator("[data-decision-notice]").count()
+    page.click("#close")
     checked = datetime.now(timezone.utc).isoformat()
     recent.update(minutes=file_url("Pueblo", 9003), decisionStatus="verified", decisionReview=dict(
         automatic=True, checkedAt=checked, listedAt=checked, event=1801, day=recent["date"],
         record=recent["id"], archiveAgenda=recent["agenda"], files=dict(Agenda=9002, Minutes=9003),
         decisions=[dict(item="R1", number=11400, measure="Ordinance", title="Test lease",
                         summary="Terms <img src=x>", yes=6, no=1, agendaPages=[3], minutesPages=[6])]))
-    page.reload()
+    payload["indexedAt"] = "2027-01-18T04:00:00Z"
+    page.goto(SITE+"?view=decisions")
     page.wait_for_selector('[data-decision="11400"]')
     assert cards.count() == 34 and "Test lease" in cards.first.inner_text()
+    page.click("#decision-results #alert-banner button")
+    assert "New match" in page.inner_text("[data-decision-notice]")
+    assert "11400" in page.inner_text("[data-decision-notice]")
+    page.click("[data-seen]")
+    page.click("section.watch:first-of-type [data-remove]")
+    page.click("#close")
     assert "fileId=9002" in cards.first.locator("a").first.get_attribute("href")
     assert not cards.first.locator("img").count()
     page.select_option("#decision-date", recent["date"])

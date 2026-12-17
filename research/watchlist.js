@@ -3,14 +3,18 @@
 const watchKey='meetingwatch.research.watches.v1';
 // Older previews must never interpret an exact-reference watch as a city-wide search.
 const issueWatchKey='meetingwatch.research.issues.v1';
+// Keep decision scopes out of releases that only understand meeting searches.
+const decisionWatchKey='meetingwatch.research.decisions.v1';
 let watches=[], watchError='', checking=false, lastCheck=0;
 function readWatches() {
   try {
     const searches=JSON.parse(localStorage.getItem(watchKey)||'[]');
     const issues=JSON.parse(localStorage.getItem(issueWatchKey)||'[]');
-    if (!Array.isArray(searches) || !Array.isArray(issues) ||
-        !issues.every(w=>w?.scope?.issue && w.saved)) throw Error();
-    const list=[...issues,...searches];
+    const decisions=JSON.parse(localStorage.getItem(decisionWatchKey)||'[]');
+    if (!Array.isArray(searches) || !Array.isArray(issues) || !Array.isArray(decisions) ||
+        !issues.every(w=>w?.scope?.issue && w.saved) ||
+        !decisions.every(w=>w?.scope?.mode==='decisions' && !w.scope.issue)) throw Error();
+    const list=[...decisions,...issues,...searches];
     if (!Array.isArray(list) || !list.every(w=>w && typeof w.name==='string' &&
         typeof w.scope?.q==='string' && w.seen && Array.isArray(w.pending))) throw Error();
     watches=list;
@@ -24,8 +28,9 @@ function hasWatches() {
 function persist() {
   try {
     const issues=watches.filter(w=>w.scope.issue);
-    const searches=watches.filter(w=>!w.scope.issue);
-    for (const [key,list] of [[issueWatchKey,issues],[watchKey,searches]]) {
+    const decisions=watches.filter(w=>w.scope.mode==='decisions');
+    const searches=watches.filter(w=>!w.scope.issue && w.scope.mode!=='decisions');
+    for (const [key,list] of [[decisionWatchKey,decisions],[issueWatchKey,issues],[watchKey,searches]]) {
       const data=JSON.stringify(list);
       if (!list.length) localStorage.removeItem(key);
       else if (localStorage.getItem(key)!==data) localStorage.setItem(key,data);
@@ -44,10 +49,19 @@ function matchScope(w) {
   return w.includeFuture?{...w.scope,period:'all'}:w.scope;
 }
 function watchTitle(s) {
+  if (s.mode==='decisions' && s.record) {
+    const row=meetings.find(m=>m.id===s.record);
+    const d=verifiedDecisions(row).find(d=>String(d.number)===s.decision);
+    return d?'Pueblo '+d.measure+' '+d.number+' · '+d.title:'Pueblo decision '+s.decision;
+  }
+  if (s.mode==='decisions') return ['Pueblo decisions',s.q,
+    s.member && (people[s.member]?.name || 'Official unavailable')+(s.choice?' voted '+s.choice:''),
+    s.split && 'Split votes',s.decisionDate && stamp(s.decisionDate)].filter(Boolean).join(' · ');
   if (s.issue) return issueName(s.issue)+' · '+areaName(s.area);
   return [s.q,people[s.member]?.name,s.choice,areaName(s.area)||s.state].filter(Boolean).join(' · ')||'All jurisdictions';
 }
 function scopeText(s) {
+  if (s.mode==='decisions') return watchTitle(s);
   return [watchTitle(s),{history:'Past',upcoming:'Today and upcoming',all:'All dates'}[s.period],
     s.from && 'From '+s.from,s.to && 'To '+s.to,s.agendas && 'Agenda text',s.minutes && 'Minutes link',
     s.motions && 'Motion excerpts'].filter(Boolean).join(' · ');
@@ -66,6 +80,7 @@ function textHash(data) {
 }
 function compareWatch(w,baseline=false) {
   if (w.version>indexedAt) return 0;
+  if (w.scope.mode==='decisions') return compareDecisionWatch(w,baseline);
   if (w.scope.issue) return compareIssueWatch(w,baseline);
   const scope=matchScope(w), tokens=terms(scope.q);
   let added=0;
@@ -84,6 +99,7 @@ function compareWatch(w,baseline=false) {
 }
 function updateBadge() {
   issueWatchStatus();
+  decisionWatchStatus();
   const total=watches.reduce((n,w)=>n+w.pending.length,0);
   $('unread').hidden=!total;
   $('unread').textContent=total||'';
@@ -104,23 +120,37 @@ function checkWatches() {
 function saveDialog() {
   readWatches();
   if (watchError) { showWatches(); return; }
-  if ($('query').value.trim()!==current.q) update({q:$('query').value.trim()});
-  const {record,page,...scope}=current;
-  if (watches.some(w=>JSON.stringify(scope)===JSON.stringify(w.scope))) {
+  const decisions=current.mode==='decisions';
+  if (!decisions && $('query').value.trim()!==current.q) update({q:$('query').value.trim()});
+  const {record,page,...searchScope}=current;
+  const scope=decisions?decisionScope(current,!!current.record):searchScope;
+  const alreadySaved=()=>watches.some(w=>JSON.stringify(scope)===JSON.stringify(w.scope));
+  if (alreadySaved()) {
     showWatches('This search is already saved.');
     return;
   }
+  if (decisions && !$('freshness').hidden) {
+    showWatches('Wait for the current archive before saving a decision watch.');
+    return;
+  }
   const future=scope.period==='history' && !scope.member && !scope.minutes && !scope.motions;
-  dialog('<h2 id="heading">Save search</h2><p>'+esc(scopeText(scope))+'</p>'+
+  const note=decisions && scope.record?'We’ll flag verified changes to this decision on your next visit or while Research is open. This watch covers only this measure at this meeting. Saved only in this browser.':
+    decisions?'Current matches start as seen. We’ll flag new verified matches and changes to decisions you follow on your next visit or while Research is open. '+
+    (scope.decisionDate?'This watch covers only the selected meeting date. ':'')+'Saved only in this browser.':
+    'You’ll see new matches and changes to matching excerpts on your next visit or while Research is open. Date and document filters still apply. Saved only in this browser.';
+  const heading=decisions?(scope.record?'Watch this decision':'Watch decisions'):'Save search';
+  dialog('<h2 id="heading">'+heading+'</h2><p>'+esc(scopeText(scope))+'</p>'+
     '<form id="save-form"><label for="watch-name">Watchlist name</label>'+
     '<input id="watch-name" maxlength="100" required value="'+esc(watchTitle(scope).slice(0,100))+'">'+
     (future?'<label><input type="checkbox" id="include-future" checked> Also alert me about upcoming meetings</label>':'')+
-    '<p class="note">You’ll see new matches and changes to matching excerpts on your next visit or while Research is open. Date and document filters still apply. Saved only in this browser.</p>'+
+    '<p class="note">'+note+'</p>'+
     '<button class="primary">'+icon('bookmark')+' Add to watchlist</button></form>');
   $('save-form').onsubmit=e=>{
     e.preventDefault();
     readWatches();
     if (watchError) { showWatches(); return; }
+    if (alreadySaved()) { showWatches('This search is already saved.'); return; }
+    if (decisions && !$('freshness').hidden) { showWatches('Wait for the current archive before saving.'); return; }
     const w={scope,name:$('watch-name').value.trim()||watchTitle(scope),includeFuture:!!$('include-future')?.checked,seen:{},pending:[]};
     compareWatch(w,true);
     watches.unshift(w);
@@ -128,7 +158,7 @@ function saveDialog() {
   };
 }
 function watchRow(w,i) {
-  const notices=w.scope.issue?issueNotices(w,i):w.pending.map(id=>{
+  const notices=w.scope.mode==='decisions'?decisionNotices(w,i):w.scope.issue?issueNotices(w,i):w.pending.map(id=>{
     const m=meetings.find(r=>r.id===id);
     if (!m) return '<p>A previous match is unavailable in this index.</p>';
     const hit=search(m,terms(w.scope.q),matchScope(w));
@@ -138,7 +168,10 @@ function watchRow(w,i) {
       (first?excerpt(first.text,hit.needed,135):esc(hit?m.status:'The record has changed since this match.'))+'</span></button>';
   }).join('');
   return '<section class="watch"><h3><button data-view="'+i+'">'+esc(w.name)+icon('arrow')+'</button></h3>'+
-    '<p>'+(w.scope.issue?'Tracking the exact reference across all dates':esc(scopeText(w.scope)))+(w.includeFuture?' · Also watching upcoming':'')+'</p>'+notices+
+    '<p>'+(w.scope.issue?'Tracking the exact reference across all dates':
+      w.scope.mode==='decisions' && w.name===scopeText(w.scope)?
+        (w.scope.record?'Watching this decision for changes':'Watching verified approvals'):esc(scopeText(w.scope)))+
+      (w.includeFuture?' · Also watching upcoming':'')+'</p>'+notices+
     '<div class="actions">'+(w.pending.length?'<button data-seen="'+i+'">Mark all seen</button>':'')+
     '<button data-pause="'+i+'">'+(w.paused?'Resume alerts':'Pause alerts')+'</button>'+
     '<button data-remove="'+i+'">Remove</button></div></section>';
@@ -155,24 +188,25 @@ function showWatches(message='') {
     '<p>Saved only in this browser. Clearing site data removes your searches. We check when you visit and every 15 minutes while Research is open. New records appear after archive updates.</p>'+
     (watchError||message?'<p class="note" role="status">'+esc(watchError||message)+'</p>':'')+
     (watches.length?'<div class="actions"><button id="check-now" '+(checking?'disabled':'')+'>'+(checking?'Checking…':'Check now')+'</button>'+desktop+'</div>'+
-      watches.map(watchRow).join(''):'<p class="note">Use Save search to follow a topic, jurisdiction or official. You can save a search even before the first match.</p>'));
+      watches.map(watchRow).join(''):'<p class="note">Use Save search to follow a topic, jurisdiction or official. On <a href="?view=decisions">Pueblo decisions</a>, choose Watch decisions to follow verified outcomes. You can save a search even before the first match.</p>'));
 }
 async function refreshWatches(manual=false) {
   if (checking || !watches.length || (!manual && Date.now()-lastCheck<60000)) return;
   checking=true;
   if (manual) showWatches();
-  const before=indexedAt, ok=await loadIndex();
+  const before=indexedAt, fresh=$('freshness').hidden, ok=await loadIndex();
   checking=false;
   lastCheck=Date.now();
-  if (ok) {
-    checkWatches();
-    if (before!==indexedAt && $('detail').open) {
+  if (ok) checkWatches();
+  if (before!==indexedAt || fresh!==$('freshness').hidden) {
+    if ($('detail').open) {
       $('detail').addEventListener('close',()=>{if (!$('detail').open) render();},{once:true});
-    }
-    if (before!==indexedAt && !$('detail').open) {
-      const draft=$('query').value;
+    } else {
+      const input=current.mode==='decisions'?'decision-query':'query';
+      const draft=$(input).value;
       render();
-      $('query').value=draft;
+      $(input).value=draft;
+      decisionWatchStatus();
     }
   }
   if ($('detail').open && $('check-now')) showWatches(ok && $('freshness')?.hidden?
@@ -200,7 +234,15 @@ function bindWatches() {
         showWatches(on?'Desktop alerts are on while this page is open.':'Desktop alerts are off.');
       } catch { showWatches('Desktop alerts are unavailable.'); }
     }
-    if ('view' in d) { reset(watches[d.view].scope); jump(); }
+    if ('view' in d) {
+      const scope=watches[d.view].scope;
+      if (scope.mode==='decisions' && scope.member && people[scope.member]?.area!=='co-city-pueblo') {
+        showWatches('This official is unavailable in the current index. Your filters are still saved.');
+        return;
+      }
+      reset(scope); jump();
+    }
+    if ('decisionNotice' in d) openDecisionNotice(watches[d.index],d.decisionNotice);
     if ('notice' in d) {
       const w=watches[d.index];
       w.pending=w.pending.filter(id=>id!==d.notice);
@@ -210,13 +252,18 @@ function bindWatches() {
     if ('review' in d) reviewIssue(watches[d.review],d.id);
     if ('seen' in d) {
       const w=watches[d.seen];
-      if (w.scope.issue) compareWatch(w,true);
+      if (w.scope.mode==='decisions') markDecisionsSeen(w);
+      else if (w.scope.issue) compareWatch(w,true);
       else w.pending=[];
       persist();
       showWatches();
     }
     if ('pause' in d) {
       const w=watches[d.pause];
+      if (w.paused && w.scope.mode==='decisions' && (!$('freshness').hidden || w.version>indexedAt)) {
+        showWatches('Wait for the current archive before resuming this watch.');
+        return;
+      }
       w.paused=!w.paused;
       if (!w.paused) compareWatch(w,true);
       persist();
@@ -231,11 +278,139 @@ function bindWatches() {
   setInterval(()=>refreshWatches(),15*60*1000);
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshWatches();});
   window.addEventListener('storage',e=>{
-    if (e.key!==watchKey && e.key!==issueWatchKey && e.key!==null) return;
+    if (e.key!==watchKey && e.key!==issueWatchKey && e.key!==decisionWatchKey && e.key!==null) return;
     readWatches();
     updateBadge();
     if ($('detail').open && $('check-now')) showWatches();
   });
+}
+
+// A decision watch uses only the filters that actually affect the decision list.
+// Never store a dialog URL, an unrelated explorer filter or a private search on a server.
+function decisionScope(s,exact=false) {
+  if (exact) return {mode:'decisions',q:'',record:s.record,decision:s.decision,decisionDate:'',split:false};
+  return {mode:'decisions',q:s.q,member:s.member,choice:s.choice,split:s.split,decisionDate:s.decisionDate};
+}
+function decisionWatchStatus() {
+  if (current?.mode!=='decisions') return;
+  for (const exact of [false,true]) {
+    const button=$(exact?'watch-decision':'watch-decisions');
+    if (!button) continue;
+    const scope=decisionScope(current,exact);
+    if (!exact) scope.q=$('decision-query').value.trim();
+    const watch=watches.find(w=>JSON.stringify(w.scope)===JSON.stringify(scope));
+    button.classList.toggle('watching',!!watch);
+    button.innerHTML=icon('bell')+(watch?(watch.paused?'Alerts paused':'Watching'):
+      exact?'Watch this decision':'Watch decisions');
+  }
+}
+function decisionRows(w) {
+  const s=w.scope, tokens=terms(s.q), rows=new Map();
+  if (!$('freshness').hidden || w.version>indexedAt) return rows;
+  for (const m of meetings) {
+    if (s.record && s.record!==m.id) continue;
+    for (const d of verifiedDecisions(m)) {
+      if (s.record && s.decision!==String(d.number)) continue;
+      // More than one measure can pass on the same page with the same tally.
+      const id=m.id+':'+d.number;
+      const vote=s.member?decisionVote(m,d,s.member):'';
+      if (s.member && !vote) continue;
+      const match=!!matchesDecisionFilters(s,m,d,tokens,vote);
+      if (!match && !w.seen[id] && !w.pending.includes(id)) continue;
+      const ballot=decisionBallot(m,d);
+      if (!ballot && w.seen[id]?.names) continue;
+      const value={
+        text:textHash(JSON.stringify([m.date,d.item,d.measure,d.title,d.summary])),
+        tally:d.yes+'–'+d.no,vote,
+        // Ignore checker timestamps, page shifts, file IDs, motion offsets and voter order.
+        names:ballot?textHash(JSON.stringify([[...ballot.yes].sort(),[...ballot.no].sort()])):''
+      };
+      rows.set(id,{id,m,d,match,value});
+    }
+  }
+  return rows;
+}
+function decisionChanges(before,row) {
+  if (!before) return [];
+  const now=row.value, changes=[];
+  if (before.tally!==now.tally) changes.push('Tally '+before.tally+' → '+now.tally);
+  if (before.vote!==now.vote) changes.push('Recorded vote '+before.vote+' → '+now.vote);
+  else if (before.names && now.names && before.names!==now.names) changes.push('Roll call changed');
+  if (before.text!==now.text) changes.push('Decision details changed');
+  if (!row.match) changes.push('No longer matches these filters');
+  return changes;
+}
+function rememberDecision(w,row) {
+  if (row.match) w.seen[row.id]=row.value;
+  else delete w.seen[row.id];
+}
+function compareDecisionWatch(w,baseline) {
+  if (!$('freshness').hidden || w.version>indexedAt) return 0;
+  const pending=new Set(w.pending);
+  // Verified approvals can temporarily disappear during a source check. Never
+  // clear the last reviewed value or manufacture a rejection from a missing row.
+  const held=new Set(w.held||[]);
+  if (baseline) {
+    for (const m of meetings) {
+      if (m.area==='co-city-pueblo' && m.session==='Council Meeting' &&
+          (m.decisionStatus==='unavailable' || (m.decisionReview || reviewedDays.includes(m.date)) &&
+          !verifiedDecisions(m).length)) held.add(m.id);
+    }
+  }
+  let added=0;
+  for (const row of decisionRows(w).values()) {
+    const {id,value}=row, before=w.seen[id];
+    if (!before && !row.match) {
+      pending.delete(id);
+    } else if (baseline || held.has(row.m.id)) {
+      if (!pending.has(id)) rememberDecision(w,row);
+    } else if (!before || decisionChanges(before,row).length) {
+      if (!pending.has(id)) { pending.add(id); added++; }
+    } else {
+      pending.delete(id);
+      // Initial enrichment or temporary loss of names alone is not a correction.
+      if (!before.names && value.names) before.names=value.names;
+    }
+  }
+  w.held=[...held].filter(id=>!verifiedDecisions(meetings.find(m=>m.id===id)).length);
+  w.pending=[...pending];
+  w.version=indexedAt;
+  return added;
+}
+function decisionNotices(w,i) {
+  if (!$('freshness').hidden || w.version>indexedAt) return '<p class="waiting">Waiting for the latest archive. Saved matches are unchanged.</p>';
+  const rows=decisionRows(w);
+  let waiting=0;
+  const html=w.pending.map(id=>{
+    const row=rows.get(id);
+    if (!row) { waiting++; return ''; }
+    const {m,d,value}=row, before=w.seen[id];
+    const detail=decisionChanges(before,row);
+    if (value.vote) detail.push(people[w.scope.member].name+' voted '+value.vote);
+    return '<button class="notice'+(before?' decision-update':'')+'" data-decision-notice="'+esc(id)+'" data-index="'+i+'">'+
+      '<strong>'+(before?'Updated decision':'New match')+' · '+stamp(m.date)+icon('arrow')+'</strong>'+
+      '<span>'+esc(d.title)+'</span><small>'+esc([d.measure+' '+d.number,'Approved '+value.tally,...detail].join(' · '))+'</small></button>';
+  }).join('');
+  return html+(waiting?'<p class="waiting">Waiting for verification of '+plural(waiting,'saved alert')+'.</p>':'');
+}
+function markDecisionsSeen(w) {
+  const rows=decisionRows(w);
+  w.pending=w.pending.filter(id=>{
+    const row=rows.get(id);
+    if (!row) return true;
+    rememberDecision(w,row);
+    return false;
+  });
+}
+function openDecisionNotice(w,id) {
+  const row=decisionRows(w).get(id);
+  if (!row || !w.pending.includes(id)) {
+    showWatches('This alert is awaiting verification.'); return;
+  }
+  rememberDecision(w,row);
+  w.pending=w.pending.filter(key=>key!==id);
+  if (persist()) reset({...w.scope,record:row.m.id,decision:String(row.d.number)});
+  else showWatches();
 }
 
 // Keep the last reviewed source passages only for explicitly followed issues.

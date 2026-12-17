@@ -302,3 +302,138 @@ test('watch baselines survive an older archive and several revisions until revie
   e.compareWatch(w,true);
   assert.equal(w.pending.length,0);
 });
+
+function decisionPilot(filters={}) {
+  const e=setup();
+  const file=vm.runInContext('puebloFile',e);
+  const date='2026-11-23', id='d'.repeat(16), event=1801;
+  const checkedAt=new Date().toISOString();
+  const d={item:'R1',measure:'Ordinance',number:11323,yes:5,no:2,title:'Airport lease',summary:'Approved terms.',
+    agendaPages:[2],minutesPages:[5]};
+  const m={area:pueblo,id,date,status:'Scheduled',session:'Council Meeting',decisionStatus:'verified',
+    source:'https://puebloco.portal.civicclerk.com/event/1801/overview/files',agenda:file(10),minutes:file(12),
+    motions:[[5,'Motion']],decisionReview:{record:id,day:date,event,automatic:true,checkedAt,listedAt:checkedAt,
+      archiveAgenda:file(10),files:{Agenda:11,Minutes:12},decisions:[d]}};
+  const fresh={hidden:true}, member=pueblo+'-test-6';
+  const keys=Array.from({length:7},(_,i)=>pueblo+'-test-'+i);
+  const ballot=(no=[5,6])=>{
+    const names=no.map(i=>keys[i]);
+    d.rollCall={motion:0,yes:keys.filter(id=>!names.includes(id)),no:names};
+    m.votes=Object.fromEntries(keys.map(id=>[id,[[0,names.includes(id)?'No':'Yes']]]));
+  };
+  ballot();
+  e.document={getElementById:()=>fresh};
+  e.meeting=m;
+  e.roster=Object.fromEntries(keys.map((id,i)=>[id,{name:'Test '+i,area:pueblo}]));
+  vm.runInContext("meetings=[meeting];people=roster;areas={'co-city-pueblo':{city:'Pueblo',kind:'city'}};indexedAt=5",e);
+  const w={scope:e.decisionScope({q:'',member:'',choice:'',split:false,decisionDate:'',...filters}),pending:[],seen:{}};
+  const check=(baseline=false)=>e.compareWatch(w,baseline);
+  return {e,w,d,m,member,fresh,ballot,check};
+}
+
+test('decision watches use one identity per measure, ignore repeated checks and keep the last reviewed tally',()=>{
+  const {e,w,m,d,check,ballot}=decisionPilot();
+  assert.equal(check(true),0);
+  d.rollCall.yes.reverse();
+  d.minutesPages.push(6);
+  m.decisionReview.checkedAt=new Date().toISOString();
+  m.decisionReview.files.Agenda=13;
+  assert.equal(check(),0);
+  const another={...d,number:11324,item:'R2',rollCall:null};
+  m.decisionReview.decisions.unshift(another);
+  d.yes=6;d.no=1;ballot([6]);
+  assert.equal(check(),2);
+  assert.equal(check(),0);
+  d.yes=7;d.no=0;ballot([]);
+  assert.equal(check(),0);
+  assert.match(e.decisionNotices(w,0),/Tally 5–2 → 7–0/);
+  assert.match(e.decisionNotices(w,0),/New match/);
+  e.markDecisionsSeen(w);
+  assert.equal(check(),0);
+  assert.equal(w.pending.length,0);
+});
+test('a verified change outside the saved filters still reaches the original watcher once',()=>{
+  const {w,e,check,ballot,d}=decisionPilot({member:pueblo+'-test-6',choice:'No',q:'airport',split:true});
+  check(true);
+  ballot([4,5]);
+  assert.equal(check(),1);
+  assert.match(e.decisionNotices(w,0),/Recorded vote No → Yes · No longer matches/);
+  e.markDecisionsSeen(w);
+  d.title='New airport terms';
+  assert.equal(check(),0);
+  ballot();
+  assert.equal(check(),1);
+  assert.match(e.decisionNotices(w,0),/New match/);
+  ballot([4,5]);
+  assert.equal(check(),0);
+  assert.equal(w.pending.length,0);
+});
+test('an individual watch excludes other measures in the meeting and ignores the previous search',()=>{
+  const {e,w,m,d,check}=decisionPilot();
+  w.scope=e.decisionScope({record:m.id,decision:String(d.number),q:'housing',choice:'Yes',split:true},true);
+  check(true);
+  const other={...d,rollCall:null,number:11500,summary:'Mentions ordinance 11323'};
+  m.decisionReview.decisions.push(other);
+  assert.equal(check(),0);
+  other.summary='Changed wording on 11323';
+  assert.equal(check(),0);
+  d.summary='Corrected';
+  assert.equal(check(),1);
+  assert.match(e.decisionNotices(w,0),/Updated decision/);
+  assert.equal(w.pending[0],m.id+':11323');
+});
+test('unverified sources, older archives and unnamed ballots cannot replace a vote or clear an alert',()=>{
+  const {e,w,m,d,member,fresh,check}=decisionPilot({member:pueblo+'-test-6'});
+  check(true);
+  d.summary='Updated terms';
+  assert.equal(check(),1);
+  const original=JSON.stringify(w);
+  const review=m.decisionReview;
+  for (const change of [()=>{fresh.hidden=false;},()=>{m.decisionStatus='unavailable';},
+    ()=>{m.decisionReview=null;},()=>{m.votes[member]=[[0,'Yes']];},
+    ()=>{m.decisionReview={...review,listedAt:'2020-01-01T00:00:00Z'};},
+    ()=>vm.runInContext('indexedAt=3',e)]) {
+    change();
+    assert.equal(check(),0);
+    assert.doesNotMatch(e.decisionNotices(w,0),/Updated terms|Airport lease/);
+    e.markDecisionsSeen(w);
+    assert.equal(JSON.stringify(w),original);
+    fresh.hidden=true; m.decisionStatus='verified'; m.decisionReview=review; m.votes[member]=[[0,'No']];
+    vm.runInContext('indexedAt=5',e);
+  }
+  assert.equal(check(),0);
+  assert.match(e.decisionNotices(w,0),/Updated decision/);
+  d.summary='Approved terms.';
+  assert.equal(check(),0);
+  assert.equal(w.pending.length,0);
+});
+test('a pending date can be watched before publication while failed checks recover silently',()=>{
+  for (const status of ['pending','unavailable']) {
+    const {w,m,check}=decisionPilot({decisionDate:'2026-11-23'});
+    m.decisionStatus=status;
+    const r=m.decisionReview;
+    delete m.decisionReview;
+    check(true);
+    m.decisionStatus='verified';
+    m.decisionReview=r;
+    assert.equal(check(),status==='pending'?1:0);
+    assert.equal(check(),0);
+    assert.equal(w.pending.length,status==='pending'?1:0);
+  }
+});
+test('date, split, exact item and keyword filters use the same matching rules as the decisions page',()=>{
+  for (const filter of [{decisionDate:'2026-11-09'},{q:'R10'},{q:'housing'},{member:pueblo+'-test-6',choice:'Yes'}]) {
+    const {check}=decisionPilot(filter);
+    assert.equal(check(),0);
+  }
+  const {e,w,d,check,ballot}=decisionPilot({split:true,q:'airport R1'});
+  check(true);
+  d.summary='Revised <img src=x>';
+  d.title='Airport <img src=x>';
+  assert.equal(check(),1);
+  assert.doesNotMatch(e.decisionNotices(w,0),/<img/);
+  e.markDecisionsSeen(w);
+  d.no=0;d.yes=7;ballot([]);
+  assert.equal(check(),1);
+  assert.match(e.decisionNotices(w,0),/No longer matches/);
+});

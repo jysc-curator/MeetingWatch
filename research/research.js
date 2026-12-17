@@ -6,7 +6,8 @@ const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>'
 const shortDate = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const stamp = date => shortDate.format(new Date(date+'T00:00:00Z'));
 const plural = (count, word) => count.toLocaleString()+' '+word+(count===1?'':'s');
-const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : '';
+const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && Number.isFinite(Date.parse(s)) &&
+  new Date(s).toISOString().slice(0,10)===s ? s : '';
 const perPage = 10;
 let areas={}, people={}, states=[], indexedAt=0;
 let meetings = [], cities = [], asOf = '', loaded = false, current, matches;
@@ -138,7 +139,7 @@ function read() {
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
     topic:p.get('topic')||'',
     ...(mode==='decisions'?{decision:p.get('decision')||'',split:p.get('split')==='1',
-      decisionDate:decisionDays().includes(p.get('date'))?p.get('date'):''}:{}),
+      decisionDate:day(p.get('date'))}:{}),
     sort:['asc','desc'].includes(p.get('sort'))?p.get('sort'):defaultSort({mode,period})};
 }
 function update(change, push=true) {
@@ -335,7 +336,7 @@ function render() {
   $('decision-view').hidden=!decisions;
   $('issue-view').hidden=!s.issue;
   const warning=$('freshness');
-  $('main-results').prepend(warning);
+  $('main-results').prepend(warning,$('alert-banner'));
   if (decisions) {
     $('issue-view').replaceChildren();
     renderDecisions(s,tokens);
@@ -447,6 +448,10 @@ function coverage() {
 }
 
 function jump() {
+  if (current.mode==='decisions') {
+    $('decision-results').scrollIntoView({block:'start'});
+    return;
+  }
   if (current.issue) {
     const topic=document.querySelector('.guide details[open]');
     if (topic && topic.getBoundingClientRect().bottom>innerHeight) topic.scrollIntoView({block:'start'});

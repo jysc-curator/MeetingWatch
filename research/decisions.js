@@ -88,6 +88,11 @@ function decisionMatches(m,d,tokens) {
   return matchesText(plain([d.title,d.summary,d.measure,d.number,'item',d.item,'approved',
     d.yes+'-'+d.no,m.date,stamp(m.date),title(m)].join(' ')),tokens);
 }
+function matchesDecisionFilters(s,m,d,tokens,vote) {
+  return (!s.decisionDate || s.decisionDate===m.date) &&
+    (!s.member || (vote && (!s.choice || vote===s.choice))) &&
+    (!s.split || d.no>0) && decisionMatches(m,d,tokens);
+}
 function relatedDecisions(s,tokens) {
   if (!tokens.length || s.member || s.period==='upcoming') return '';
   const list=meetings.filter(m=>m.decisionReview && search(m,[],s))
@@ -127,7 +132,10 @@ function decisionDialog(m,d) {
     decisionPages(m,d)+'<p class="check-date">City files checked '+stamp(m.decisionReview.checkedAt.slice(0,10))+' (UTC)</p>'+
     (puebloFile(m.decisionReview.files.Agenda)!==m.agenda?'<p>The city lists a different agenda from the original meeting card. The page links above use the city’s latest files.</p>':'')+
     '<p class="note">This vote establishes council approval. Check later records for changes, payments or completion.</p>'+
-    '<a class="decision-path" href="?record='+m.id+'">Open the full meeting record'+icon('arrow')+'</a></div>',true);
+    '<div class="actions"><button id="watch-decision" class="primary"></button>'+
+    '<a class="decision-path" href="?record='+m.id+'">Open the full meeting record'+icon('arrow')+'</a></div></div>',true);
+  $('watch-decision').onclick=saveDialog;
+  decisionWatchStatus();
 }
 function renderDecisions(s,tokens) {
   const root=$('decision-view');
@@ -135,8 +143,7 @@ function renderDecisions(s,tokens) {
   const selected=groups.filter(m=>!s.decisionDate || m.date===s.decisionDate);
   const results=selected.map(m=>({m,items:verifiedDecisions(m).filter(d=>{
     const vote=s.member && decisionVote(m,d,s.member);
-    return (!s.member || (vote && (!s.choice || vote===s.choice))) &&
-      (!s.split || d.no>0) && decisionMatches(m,d,tokens);
+    return matchesDecisionFilters(s,m,d,tokens,vote);
   })})).filter(g=>g.items.length);
   const members=Object.keys(people).filter(id=>people[id].area==='co-city-pueblo')
     .sort((a,b)=>people[a].name.localeCompare(people[b].name));
@@ -144,6 +151,7 @@ function renderDecisions(s,tokens) {
   const person=s.member && people[s.member];
   const count=results.reduce((total,g)=>total+g.items.length,0);
   const dates=decisionDays();
+  if (s.decisionDate && !dates.includes(s.decisionDate)) dates.unshift(s.decisionDate);
   const pending=meetings.filter(m=>m.decisionStatus==='pending' && $('freshness').hidden);
   const unmatched=meetings.filter(m=>m.decisionStatus==='unmatched' && $('freshness').hidden);
   const missing=dates.filter(date=>![...groups,...pending,...unmatched].some(m=>m.date===date));
@@ -161,7 +169,8 @@ function renderDecisions(s,tokens) {
     '<label><input type="checkbox" id="split-votes"'+(s.split?' checked':'')+'>Split votes only</label>'+
     '<button type="submit">Search</button><a href="?view=decisions">Clear filters</a></form>'+
     '<section id="decision-results"><div class="bar"><h2 aria-live="polite">'+plural(count,'decision')+
-    '</h2><button class="copy">'+icon('link')+' Share</button></div>'+
+    '</h2><div class="actions"><button id="watch-decisions" class="primary"></button>'+
+    '<button class="copy">'+icon('link')+' Share</button></div></div>'+
     (person?'<div class="decision-person"><b>'+esc(person.name)+(s.choice?' voted '+s.choice:'')+'</b>'+
       '<a href="?area=co-city-pueblo&amp;member='+encodeURIComponent(s.member)+'#profile">All indexed motions'+icon('arrow')+'</a></div>':'')+
     '<p class="decision-scope">Regular meetings from October 26, 2026 onward, plus two June meetings. Only individually verified approvals are shown. Other items may also have passed.</p>'+
@@ -173,7 +182,7 @@ function renderDecisions(s,tokens) {
       items.map(d=>decisionCard(m,d,tokens)).join('')+'</div>').join('')+
     (!count && selected.length?'<p class="empty">No matches in this selection. Try a shorter search or clear the filters.</p>':'')+
     '</section></div>';
-  $('decision-results').prepend($('freshness'));
+  $('decision-results').prepend($('freshness'),$('alert-banner'));
   $('decision-date').value=s.decisionDate;
   $('decision-member').value=s.member;
   $('decision-choice').value=s.choice;
@@ -181,6 +190,12 @@ function renderDecisions(s,tokens) {
     member:$('decision-member').value,choice:$('decision-member').value===s.member?$('decision-choice').value:'',
     split:$('split-votes').checked});
   $('decision-filters').onsubmit=e=>{e.preventDefault();filter();$('decision-results').scrollIntoView();};
+  $('decision-query').oninput=decisionWatchStatus;
+  $('watch-decisions').onclick=()=>{
+    if ($('decision-query').value.trim()!==s.q) filter();
+    saveDialog();
+  };
+  decisionWatchStatus();
   for (const id of ['decision-date','decision-member','decision-choice','split-votes']) $(id).onchange=()=>{filter();$(id).focus({preventScroll:true});};
   if (s.record || s.decision) {
     const meeting=meetings.find(m=>m.id===s.record && m.area==='co-city-pueblo');

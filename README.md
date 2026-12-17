@@ -280,6 +280,10 @@ The June files remain pinned to `scripts/pueblo_decisions.json`. The archive als
 
 ### Watchlists and votes
 
+On [Pueblo council decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions), set any combination of keywords, meeting date, official, recorded vote and split votes. Select **Watch decisions**, name the search and choose **Add to watchlist**. Leave the date on **All meetings** to include future approvals. A date such as [December 14](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&date=2026-12-14) can be saved before minutes arrive. Open [one decision](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&record=172d5997ac201232&decision=11323) and choose **Watch this decision** to follow only that meeting and measure.
+
+**New match** means a verified result entered a saved search. **Updated decision** flags a change to a previously matched result, including a corrected vote that no longer fits the search. It can reflect revised coverage or a correction in the record. Check the source before reporting a change in council action. Opening the alert takes you to the exact result and marks it seen. Repeated checks keep a single unread notice per decision per watch. A missing source or unverified vote preserves the previous comparison. A fresh check timestamp, reordered names or a moved page alone never triggers an update.
+
 Use **Save search** to follow a topic, jurisdiction or official. Existing matches are marked seen. A saved historical query can also alert on upcoming meetings. Date and document filters still apply. **Watchlist** lets readers open a search, view changes, pause alerts, mark matches seen or remove a search. Paused changes are skipped. The browser compares matched text and record status, so a new mention or a correction can trigger an alert. An alert alone does not establish an outcome.
 
 Searches, alert history and preferences live in this browser's site storage. Clearing it removes them. The browser checks the public archive when you visit and every 15 minutes while open, subject to browser throttling. Desktop alerts require an explicit opt-in on a supported browser. There is no email delivery, cross-device sync or background service. Queries appear in URLs and can be part of browsing history or hosting logs. No personal search terms are needed to fetch the shared index.
@@ -297,6 +301,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-decision-watches-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-decision-watches-20261217) preserves the named vote preview. Revert the decision watch release, run the tests and browser checks, then deploy with `[no-paid-ai]`. Keep the archive and browser storage intact. Earlier versions ignore `meetingwatch.research.decisions.v1`. The separate meeting searches and issue watches remain available.
 
 The [pre-named-pueblo-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-named-pueblo-20261217) preserves automatic approvals and earlier links. Revert the named vote release, run the tests and preview checks and deploy with `[no-paid-ai]`. Keep the archive and watchlists. The prior preview ignores `rollCall` and opens the original decisions without the names or official filters.
 
