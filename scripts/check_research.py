@@ -169,6 +169,35 @@ def check_decisions(page, payload):
     page.fill("#decision-query", "S1")
     page.press("#decision-query", "Enter")
     assert cards.count() == 1 and "Electric-ready" in cards.first.inner_text()
+    # Replay a later meeting through an agenda-only period and a signed agenda update.
+    recent = dict(payload["meetings"][0], id="d"*16, date="2027-01-11",
+                  source="https://puebloco.portal.civicclerk.com/event/1801/overview/files",
+                  agenda=file_url("Pueblo", 9001), minutes=None, decisionStatus="pending")
+    recent.pop("decisionReview")
+    payload["meetings"].append(recent)
+    page.goto(SITE+"?view=decisions")
+    page.wait_for_selector(".decision-status")
+    assert "Awaiting published minutes" in page.inner_text(".decision-status") and cards.count() == 33
+    checked = datetime.now(timezone.utc).isoformat()
+    recent.update(minutes=file_url("Pueblo", 9003), decisionStatus="verified", decisionReview=dict(
+        automatic=True, checkedAt=checked, listedAt=checked, event=1801, day=recent["date"],
+        record=recent["id"], archiveAgenda=recent["agenda"], files=dict(Agenda=9002, Minutes=9003),
+        decisions=[dict(item="R1", number=11400, measure="Ordinance", title="Test lease",
+                        summary="Terms <img src=x>", yes=6, no=1, agendaPages=[3], minutesPages=[6])]))
+    page.reload()
+    page.wait_for_selector('[data-decision="11400"]')
+    assert cards.count() == 34 and "Test lease" in cards.first.inner_text()
+    assert "fileId=9002" in cards.first.locator("a").first.get_attribute("href")
+    assert not cards.first.locator("img").count()
+    page.select_option("#decision-date", recent["date"])
+    assert cards.count() == 1 and "date=2027-01-11" in page.url
+    page.click('[data-decision="11400"]')
+    assert "different agenda" in page.inner_text(".decision-detail")
+    recent["decisionReview"]["listedAt"] = "2020-01-01T00:00:00Z"
+    page.reload()
+    page.wait_for_selector("#heading")
+    assert "unavailable" in page.inner_text("#heading")
+    payload["meetings"].pop()
     payload["meetings"][1]["minutes"] = "https://example.org/replacement.pdf"
     page.goto(shared)
     page.wait_for_selector("#heading")

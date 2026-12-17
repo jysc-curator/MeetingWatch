@@ -268,9 +268,11 @@ The archive reuses the existing briefings without generating new text. Optional 
 
 From Research, choose [Pueblo council decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions). Search by topic, agenda item or official number. Filter by date or [split votes](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&split=1). Open a title to copy a direct link, see the motion and verify the original pages. Try the [ice arena roof vote](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&record=02c73ed31418f5cc&decision=11203).
 
-This selection covers 33 separate approvals from June 8 and June 22, 2026. It is partial. Other items may also have passed. Approval alone cannot establish a payment or completed work. The reviewed summaries, page numbers and SHA-256 digests in `scripts/pueblo_decisions.json` are fixed. The index cannot add later decisions on its own.
+The [newest approvals](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions) appear first. Coverage starts with regular Pueblo council meetings on October 26, 2026, plus the 33 separately reviewed June approvals. A pending date links to the meeting while the city prepares its minutes. Other items may also have passed. Approval alone cannot establish payment or completed work.
 
-The existing `scripts.research --regions` job checks the two published CivicClerk events and hashes at most four PDFs (about 46 MiB total) per refresh. It publishes the checked rows only for an exact meeting and source match. A failed or changed file withholds that meeting’s decisions on the next refresh without affecting other records. The preview also hides decisions in the offline backup and after 48 hours without a successful check. A link to an unavailable result still offers the meeting sources. No new paid APIs, scheduled jobs or routine approvals.
+The existing `scripts.research --regions` archive step checks official CivicClerk listings after each successful site run, normally twice a day. The signed agenda used for a decision can differ from the original card. Both documents must match the council and date. `scripts/pueblo_votes.py` requires an exact item and title, a single affirmative final approval, seven distinct roll-call voters matching attendance, a consistent tally and an assigned number. It stops at adjournment, excludes first readings and withholds ambiguous results. Summaries use templates and source wording. No model calls, additional paid services, new schedule or owner approvals are required.
+
+The June files remain pinned to `scripts/pueblo_decisions.json`. The archive also checks up to four recent or rotating agenda and minutes pairs per run (32 MiB and 40 pages per document). New minutes take priority. The `pueblo_approvals` SQLite table caches checked results by meeting, source IDs, both SHA-256 hashes and parser policy. Increment `POLICY` when changing extraction logic. Changed documents require a fresh match. Invalid or inaccessible files suppress the affected results. Automatic results require listing checks within 48 hours and PDF checks within seven days. June still requires a successful file check within 48 hours. Backup copies hide decision summaries. The meeting records remain available.
 
 ### Watchlists and votes
 
@@ -291,6 +293,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-current-pueblo-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-current-pueblo-20261217) preserves the June release. Revert the automatic approval release, run the tests and preview checks, and deploy with `[no-paid-ai]`. Keep the archive database, browser watches and original evidence. The June client ignores later dates.
 
 The [pre-pueblo-decisions-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-pueblo-decisions-20261216) preserves featured topics. To withdraw the decision release, revert its release commit, run the tests and preview checks, then deploy with `[no-paid-ai]`. Keep the archive and watchlists. Earlier clients ignore `decisionReview` and open the underlying meeting from a direct decision link.
 

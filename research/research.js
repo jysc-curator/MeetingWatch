@@ -137,7 +137,7 @@ function read() {
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
     topic:p.get('topic')||'',
     ...(mode==='decisions'?{decision:p.get('decision')||'',split:p.get('split')==='1',
-      decisionDate:decisionDays.includes(p.get('date'))?p.get('date'):''}:{}),
+      decisionDate:decisionDays().includes(p.get('date'))?p.get('date'):''}:{}),
     sort:['asc','desc'].includes(p.get('sort'))?p.get('sort'):defaultSort({mode,period})};
 }
 function update(change, push=true) {

@@ -54,6 +54,8 @@ h1,#heading{font:normal clamp(39px,4.1vw,58px)/1.1 Georgia,serif;letter-spacing:
 #decision-results{scroll-margin-top:15px}
 #decision-results .bar{flex-wrap:wrap}
 .decision-scope{font-size:14px;color:var(--quiet);margin:5px 0 18px}
+.decision-status{display:flex;align-items:center;gap:5px 14px;flex-wrap:wrap;font-size:14px;color:#67471d;background:#faf3e4;border-left:3px solid #bb8a42;border-radius:0 6px 6px 0;padding:10px 14px;margin-bottom:10px}
+.decision-status a{display:inline-flex;align-items:center;font-weight:650;gap:5px}
 .decision-group>.bar{margin:22px 0 10px}
 .decision-group>.bar h2{font-size:17px}
 .decision-group>.bar a{font-size:14px;font-weight:600}

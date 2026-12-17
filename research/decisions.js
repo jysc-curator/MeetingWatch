@@ -1,16 +1,27 @@
 'use strict';
 // Only the archive job verifies PDF bytes. Reject old backups and broken record bindings here too.
-const decisionDays=['2026-06-22','2026-06-08'];
+const reviewedDays=['2026-06-22','2026-06-08'];
+const puebloFile=id=>'https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+id+',plainText=false)';
+function decisionDays() {
+  return [...new Set([...reviewedDays,...meetings.filter(m=>m.decisionReview || m.decisionStatus)
+    .map(m=>m.date)])].sort().reverse();
+}
+function recentCheck(value,days) {
+  const age=Date.now()-Date.parse(value);
+  return Number.isFinite(age) && age>=-300000 && age<=days*86400000;
+}
 function verifiedDecisions(m) {
   const r=m?.decisionReview;
   if (!r || m.upcoming || m.status!=='Scheduled' || m.unconfirmed || m.draft ||
-      m.area!=='co-city-pueblo' || m.id!==r.record || m.date!==r.day || !decisionDays.includes(m.date) ||
+      m.area!=='co-city-pueblo' || m.id!==r.record || m.date!==r.day ||
       m.source!=='https://puebloco.portal.civicclerk.com/event/'+r.event+'/overview/files' ||
       !Array.isArray(r.decisions) || !$('freshness').hidden) return [];
-  const age=Date.now()-Date.parse(r.checkedAt);
-  if (!Number.isFinite(age) || age < -300000 || age>48*3600000) return [];
-  const file=id=>'https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+id+',plainText=false)';
-  if (!r.files || file(r.files.Agenda)!==m.agenda || file(r.files.Minutes)!==m.minutes) return [];
+  if (!r.files || !Number.isSafeInteger(r.files.Agenda) || !Number.isSafeInteger(r.files.Minutes) ||
+      puebloFile(r.files.Minutes)!==m.minutes) return [];
+  if (r.automatic) {
+    if (m.decisionStatus!=='verified' || m.session!=='Council Meeting' || r.archiveAgenda!==m.agenda ||
+        !recentCheck(r.listedAt,2) || !recentCheck(r.checkedAt,7)) return [];
+  } else if (!reviewedDays.includes(m.date) || !recentCheck(r.checkedAt,2) || puebloFile(r.files.Agenda)!==m.agenda) return [];
   return r.decisions;
 }
 function decisionPath(m) {
@@ -20,7 +31,7 @@ function decisionPath(m) {
 }
 function decisionMatches(m,d,tokens) {
   // Item S1 and items S10–S15 are separate votes.
-  if (tokens.some(t=>/^(?:item )?[qmrs]\d+$/.test(t) && t.replace(/^item /,'')!==plain(d.item))) return false;
+  if (tokens.some(t=>/^(?:item )?[a-z]\d+$/.test(t) && t.replace(/^item /,'')!==plain(d.item))) return false;
   return matchesText(plain([d.title,d.summary,d.measure,d.number,'item',d.item,'approved',
     d.yes+'-'+d.no,m.date,stamp(m.date),title(m)].join(' ')),tokens);
 }
@@ -34,7 +45,8 @@ function relatedDecisions(s,tokens) {
 }
 function decisionPages(m,d) {
   return '<div class="source-links">'+['agenda','minutes'].map(role=>
-    d[role+'Pages'].map(n=>link((role==='agenda'?'Agenda':'Minutes')+' p. '+n,m[role]+'#page='+n,'file')).join('')
+    d[role+'Pages'].map(n=>link((role==='agenda'?'Agenda':'Minutes')+' p. '+n,
+      (role==='agenda'?puebloFile(m.decisionReview.files.Agenda):m.minutes)+'#page='+n,'file')).join('')
   ).join('')+'</div>';
 }
 function decisionInfo(m,d) {
@@ -58,6 +70,7 @@ function decisionDialog(m,d) {
     '<h3>What the minutes record</h3><p>The motion to approve '+action+' passed with '+esc(d.yes)+
     ' votes in favor and '+esc(d.no)+' against.</p><h3>Check the original documents</h3>'+
     decisionPages(m,d)+'<p class="check-date">City files checked '+stamp(m.decisionReview.checkedAt.slice(0,10))+' (UTC)</p>'+
+    (puebloFile(m.decisionReview.files.Agenda)!==m.agenda?'<p>The city lists a different agenda from the original meeting card. The page links above use the city’s latest files.</p>':'')+
     '<p class="note">This vote establishes council approval. Check later records for changes, payments or completion.</p>'+
     '<a class="decision-path" href="?record='+m.id+'">Open the full meeting record'+icon('arrow')+'</a></div>',true);
 }
@@ -68,21 +81,27 @@ function renderDecisions(s,tokens) {
   const results=selected.map(m=>({m,items:verifiedDecisions(m).filter(d=>
     (!s.split || d.no>0) && decisionMatches(m,d,tokens))})).filter(g=>g.items.length);
   const count=results.reduce((total,g)=>total+g.items.length,0);
-  const missing=decisionDays.filter(date=>!groups.some(m=>m.date===date));
-  const options=decisionDays.map(date=>'<option value="'+date+'">'+stamp(date)+'</option>').join('');
+  const dates=decisionDays();
+  const pending=meetings.filter(m=>m.decisionStatus==='pending' && $('freshness').hidden);
+  const unmatched=meetings.filter(m=>m.decisionStatus==='unmatched' && $('freshness').hidden);
+  const missing=dates.filter(date=>![...groups,...pending,...unmatched].some(m=>m.date===date));
+  const options=dates.map(date=>'<option value="'+date+'">'+stamp(date)+'</option>').join('');
+  const status=(rows,message)=>rows.filter(m=>!s.decisionDate || m.date===s.decisionDate).map(m=>
+    '<p class="decision-status"><a href="?record='+m.id+'">'+stamp(m.date)+icon('arrow')+'</a>'+message+'</p>').join('');
   document.title='Pueblo council decisions · MeetingWatch Research';
   root.innerHTML='<div class="hero"><div class="wrap"><a href="./">← Meeting search</a>'+
-    '<h1>Pueblo council decisions</h1><p>Selected approvals from June 8 and 22, 2026. Open a decision to share it or check the vote in the city’s minutes.</p></div></div>'+
+    '<h1>Pueblo council decisions</h1><p>Newest verified approvals first. Open a decision to share it or check the vote in the city’s minutes.</p></div></div>'+
     '<div class="wrap decision-layout"><form id="decision-filters" role="search">'+
     '<label>Search decisions<input id="decision-query" type="search" maxlength="160" placeholder="Topic, item or number" value="'+esc(s.q)+'"></label>'+
-    '<label>Meeting date<select id="decision-date"><option value="">Both meetings</option>'+options+'</select></label>'+
+    '<label>Meeting date<select id="decision-date"><option value="">All meetings</option>'+options+'</select></label>'+
     '<label><input type="checkbox" id="split-votes"'+(s.split?' checked':'')+'>Split votes only</label>'+
     '<button type="submit">Search</button><a href="?view=decisions">Clear filters</a></form>'+
     '<section id="decision-results"><div class="bar"><h2 aria-live="polite">'+plural(count,'decision')+
     '</h2><button class="copy">'+icon('link')+' Share</button></div>'+
-    '<p class="decision-scope">Only individually verified approvals are shown. Other agenda items may also have passed.</p>'+
+    '<p class="decision-scope">Regular meetings from October 26, 2026 onward, plus two June meetings. Only individually verified approvals are shown. Other items may also have passed.</p>'+
+    status(pending,'Awaiting published minutes')+status(unmatched,'Minutes posted · No individual approvals verified')+
     (missing.length?'<p class="note">Verification unavailable for '+missing.map(stamp).join(' and ')+
-      '. <a href="?area=co-city-pueblo&amp;from=2026-06-08&amp;to=2026-06-22">Check the meeting records</a>.</p>':'')+
+      '. <a href="?area=co-city-pueblo">Check the meeting records</a>.</p>':'')+
     results.map(({m,items})=>'<div class="decision-group"><div class="bar"><h2>'+stamp(m.date)+'</h2>'+
       '<a href="?record='+m.id+'">Full meeting '+icon('arrow')+'</a></div>'+
       items.map(d=>decisionCard(m,d,tokens)).join('')+'</div>').join('')+
