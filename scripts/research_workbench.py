@@ -74,8 +74,7 @@ class Trial:
         self.lock = threading.RLock()
         self.city = None
         self.later = None
-        if library and (follow_up or (library.folder / "later").exists()):
-            self.later = LaterWatch(library.folder, clock, self.lock, follow_up)
+        self.follow_up = follow_up
         # An offline reopening must respect any known online changes or expired check.
         if library and (live or (library.folder / "city").exists()):
             self.city = CityWatch(watch, library.folder, clock, live, self.lock)
@@ -98,6 +97,9 @@ class Trial:
             catalog[rental.ISSUE] = rental.reviewed_copy(catalog[rental.ISSUE])
         self.store.initialize(catalog, self.baselines)
         saved = self.library.load(catalog, self.baselines) if self.library else None
+        # Loading a recovery bundle can create the later folder. Read holds before serving any tab.
+        if self.library and (self.follow_up or self.library.later.parent.exists()):
+            self.later = LaterWatch(self.library.folder, self.clock, self.lock, self.follow_up, self.library)
         if saved:
             self.store.restore_approved(saved)
         else:

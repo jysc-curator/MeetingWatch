@@ -84,6 +84,8 @@ def check(folder, browser, width, screenshots):
                     desk.locator("dialog").wait_for(state="hidden")
 
                 assess("hold", "Private verification note")
+                backup = Path(tmp) / "hold.json"
+                backup.write_bytes(server.trial.library.backup.read_bytes())
                 reader.get_by_role("heading", name="Answers on hold").wait_for()
                 assert reader.locator(".question").count() == 3
                 assert not reader.locator('.intro,[data-id="nights"]').count()
@@ -104,6 +106,29 @@ def check(folder, browser, width, screenshots):
             finally:
                 context.close()
                 server.shutdown()
+
+        with workbench(watch=folder, library=Path(tmp) / "recovered", recover_from=backup) as copy:
+            Thread(target=copy.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{copy.server_port}/"
+            context = browser.new_context(viewport={"width": width, "height": 900})
+            try:
+                context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base) else route.abort())
+                context.set_default_timeout(10000)
+                reader, desk = context.new_page(), context.new_page()
+                reader.goto(base + "?issue=" + ISSUE)
+                reader.get_by_role("heading", name="Answers on hold").wait_for()
+                assert reader.locator(".question").count() == 3
+                assert "Private verification note" not in reader.content()
+                sign_in(desk, base + "studio?issue=" + ISSUE + "&view=review")
+                assert desk.text_content(".private") == "Recovery copy"
+                assert "Private verification note" in desk.text_content(".later")
+                desk.get_by_role("button", name="Trial controls").click()
+                assert "1 saved assessment" in desk.inner_text(".backup-scope")
+                capture(desk, "recovered")
+                print(f"{width}px offline recovery kept the hold and private assessment", flush=True)
+            finally:
+                context.close()
+                copy.shutdown()
 
 
 if __name__ == "__main__":

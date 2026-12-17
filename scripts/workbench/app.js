@@ -145,7 +145,7 @@ function sidebar() {
   $('#mobile').innerHTML = visible.map(a=>'<option value="'+a.key+'" '+(issue===a.key?'selected':'')+
     '>'+a.title+' · '+label(a)+'</option>').join('');
   $('#note').innerHTML = reviewer ?
-    (data.library?'Only approved copies and history survive a restart. ':'Approval shares a draft only inside this trial. ')+
+    (data.library?'Approved guides and saved reviews survive a restart. ':'Approval shares a draft only inside this trial. ')+
     '<a href="/?issue='+issue+'" target="_blank" rel="noopener">Open reader view '+icon('external')+'</a>' :
     'Follow an issue to keep it in your list on this browser. Status updates appear here while the trial is open.';
   if (reviewer && data.protection) {
@@ -425,6 +425,16 @@ function answerUpdates(name) {
     '<div class="later-reader"><b>Later record · '+day(row.day)+'</b><p>'+esc(row.note)+'</p>'+laterFile(row)+
     '</div><small>Original September decision</small>').join('');
 }
+function packetComparison(item) {
+  const links=item.links.map(r=>'<a target="_blank" rel="noopener noreferrer" href="'+
+    'https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+r.file+',plainText=false)#page='+r.page+'">'+
+    esc(r.label)+' · PDF '+r.page+(r.printed?' (printed '+r.printed+')':'')+icon('external')+'</a>').join('');
+  return '<details class="packet"><summary>'+esc(item.title)+icon('down')+'</summary>'+
+    '<div><span class="eyebrow">Agenda change</span><p>'+esc(item.change)+'</p>'+
+    '<span class="eyebrow">Relevance to 2026-22</span><p>'+esc(item.context)+'</p>'+
+    '<div class="packet-pages">'+links+'</div>'+
+    '<small>Compared December 16, 2026. Links use the PDF page position. Check the file before recording a decision.</small></div></details>';
+}
 function laterPanel(info) {
   if (!info || data.sources.scenario!=='observed') return '';
   const issueNote=info.problem || (info.gaps || info.truncated ? 'Some later records could not be checked.' : '');
@@ -447,20 +457,24 @@ function laterPanel(info) {
     (info.pending?info.pending+' to review':'No pending changes')+'</b></div>'+
     '<p>'+info.meetings+' meeting'+(info.meetings===1?'':'s')+' · '+info.checked+' document'+(info.checked===1?'':'s')+
     ' searched · '+info.packets+' packet listing'+(info.packets===1?'':'s')+'</p>'+
-    '<p class="muted">A reference to earlier minutes does not establish a new vote. For packets, the search covers titles only.</p>'+
+    '<p class="muted">A reference to earlier minutes does not establish a new vote. The daily packet check covers listings only.</p>'+
     (issueNote?'<p class="note">'+esc(issueNote)+'</p>':'')+
     '<small>'+(info.last?'Last search '+stamp(info.last)+' · ':'')+(info.next?'Next '+stamp(info.next):'Automatic search off')+'</small>'+
     (info.held.length?'<p><b>On hold</b> · '+info.held.map(k=>topics[k]).join(' · ')+'</p>':'')+
+    (info.comparisons?.length?'<section class="packet-notes"><h3>October packet comparisons</h3>'+
+      info.comparisons.map(packetComparison).join('')+'</section>':'')+
     approved+'<details '+(info.pending || info.held.length?'open':'')+'><summary>Review records ('+info.records.length+')'+icon('down')+
     '</summary>'+rows+'</details>'+(history?'<details><summary>Review history ('+info.history.length+')'+icon('down')+
     '</summary>'+history+'</details>':'')+'</section>';
 }
 function impactDialog(index) {
   const later=data.sources.later, row=later.records[index];
+  const comparison=later.comparisons?.find(item=>item.event===row.event);
   dialog('Does this change the guide?','<div class="impact"><p><b>'+day(row.day)+' · '+esc(row.kind)+'</b><br>'+
     esc(row.name)+' · '+laterFile(row)+'</p>'+
     (row.excerpt?'<blockquote>'+esc(row.excerpt)+'</blockquote>':'')+
-    '<p>Open the official file and compare it with the September decision. '+(row.hash?'':'Only the listing was checked. ')+
+    (comparison?packetComparison(comparison):'')+
+    '<p>Open the official file and compare it with the September decision. '+(row.hash?'':'The daily check covers the listing only. ')+
     'A new decision replaces the previous assessment for this record and keeps its history.</p>'+
     '<label>Impact<select id="impact"><option value="">Choose an outcome</option><option value="unchanged">No effect on the guide</option>'+
     '<option value="hold">Hold affected answers</option>'+
@@ -632,10 +646,13 @@ function limitsDialog() {
 function controls() {
   const info = data.library;
   const saved = info && reviewer ? '<h3>Saved on this computer</h3><p>'+info.count+' approved editions across all issues, including any approved tests. Last saved '+
-    stamp(info.saved)+'. Drafts and private notes disappear when you stop.</p>'+
+    stamp(info.saved)+'. Drafts and draft notes disappear when you stop.</p>'+
     (info.pending?'<p role="alert">The latest history could not be saved. Check disk space and folder access before closing.</p>':'')+
     '<div class="row"><b>'+(info.backup?'Backup verified':'Backup out of date')+'</b><button data-action="backup">Check backup</button></div>'+
-    '<p>The backup is a second copy on this computer. Each approval updates it automatically.</p><hr>' : '';
+    '<p class="backup-scope">'+(!info.backup?'Check the backup before relying on it for recovery.':
+      info.includesLater?'Includes guides, later records and '+info.assessments+' saved assessment'+
+      (info.assessments===1?'':'s')+', including any private reasons and holds.':'Guide editions and history only. No later records in this backup.')+
+      '</p><p>Keep a separate copy of the private folder. The backup is on this computer.</p><hr>' : '';
   dialog('Trial controls',saved+'<p>Changes apply to all tabs in this workspace. Nothing is published.</p>'+
     '<div class="row"><b>Reviewer access</b><button data-action="signOutPrompt">Sign out all tabs</button></div>'+
     '<p>Each tab locks after 15 minutes of inactivity or 8 hours total. Save drafts before leaving. The reader link stays open.</p>'+
@@ -843,7 +860,7 @@ document.addEventListener('click', e=>{
     case 'restart': return dialog('Reset the entire trial?','<p>This clears local edits, queued work, reviews and edition history in every tab. The published guides stay unchanged.</p>'+
       (data.protection?'<p>Request limits and attempts already used carry over.</p>':''),'reset','Reset entire trial');
     case 'stopPrompt': return data.library ?
-      dialog('Stop this workspace?','<p>All tabs will disconnect. Approved editions stay on this computer. Any active test ends. Pending requests, drafts and private notes will be discarded.</p>'+
+      dialog('Stop this workspace?','<p>All tabs will disconnect. Approved editions and saved assessments stay on this computer. Any active test ends. Pending requests, drafts and draft notes will be discarded.</p>'+
         (data.library.pending?'<p role="alert">Recent history is still unsaved.</p>':''),'stop','Stop workspace') :
       dialog('Stop this local trial?','<p>This closes the server for all trial tabs and discards temporary edits and reviews. Published guides stay unchanged.</p>','stop','Stop trial');
     case 'backup': return load('backup');

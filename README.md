@@ -238,7 +238,7 @@ The [Phase 4.5 evaluation](docs/AUTOMATION_EVALUATION.md) compares the four revi
 
 Open [the private workspace](docs/PRIVATE_RESEARCH.md#try-the-reader-and-reviewer-screens) locally with `python -m scripts.research_workbench --open` or double-click [Open research trial.cmd](scripts/Open%20research%20trial.cmd) on Windows with the project environment installed. It serves the studio and reader screens on this computer only. Requests and edits use disposable data. Stop the server from **Trial controls**.
 
-To keep approved research, use the separate [private library](docs/LOCAL_LIBRARY.md) with a saved Salida capture. [Open saved research.cmd](scripts/Open%20saved%20research.cmd) starts it on port 8770. Approvals and history are saved automatically. [Recovery](docs/LOCAL_LIBRARY.md#recover-a-backup) opens a separate copy and leaves the original intact. Drafts and draft notes remain temporary. Saved assessments of later documents have their own local history outside the guide backup.
+To keep approved research, use the separate [private library](docs/LOCAL_LIBRARY.md) with a saved Salida capture. [Open saved research.cmd](scripts/Open%20saved%20research.cmd) starts it on port 8770. The backup includes approved editions, later records, saved assessment reasons, holds and dated updates. [Recovery](docs/LOCAL_LIBRARY.md#recover-a-backup) opens a separate offline copy and leaves the original intact. Drafts and draft notes remain temporary.
 
 Readers can open approved guides directly. For [reviewer sign-in](docs/REVIEWER_ACCESS.md), open [Reviewer code.cmd](scripts/Reviewer%20code.cmd) on this computer. Press Enter for saved research or enter the studio port for another trial. Use the code once within five minutes. Each tab locks after 15 minutes of inactivity. Only the owner of the local workspace should use the helper.
 
@@ -247,6 +247,8 @@ In Reviewer, choose **Trial controls → Request limits** to check [local cost p
 Select **Short-term rental licenses** in the studio to read [Salida Ordinance 2026-22](docs/SALIDA_2026_22.md). The case study links to the official records and explains how to replay the request, return, corrections and approval in a separate session.
 
 The saved workspace checks [the two original meetings](docs/SOURCE_CHECKS.md#automatic-city-checks) and [later Salida council records](docs/LATER_RECORDS.md) for Ordinance 2026-22 daily while running. It verifies the original six PDFs and searches later agendas, minutes and attachment listings. Reviewers can hold affected answers or add a dated, linked explanation. The temporary trial still supports local practice with two agendas, a fictional motion change and the original approved copy.
+
+The [October packet comparison](docs/OCTOBER_PACKETS.md) traces two amended agendas to earlier copies, the corresponding packet pages and the council minutes. The private desk links to the dated findings while the listings still match. The automatic search checks packet listings only.
 
 The [replacement review walkthrough](docs/REPLACEMENT_REVIEW.md) covers citation updates, revised explanations, reader history and rollback. [Check which guide is active](docs/REPLACEMENT_REVIEW.md#how-to-tell-which-guide-is-active) before starting a practice scenario. **End test & restore original** returns the trial to verified records. Approved copies remain available until the trial stops or resets.
 

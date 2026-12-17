@@ -10,13 +10,14 @@ from scraper.civic import file_url
 from .city_watch import CALENDAR, Downloads, INTERVAL, Unavailable, timestamp
 from .private_research import encode, fingerprint
 from .research_library import LibraryError, replace_file
+from .review_snapshot import TOPICS, validate_later
+from .october_packets import comparisons
 from .source_watch import ROLES, digest
 
 
 START = date(2026, 9, 2)
 MAX_TEXTS = 36
 MAX_BYTES = 2 * 1024 * 1024
-TOPICS = {"overview", "residency", "nights", "context", "readings"}
 PATTERNS = [
     ("Ordinance number", r"\bord(?:inance|\.)?\s*(?:no\.?\s*|#\s*)?(?:2026\s*[-–—‑]\s*22\b|"
                          r"22\b\s*[(,]?\s*(?:series\s+of\s+|of\s+)2026\b)"),
@@ -148,8 +149,9 @@ def identity(row):
 class LaterWatch:
     """Keep later reviews separate from both practice editions and original PDF verification."""
 
-    def __init__(self, folder, clock, lock, enabled):
+    def __init__(self, folder, clock, lock, enabled, library=None):
         self.path = Path(folder) / "later" / "records.json"
+        self.library = library
         self.clock, self.lock, self.enabled = clock, lock, enabled
         self.error = None
         self.state = dict(records={}, history=[])
@@ -158,15 +160,12 @@ class LaterWatch:
             if self.path.parent.exists():
                 self.content = self.path.read_bytes()
                 envelope = json.loads(self.content)
-                state = envelope["state"]
-                if (envelope["format"] != 1 or envelope["sha256"] != fingerprint(state)
-                        or not isinstance(state["records"], dict) or not isinstance(state["history"], list)
-                        or state["due"] < state["started"] + INTERVAL):
-                    raise ValueError
+                versions = library.versions(json.loads(library.content)["snapshot"]) if library and library.content else None
+                state = validate_later(envelope, versions)
                 self.state = state
                 if state.get("checking"):
                     self.state = dict(state, checking=False, problem="Previous search was interrupted")
-        except (OSError, TypeError, KeyError, ValueError):
+        except (OSError, TypeError, KeyError, ValueError, AttributeError):
             self.error = "Later review history could not be verified"
 
     def save(self, state):
@@ -177,8 +176,12 @@ class LaterWatch:
             content = encode(dict(format=1, state=state, sha256=fingerprint(state))).encode()
             replace_file(self.path, content)
             self.state, self.content = state, content
+            if self.library:
+                self.library.check_backup()
         except OSError:
             self.error = "Cannot safely save later records. Check the library before reopening."
+            if self.library:
+                self.library.status["backup"] = False
             raise LibraryError(self.error) from None
 
     def refresh(self, stop):
@@ -251,6 +254,7 @@ class LaterWatch:
                     gaps=state.get("gaps", 0), truncated=state.get("truncated", False))
         if desk:
             info.update(revision=self.token(), records=[], history=state["history"][::-1],
+                        comparisons=[] if problem or practice else comparisons(state["records"], identity),
                         next=timestamp(state.get("due")) if self.enabled and not self.error else None,
                         meetings=state.get("meetings", 0), checked=state.get("checked", 0),
                         packets=state.get("packets", 0), calls=state.get("calls", 0), size=state.get("size", 0))

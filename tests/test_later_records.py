@@ -121,7 +121,10 @@ def test_reviewer_holds_only_affected_answers_then_approves_dated_explanation(fo
         with pytest.raises(ValueError):
             app.action(dict(packet, action="inspect", scenario="motion"), True)
         app.action(assess(app, "update", note="An approved dated explanation."), True)
-        assert app.library.primary.read_bytes() == primary == app.library.backup.read_bytes()
+        assert app.library.primary.read_bytes() == primary
+        backup = json.loads(app.library.backup.read_bytes())
+        assert backup["format"] == 2 and backup["bundle"]["guide"] == json.loads(primary)
+        assert backup["bundle"]["later"]["state"]["history"] == app.later.state["history"]
     with opened(folder, later) as app:
         view = app.view(ISSUE)
         assert view["active"] == before and "private rationale" not in json.dumps(view)

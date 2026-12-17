@@ -16,6 +16,8 @@ On December 16 at 6:21 p.m. Central, the saved workspace checked **13 later coun
 
 No direct ordinance, licensing section or rental-topic match appeared in the 18 texts. The four amended listings remain open for review. The search does **not** establish that the law stayed the same. Packet contents, video, the signed ordinance and current code are outside this search. The city's text endpoint returned an empty response for sample packet 1418.
 
+The separate [October packet comparison](OCTOBER_PACKETS.md) found an executive-session change, two additions to reports and a licensing update. We found no new vote on Ordinance 2026-22. The licensing update appears in the October 19 packet on **PDF pages 60–61**, printed **67–68**. The reviewer can expand **October packet comparisons** or open **Review impact** for a matching record to see the dated findings and official page links. Check the source again before saving a decision.
+
 ## Review an item
 
 1. [Sign in](REVIEWER_ACCESS.md) to the [saved studio](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-22&view=review). Scroll past **Source review** to **Later council records**. The original six PDFs have their own verification status.
@@ -42,7 +44,7 @@ Use **Revisit decision** to correct an assessment. Check the source again, then 
 
 The saved library keeps a checksummed local file at `data/private-research/library/later/records.json`. It contains search status, short matched excerpts, document identities and up to 500 dated assessments. This includes saved reviewer reasons. Avoid personal information. Ordinary draft notes stay temporary. No sign-in codes or session keys belong in this file.
 
-Keep the entire private folder together when making an offline copy. **The original guide backup alone omits later assessments.** A fresh recovery from that backup is for inspecting the earlier approval. Verify the later records and holds before relying on that copy. If the later file cannot be verified, the saved desk blocks those answers and preserves the file for investigation.
+The [combined backup](LOCAL_LIBRARY.md#recover-a-backup) includes this file and the approved editions. **Trial controls** shows the saved assessment count. Recovery reads the holds before serving any answers, including offline. Expired or interrupted checks keep affected answers on hold pending verification. Older guide-only backups lack this history. Keep the entire private folder together on a separate device. If the later file cannot be verified, the saved desk blocks the affected guide and preserves the last good backup.
 
 To stop new later downloads while keeping recorded holds, stop the server and reopen the same library with the following command. The original six-file monitor continues. Omit `--live` as well to work offline. Use the normal saved launcher to resume both searches.
 
@@ -52,9 +54,9 @@ python -m scripts.research_workbench --watch data/private-research/salida-202612
 
 ## Repeat the tests
 
-The [automated tests](../tests/test_later_records.py) use mock responses. The [Chrome walkthrough](../scripts/check_later_records.py) uses a disposable library, the saved six PDFs and simulated later records. It checks a private hold, a dated update and removal of that update without touching the owner's assessments.
+The [automated tests](../tests/test_later_records.py) use mock responses. The [Chrome walkthrough](../scripts/check_later_records.py) uses a disposable library, the saved six PDFs and simulated later records. It checks a private hold, a dated update, removal of that update and offline recovery of the hold without touching the owner's assessments.
 
 ```console
-python -m pytest tests/test_later_records.py tests/test_city_watch.py -q
+python -m pytest tests/test_later_records.py tests/test_city_watch.py tests/test_packet_recovery.py -q
 python -m scripts.check_later_records data/private-research/salida-20261216
 ```

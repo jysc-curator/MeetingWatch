@@ -8,7 +8,7 @@ Use the private library to keep approved research between sessions. The saved Wi
 
 1. On Windows, double-click [Open saved research.cmd](../scripts/Open%20saved%20research.cmd). If it is already running, open the [reviewer](http://127.0.0.1:8770/studio?issue=co-city-salida%2Fordinance-2026-22&view=review) or [reader](http://127.0.0.1:8770/?issue=co-city-salida%2Fordinance-2026-22). Look for **Private library** in the header.
 2. To [sign in as the reviewer](REVIEWER_ACCESS.md), double-click [Reviewer code.cmd](../scripts/Reviewer%20code.cmd) and press **Enter** for saved research. Enter the code in that tab within five minutes. On the recovery copy, type **8771** in the code window instead. Readers skip this step.
-3. In Reviewer, select **Saved on this computer · Backup verified** to see the number of approved editions and last save time. **Check backup** compares the backup with the loaded approved copy and refreshes it if needed. Resolve any disk or permissions error before closing.
+3. In Reviewer, select **Saved on this computer · Backup verified** to see the number of approved editions, last guide save time and backup contents. Look for **Includes guides, later records** and the saved assessment count. **Check backup** verifies the saved files and refreshes the combined copy if needed. Resolve any disk or permissions error before closing.
 4. Use **Sign out** to leave the monitor running. **Stop workspace** disconnects all tabs on this port and discards drafts. Finish and approve edits first if you want to keep them. Open the same launcher again and sign in with a new code.
 
 The [temporary trial](REPLACEMENT_REVIEW.md#try-both-kinds-of-review) on port 8769 stays independent. Its practice edits and history are separate. The library starts with four reviewed guides including Salida’s short-term rental ordinance. First & D housing starts on request.
@@ -24,7 +24,7 @@ The [temporary trial](REPLACEMENT_REVIEW.md#try-both-kinds-of-review) on port 87
 ## Recover a backup
 
 1. Leave the original folder intact. Double-click [Recover saved research.cmd](../scripts/Recover%20saved%20research.cmd) once to verify `data/private-research/library/backup.json` and open a new library under `data/private-research/recovered/` on port 8771. Existing destinations are refused.
-2. Look for **Recovery copy** in the header. Check the edition count, last review, guide history and source status. A missing or changed record can still hold an answer even when recovery succeeds. The original launcher continues to use the original library.
+2. Look for **Recovery copy** in the header. Compare the edition and assessment counts in **Trial controls**. Inspect **Later council records → Review history**, any holds and dated updates, and the reader’s answers. With zero assessments, there is no history panel. A missing, expired or changed record can still hold an answer after recovery. The original launcher continues to use the original library.
 3. To keep using the recovered folder after stopping, run the following from the project root with the project environment active. The normal **Private library** label returns when reopening the saved copy. Use the port and folder to distinguish the two libraries.
 
 ```console
@@ -41,24 +41,29 @@ python -m scripts.research_workbench --watch data/private-research/salida-202612
 
 ## What survives a restart
 
-The [library](../scripts/research_library.py) writes only approved sections, citations, source fingerprints, review dates, edition information and the rental guide’s dated history. Unapproved text, reviewer notes, queue contents, request counters and session keys stay out of both saved files. Each session uses a fresh working SQLite database. Browser follows remain a separate browser setting.
+The [library](../scripts/research_library.py) keeps approved sections, citations, source fingerprints, review dates, edition information and the rental guide’s dated history in `approved.json`. Draft text, draft notes, queue contents and sign-in details stay out of the backup. Each session uses a fresh working SQLite database. Browser follows remain a separate browser setting.
 
 The separate [request limits](REQUEST_LIMITS.md) file tracks the current local allowance and manual pause across restarts. Keep `usage.json` and `.usage-started` with this folder. A recovery into a different folder has its own simulated allowance. No real provider capacity is granted by opening a library.
 
-The original library uses `data/private-research/library/approved.json` and a second copy, `backup.json`. The writer checks and flushes a temporary file in the same folder before replacing the primary file. A failed primary write blocks approval. A failed backup leaves the committed approval in place and displays a warning. Only one workspace can write to a given folder at a time. A damaged primary or incompatible catalog stops startup. Keep the files intact and use the matching version of MeetingWatch for recovery.
+The writer checks and flushes a temporary file in the same folder before replacing each file. A failed primary write blocks approval. A failed backup leaves the committed change in place and displays a warning. Use **Check backup** after resolving the error. Only one workspace can write to a given folder at a time. A damaged primary or incompatible catalog stops startup. Keep the files intact and use the matching version of MeetingWatch for recovery.
 
 The [source monitor](SOURCE_CHECKS.md#automatic-city-checks) verifies the local files for Salida Ordinance 2026-22 at startup and every ten seconds. With `--live`, it also checks two council listings and six PDFs online daily. A seventh PDF supports the earlier-agenda exercise. The other four examples use saved templates and source identifiers. A simulated vote never becomes the current official outcome on restart.
 
-With `--follow-up`, the [later-record search](LATER_RECORDS.md) checks subsequent Salida council meetings daily. Saved assessments, their reasons, holds and dated additions are in `later/records.json` in the library. Keep this file with the complete private folder.
+With `--follow-up`, the [later-record search](LATER_RECORDS.md) checks subsequent Salida council meetings daily. After the first search starts, `backup.json` combines the approved editions with `later/records.json`, including the search schedule, references, short excerpts, saved assessments, **private reasons**, holds and dated updates. Both guide and later saves refresh this copy. Keep `.has-later-reviews` with the folder so missing history cannot silently turn it into a guide-only library.
 
-The recovery launcher opens an independent, offline copy. Use it to inspect the saved approval. **Backup verified** applies to approved guide editions. The guide backup alone omits the online schedules and later assessments. For current reporting, verify the additional records and their review history before relying on a recovered copy.
+## What recovery verifies
+
+The launcher opens an independent offline copy. It checks the format 2 backup checksum, both saved checksums, the matching project catalog and the [assessment references](../scripts/review_snapshot.py) before restoring the guides. Later records are restored first so holds apply from the first reader view. Stale updates remain hidden pending a fresh check. Older format 1 backups still open with **Guide editions and history only**. They cannot recover a later decision or hold.
+
+The backup excludes PDFs, the original six-file monitor’s `city/` folder, usage counters and sign-in sessions. Recovery checks the six original PDFs against the local capture. **Backup verified** describes the saved copy, independent of online freshness. For current reporting, stop the recovery workspace, check the source files and reopen its own folder with `--live --follow-up` added to the command above. Recheck the city status, later search and any affected answers before relying on the copy. Avoid running duplicate online monitors.
 
 ## Reproduce the checks
 
 The Windows launchers use the retained Salida capture at `data/private-research/salida-20261216/`. On a different computer, copy the trusted capture or [prepare a capture](SOURCE_CHECKS.md#how-it-runs) in a fresh folder and substitute its path. Review any changes in the new records before relying on them.
 
 ```console
-python -m pytest tests/test_research_library.py -q
+python -m pytest tests/test_research_library.py tests/test_packet_recovery.py -q
+python -m scripts.check_later_records data/private-research/salida-20261216
 python -m scripts.check_replacements data/private-research/salida-20261216 --saved
 python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --port 8770 --open
 ```
