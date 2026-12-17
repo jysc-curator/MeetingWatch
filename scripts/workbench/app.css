@@ -105,6 +105,17 @@ aside h2{font-size:24px}
 .monitor .row b{color:var(--teal);font-size:14px}
 .monitor p{line-height:1.55;margin:5px 0}
 .monitor button{font-size:13px;padding:9px 12px}
+.later{padding-bottom:10px}
+.later-row{border-top:1px solid var(--line);padding:13px 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.later-row small,.later-update small{display:block;margin:3px 0}
+.later-reader{margin:14px 0;padding:12px 16px;border-left:3px solid #638b80;background:#f0f5f2;color:var(--deep);font-size:14px}
+.later-update{margin:10px 0;padding:14px 16px;background:white;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;font-size:14px}
+.later-update p{font-size:15px;margin:6px 0}
+.impact{overflow-wrap:anywhere}
+.impact blockquote{border-left:3px solid var(--teal);margin:14px 0;padding:10px 14px;background:var(--mist)}
+.impact label:has(input){display:flex;align-items:center;gap:10px}
+.impact input{width:18px;height:18px;margin:0;flex:none}
+.impact fieldset label{margin:6px 0}
 .current-guide,.practice,.guide-description{display:flex;align-items:center;gap:14px}
 .current-guide,.practice{justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:16px 0}
 .guide-description>svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;flex:none}

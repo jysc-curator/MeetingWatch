@@ -21,6 +21,7 @@ from .reviewer_access import AccessDenied, ReviewerAccess
 from . import rental_guide as rental
 from .source_watch import Watch, MODES
 from .city_watch import CityWatch
+from .later_records import LaterWatch
 from .replacement_review import EditionReview
 from .simulate_research import HISTORY, ROOT, ZONING, fixtures
 
@@ -58,7 +59,8 @@ def source_bytes(mode):
 class Trial:
     """Local fixtures, the Salida case, scenario settings and local review actions."""
 
-    def __init__(self, directory, *, restore_rental=False, watch=None, library=None, clock=time.time, live=False):
+    def __init__(self, directory, *, restore_rental=False, watch=None, library=None, clock=time.time, live=False,
+                 follow_up=False):
         self.directory = Path(directory)
         self.clock = clock
         self.limits = None
@@ -67,8 +69,13 @@ class Trial:
             raise LibraryError("A saved library requires --watch with the Salida source folder.")
         if live and not library:
             raise LibraryError("Automatic city checks require a saved --library and --watch folder.")
+        if follow_up and not live:
+            raise LibraryError("Later records require --live and the saved library.")
         self.lock = threading.RLock()
         self.city = None
+        self.later = None
+        if library and (follow_up or (library.folder / "later").exists()):
+            self.later = LaterWatch(library.folder, clock, self.lock, follow_up)
         # An offline reopening must respect any known online changes or expired check.
         if library and (live or (library.folder / "city").exists()):
             self.city = CityWatch(watch, library.folder, clock, live, self.lock)
@@ -162,8 +169,10 @@ class Trial:
     def check_city(self):
         # Network reads run off the desk lock. Other guides stay usable during an outage.
         while not self.stop.is_set():
-            if self.city.refresh(self.stop):
+            if (not self.later or self.clock() >= self.later.state.get("waitUntil", 0)) and self.city.refresh(self.stop):
                 self.check_sources()
+            if self.later and self.clock() >= self.city.state.get("waitUntil", 0):
+                self.later.refresh(self.stop)
             self.stop.wait(30)
 
     def worker(self):
@@ -209,9 +218,12 @@ class Trial:
                 elif protection["retryAfter"]:
                     reason = "busy"
             rows = []
+            later = None
             alerts = [r for r in self.report if r["status"] != "verified"]
             for key, (title, icon) in LABELS.items():
                 item = store.read(key)
+                if key == rental.ISSUE and self.later:
+                    later = self.later.describe(item, desk and key == issue, self.scenario != "observed")
                 state = item["state"]
                 if state in ("unrequested", "superseded"):
                     state = "unrequested" if reason == "open" else "paused"
@@ -236,6 +248,8 @@ class Trial:
                                          count=len(alerts))
                 if self.city:
                     result["sources"]["city"] = self.city.describe(desk)
+                if later:
+                    result["sources"]["later"] = later
                 self.editions.describe(result, desk)
             if desk:
                 result["remaining"] = protection["remaining"]
@@ -282,6 +296,12 @@ class Trial:
                 return dict(self.view(issue, desk), requestOutcome=outcome)
             elif not desk:
                 raise PermissionError
+            elif action == "assess":
+                if issue != rental.ISSUE or not self.later or self.scenario != "observed":
+                    raise ValueError("Open the saved rental guide outside a practice test.")
+                self.check_sources()
+                self.editions.require_current(data)
+                self.later.assess(data, self.store.read(issue))
             elif action in ("release", "rollback"):
                 if issue != rental.ISSUE or not self.editions:
                     raise ValueError("Open a monitored rental guide.")
@@ -301,6 +321,8 @@ class Trial:
                     raise ValueError("Choose a test scenario for the rental guide.")
                 self.check_sources()
                 current = self.editions.require_current(data)
+                if self.later and self.later.describe(store.read(issue), False, False)["held"]:
+                    raise ValueError("Review the held answers before starting a practice test.")
                 if self.scenario != "observed":
                     raise ValueError("End the current test before starting another.")
                 if current["state"] != "available" or any(row["status"] != "verified" for row in self.report):
@@ -475,7 +497,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover_from=None, live=False):
+def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover_from=None, live=False, follow_up=False):
     if recover_from and not library:
         raise LibraryError("Choose a new --library folder for the recovered copy.")
     if library and watch is None:
@@ -484,7 +506,8 @@ def workbench(port=0, *, restore_rental=False, watch=None, library=None, recover
     with session as archive, TemporaryDirectory(prefix="meetingwatch-desk-") as folder:
         with LocalServer(("127.0.0.1", port), Handler) as server:
             server.access = ReviewerAccess(folder)
-            server.trial = Trial(folder, restore_rental=restore_rental, watch=watch, library=archive, live=live)
+            server.trial = Trial(folder, restore_rental=restore_rental, watch=watch, library=archive, live=live,
+                                 follow_up=follow_up)
             worker = threading.Thread(target=server.trial.worker, daemon=True)
             worker.start()
             if watch is not None:
@@ -510,12 +533,13 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--watch", type=Path, help="Automatically check a local Salida source folder every ten seconds")
     parser.add_argument("--live", action="store_true", help="Also check the two Salida meetings online once a day")
+    parser.add_argument("--follow-up", action="store_true", help="Check later Salida council records with --live")
     parser.add_argument("--library", type=Path, help="Save approved editions and history in this private folder")
     parser.add_argument("--recover-from", type=Path, help="Verify a backup and open it in a new --library folder")
     parser.add_argument("--open", action="store_true", help="Open the local studio in your default browser")
     args = parser.parse_args()
     with workbench(args.port, restore_rental=True, watch=args.watch, library=args.library,
-                   recover_from=args.recover_from, live=args.live) as server:
+                   recover_from=args.recover_from, live=args.live, follow_up=args.follow_up) as server:
         print(f"Private workspace  http://127.0.0.1:{server.server_port}/studio", flush=True)
         print(f"Reader view        http://127.0.0.1:{server.server_port}/", flush=True)
         if args.open:

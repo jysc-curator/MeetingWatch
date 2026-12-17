@@ -49,7 +49,9 @@ The original library uses `data/private-research/library/approved.json` and a se
 
 The [source monitor](SOURCE_CHECKS.md#automatic-city-checks) verifies the local files for Salida Ordinance 2026-22 at startup and every ten seconds. With `--live`, it also checks two council listings and six PDFs online daily. A seventh PDF supports the earlier-agenda exercise. The other four examples use saved templates and source identifiers. A simulated vote never becomes the current official outcome on restart.
 
-The recovery launcher opens an independent, offline copy. Use it to inspect the saved approval. Before relying on a recovered copy for current reporting, reopen it with `--live` and check the city status. A fresh recovery does not carry over the active library’s online schedule.
+With `--follow-up`, the [later-record search](LATER_RECORDS.md) checks subsequent Salida council meetings daily. Saved assessments, their reasons, holds and dated additions are in `later/records.json` in the library. Keep this file with the complete private folder.
+
+The recovery launcher opens an independent, offline copy. Use it to inspect the saved approval. **Backup verified** applies to approved guide editions. The guide backup alone omits the online schedules and later assessments. For current reporting, verify the additional records and their review history before relying on a recovered copy.
 
 ## Reproduce the checks
 
@@ -58,7 +60,7 @@ The Windows launchers use the retained Salida capture at `data/private-research/
 ```console
 python -m pytest tests/test_research_library.py -q
 python -m scripts.check_replacements data/private-research/salida-20261216 --saved
-python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --port 8770 --open
+python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --port 8770 --open
 ```
 
 The [automated checks](../tests/test_research_library.py) interrupt a writer before replacement, simulate disk errors, reopen with changed or missing records, verify privacy and restore a backup into a different folder. The [Chrome checks](../scripts/check_replacements.py) use disposable libraries at 320, 375 and 1366 pixels. They approve both practice changes, inspect the three rental editions, restart and recover with zero new preparation attempts.

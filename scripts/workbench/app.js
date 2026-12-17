@@ -168,6 +168,7 @@ const holds = {
 };
 function progress(a) {
   if (a.state==='available') return '';
+  if (issue===rental && data.sources?.later?.held.length && !data.sources.count) return '';
   if (issue===rental && data.sources?.count) {
     if (reviewer || data.sources.city?.problem) return '';
     const n = Object.keys(a.sections).length;
@@ -230,10 +231,10 @@ function reader(a) {
     day(a.reviewed)+'</small></div>'+answer('overview',all.overview)+'</section>';
   if (ids.length) html+='<div class="row heading"><h2>Questions &amp; answers</h2><small>'+ids.length+' available</small></div>'+
     ids.map((id,i)=>'<details class="question" data-id="'+id+'" '+(!i?'open':'')+'><summary>'+
-      esc(all[id].title)+icon('down')+'</summary>'+answer(id,all[id])+
+      esc(all[id].title)+icon('down')+'</summary>'+answerUpdates(id)+answer(id,all[id])+
       '<small>Reviewed '+day(a.section_reviews[id])+'</small></details>').join('');
   if (a.partial && issue===zone) html+='<p class="muted">The overview and project history are withheld until their evidence is confirmed.</p>';
-  if (!ids.length && issue===rental && !data.sources?.count) html+='<section class="intro"><h2>Questions for this guide</h2><ul>'+
+  if (!ids.length && issue===rental && !data.sources?.count && !data.sources?.later?.held.length) html+='<section class="intro"><h2>Questions for this guide</h2><ul>'+
     '<li>How did the residency proposal change the paperwork for a license?</li>'+
     '<li>Did a minimum number of rental nights make it into the final vote?</li>'+
     '<li>What did the council decide at each reading?</li></ul><small>August 4 and September 1, 2026 · Six official files</small></section>';
@@ -341,7 +342,7 @@ const tests = {
   missing:['Missing minutes','See what happens when the final vote cannot be verified. No approval is possible.']
 };
 function currentGuide(a) {
-  const {scenario,count,city} = data.sources;
+  const {scenario,count,city,later} = data.sources;
   const test = tests[scenario];
   const original = !count && a.state==='available';
   const restored = original && data.updates?.[0]?.version===a.version;
@@ -357,6 +358,9 @@ function currentGuide(a) {
       'Affected answers are on hold in all tabs until review or restoration.';
     if (reviewer) control='<button data-action="rollback">'+icon('undo')+'End test &amp; restore original</button>';
     else if (key) control='<button data-action="reviewer">Go to reviewer '+icon('arrow')+'</button>';
+  } else if (later?.held.length && !count) {
+    title='Answers on hold';
+    detail='A later record needs review. '+later.held.map(k=>topics[k]).join(' · ')+'.';
   } else if (original) {
     title=restored?'Original guide restored':'Original guide active';
     detail=restored?'All six files match. The original is back in every tab of this trial. No further action needed.':
@@ -409,6 +413,88 @@ function cityPanel(city) {
     item('Next check',city.checking?null:city.next)+'</dl>'+
     '<div class="citations">'+link(642,'Aug 4')+link(643,'Sep 1')+'</div>'+notices+'</section>';
 }
+const topics={overview:'Overview',residency:'Proof of residency',nights:'Minimum nights',
+  context:'Staff reasoning',readings:'Two readings'};
+const decisionLabels={pending:'Awaiting review',unchanged:'No change',hold:'On hold',update:'Update approved'};
+const laterFile = row=>'<a target="_blank" rel="noopener noreferrer" href="https://salidaco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+
+  row.file+',plainText=false)">File '+row.file+' '+icon('external')+'</a>';
+function answerUpdates(name) {
+  const info=data.sources?.later;
+  if (!info || data.sources.scenario!=='observed') return '';
+  return info.updates.filter(row=>row.topics.includes(name)).map(row=>
+    '<div class="later-reader"><b>Later record · '+day(row.day)+'</b><p>'+esc(row.note)+'</p>'+laterFile(row)+
+    '</div><small>Original September decision</small>').join('');
+}
+function laterPanel(info) {
+  if (!info || data.sources.scenario!=='observed') return '';
+  const issueNote=info.problem || (info.gaps || info.truncated ? 'Some later records could not be checked.' : '');
+  const approved=info.updates.map(r=>'<div class="later-update"><b>'+day(r.day)+' · '+r.topics.map(k=>topics[k]).join(' · ')+
+    '</b><p>'+esc(r.note)+'</p>'+laterFile(r)+' · Reviewed '+stamp(r.at)+'</div>').join('');
+  if (!reviewer) return '<div class="later-reader"><b>September 1 decision</b> · This guide describes the vote on that date. '+
+    'Later records are checked separately.'+(issueNote?' '+esc(issueNote):'')+
+    (info.pending?' Later documents are awaiting review.':'')+approved+'</div>';
+  const rows=info.records.map((r,i)=>{
+    const status=r.problem || (r.reason==='Earlier minutes' && r.status==='pending'?'Reference only':decisionLabels[r.status]);
+    return '<div class="later-row"><div><b>'+day(r.day)+' · '+esc(r.kind)+'</b><small>'+
+      esc(r.reason || 'Text unavailable')+' · '+esc(status)+'</small>'+(r.prior && r.prior!==r.file?'<small>Replaced file '+r.prior+'</small>':'')+
+      laterFile(r)+'</div>'+(r.canReview?'<button data-action="impact" data-id="'+i+'">'+
+      (r.status==='pending'?'Review impact':'Revisit decision')+'</button>':'')+'</div>';
+  }).join('');
+  const history=info.history.map(r=>'<div class="later-update"><b>'+decisionLabels[r.decision]+' · '+day(r.day)+
+    '</b><small>'+stamp(r.at)+' · '+laterFile(r)+'</small><p>'+esc(r.note)+'</p>'+
+    r.topics.map(k=>topics[k]).join(' · ')+'</div>').join('');
+  return '<section class="monitor later"><div class="row"><h2>Later council records</h2><b>'+
+    (info.pending?info.pending+' to review':'No pending changes')+'</b></div>'+
+    '<p>'+info.meetings+' meeting'+(info.meetings===1?'':'s')+' · '+info.checked+' document'+(info.checked===1?'':'s')+
+    ' searched · '+info.packets+' packet listing'+(info.packets===1?'':'s')+'</p>'+
+    '<p class="muted">A reference to earlier minutes does not establish a new vote. For packets, the search covers titles only.</p>'+
+    (issueNote?'<p class="note">'+esc(issueNote)+'</p>':'')+
+    '<small>'+(info.last?'Last search '+stamp(info.last)+' · ':'')+(info.next?'Next '+stamp(info.next):'Automatic search off')+'</small>'+
+    (info.held.length?'<p><b>On hold</b> · '+info.held.map(k=>topics[k]).join(' · ')+'</p>':'')+
+    approved+'<details '+(info.pending || info.held.length?'open':'')+'><summary>Review records ('+info.records.length+')'+icon('down')+
+    '</summary>'+rows+'</details>'+(history?'<details><summary>Review history ('+info.history.length+')'+icon('down')+
+    '</summary>'+history+'</details>':'')+'</section>';
+}
+function impactDialog(index) {
+  const later=data.sources.later, row=later.records[index];
+  dialog('Does this change the guide?','<div class="impact"><p><b>'+day(row.day)+' · '+esc(row.kind)+'</b><br>'+
+    esc(row.name)+' · '+laterFile(row)+'</p>'+
+    (row.excerpt?'<blockquote>'+esc(row.excerpt)+'</blockquote>':'')+
+    '<p>Open the official file and compare it with the September decision. '+(row.hash?'':'Only the listing was checked. ')+
+    'A new decision replaces the previous assessment for this record and keeps its history.</p>'+
+    '<label>Impact<select id="impact"><option value="">Choose an outcome</option><option value="unchanged">No effect on the guide</option>'+
+    '<option value="hold">Hold affected answers</option>'+
+    (row.hash && !row.duplicate?'<option value="update">Approve a dated update</option>':'')+'</select></label>'+
+    '<fieldset hidden><legend>Affected answers</legend>'+Object.entries(topics).map(([id,title])=>
+      '<label><input type="checkbox" value="'+id+'">'+title+'</label>').join('')+'</fieldset>'+
+    '<label><span id="reason-label">Reason for review · reviewer history only</span><textarea id="impact-note" rows="3" maxlength="600"></textarea></label>'+
+    '<p id="effect"></p><label><input type="checkbox" id="official-checked">I checked the official file and confirmed this assessment.</label></div>',
+    'assess','Save assessment');
+  const form=$('.impact');
+  Object.assign(form.dataset,{record:row.record,evidence:row.evidence,revision:later.revision,token:data.sources.token,version:data.active.version});
+  const confirm=$('#official-checked'), select=$('#impact');
+  function validate(){
+    $('#modal [data-action=assess]').disabled=!confirm.checked || !select.value || !$('#impact-note').value.trim() ||
+      (select.value!=='unchanged' && !form.querySelector('fieldset input:checked'));
+  }
+  let visibleToReaders=false;
+  form.addEventListener('input',e=>{
+    if (e.target!==confirm) confirm.checked=false;
+    const update=select.value==='update', hold=select.value==='hold';
+    if (visibleToReaders!==update) {
+      // Do not carry a private rationale over to reader-facing copy.
+      $('#impact-note').value='';
+      visibleToReaders=update;
+    }
+    form.querySelector('fieldset').hidden=!update && !hold;
+    $('#reason-label').textContent=update?'Dated explanation · visible to local readers':'Reason for review · reviewer history only';
+    $('#effect').textContent=update?'This adds a dated explanation above the original answers. The historical vote stays intact.':
+      hold?'The overview and selected answers will be hidden until reviewed.':'';
+    $('#modal [data-action=assess]').textContent=update?'Approve update':'Save assessment';
+    validate();
+  });
+  validate();
+}
 function sourcePanel(a) {
   const {scenario,count,report,city} = data.sources;
   const approved = !!a.change, testing = scenario!=='observed';
@@ -421,7 +507,7 @@ function sourcePanel(a) {
     (city?.checking?'Checking…':approved?(testing?'Test approved':'Replacement approved'):(report.length-count)+' of '+report.length+' verified')+
     '</b></div>'+cityPanel(city)+'<p class="muted">'+(city?.checking?'':approved?esc(a.change.summary):count?
       (data.replacement?'Check the evidence below before approving the revised guide.':'Approval is on hold until the records can be verified.'):
-      'Saved files are checked every 10 seconds. No changes need review.')+'</p>'+
+      'The six original files are checked locally every 10 seconds.')+'</p>'+
     (approved ? '' :
       count ? (city?.problem?'':report.filter(row=>row.status!=='verified').map(sourceAlert).join(''))+
       '<p><b>On hold</b> · '+affected.join(' · ')+'</p>'+
@@ -430,7 +516,8 @@ function sourcePanel(a) {
       (data.archive?'<button data-action="archive">'+icon('book')+' View original copy</button>':'') : '')+
     '<details><summary>All meeting documents '+icon('down')+'</summary>'+
     report.map(r=>'<div class="inventory"><span>'+esc(r.label)+'</span><small>File '+r.file+
-      (r.found && r.file!==r.found?' → '+r.found:'')+' · '+esc(r.status)+'</small></div>').join('')+'</details></section>'+practice;
+      (r.found && r.file!==r.found?' → '+r.found:'')+' · '+esc(r.status)+'</small></div>').join('')+'</details></section>'+
+    laterPanel(data.sources.later)+practice;
 }
 const stamp = iso => new Date(iso).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'medium'});
 function editions(a) {
@@ -498,6 +585,7 @@ function render() {
   const a = data.active;
   sidebar();
   $('#main').innerHTML = hero(a)+storage()+(data.sources?currentGuide(a):'')+(reviewer && data.sources?.report ? sourcePanel(a) : '')+
+    (!reviewer?laterPanel(data.sources?.later):'')+
     (a.change && !reviewer?'<div class="note"><b>'+(a.change.kind==='decision'?'Private simulation':'Citation updated')+
       ' · '+stamp(a.change.at)+'</b><p>'+esc(a.change.summary)+'</p></div>':'')+
     editions(a)+(reviewer ? review(a) : reader(a));
@@ -653,7 +741,7 @@ async function load(action='view', extra={}, force=false) {
         toast(result.library.backup?'Backup verified':'Backup failed. Check disk space and folder access.');
         return;
       }
-      if (['inspect','release','rollback'].includes(action) && $('.current-guide')) {
+      if (['inspect','release','rollback','assess'].includes(action) && $('.current-guide')) {
         trialTabs?.postMessage('refresh');
         $('.current-guide').focus({preventScroll:true});
         $('.current-guide').scrollIntoView({block:'nearest'});
@@ -664,6 +752,7 @@ async function load(action='view', extra={}, force=false) {
         release:result.sources?.scenario==='observed'?'Approved for this private trial':'Test approved. End the test to return to the original.',
         rollback:'Test ended. Original restored in all trial tabs.'};
       if (result.library && action==='save') messages.save='Draft saved for this session. Approve to keep it.';
+      if (action==='assess') messages.assess='Assessment saved in the private library';
       if (result.library && action==='approve') messages.approve='Approved and saved on this computer';
       if (result.requestOutcome) messages.request={queued:'Request queued',shared:'Joined the existing request',
         reused:'The approved guide is ready',blocked:'No new work started. Check the guide status.'}[result.requestOutcome];
@@ -715,6 +804,10 @@ document.addEventListener('click', e=>{
     case 'limits': return limitsDialog();
     case 'counts': return load('view',{},true);
     case 'scenarios': return scenarioDialog();
+    case 'impact': return impactDialog(Number(id));
+    case 'assess': return load('assess',{...$('.impact').dataset,decision:$('#impact').value,note:$('#impact-note').value,
+      confirmed:$('#official-checked').checked,topics:$('#impact').value==='unchanged'?[]:
+        Array.from(document.querySelectorAll('.impact fieldset input:checked'),input=>input.value)});
     case 'inspect': {
       const choice = $('.test-options input:checked');
       if (choice) return load('inspect',{scenario:choice.value,token:$('#modal').dataset.startToken});

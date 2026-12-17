@@ -38,8 +38,9 @@ class Unavailable(Exception):
 class Downloads:
     """One listing, followed only by unique numeric attachments at the fixed city host."""
 
-    def __init__(self, stop):
+    def __init__(self, stop, *, calls=7, budget=None):
         self.stop = stop
+        self.max_calls, self.budget = calls, MAX_PASS if budget is None else budget
         self.deadline = time.monotonic() + MAX_SECONDS
         self.used = self.calls = self.wait = 0
         self.halted = False
@@ -49,14 +50,17 @@ class Downloads:
             raise Unavailable("City check interrupted or timed out")
 
     def get(self, file=None):
+        return self.fetch(CALENDAR if file is None else BASE.format(file), FILTER if file is None else None,
+                          MAX_CALENDAR if file is None else MAX_PDF)
+
+    def fetch(self, url, params, limit):
         self.check()
-        if self.halted or self.calls >= 7 or self.used >= MAX_PASS:
+        if self.halted or self.calls >= self.max_calls or self.used >= self.budget:
             raise Unavailable("City check stopped at its limit")
-        url = CALENDAR if file is None else BASE.format(file)
-        limit = min(MAX_CALENDAR if file is None else MAX_PDF, MAX_PASS - self.used)
+        limit = min(limit, self.budget - self.used)
         self.calls += 1
         try:
-            with requests.get(url, params=FILTER if file is None else None,
+            with requests.get(url, params=params,
                               headers={**UA, "Accept-Encoding": "identity", "Cache-Control": "no-cache"},
                               stream=True, allow_redirects=False, timeout=(5, 15)) as response:
                 if response.status_code in (429, 503):
@@ -201,7 +205,8 @@ class CityWatch(Watch):
                     pending["lastMatch"] = now
             delay = max(INTERVAL if complete else RETRY, session.wait)
             self.save(dict(pending, checking=False, due=now + delay, finished=now, records=files,
-                           notices=notices, problem=problem, calls=session.calls, size=session.used))
+                           notices=notices, problem=problem, calls=session.calls, size=session.used,
+                           waitUntil=now + max(RETRY, session.wait) if session.halted else 0))
             return True
         except OSError:
             with self.lock:

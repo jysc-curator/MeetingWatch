@@ -17,7 +17,7 @@ Open the [saved reviewer](http://127.0.0.1:8770/studio?issue=co-city-salida%2For
 | August 4, 2026 | 1386 | 1387 | 1398 |
 | September 1, 2026 | 1413 | 1414 | 1419 |
 
-**Scope** · The [monitor](../scripts/city_watch.py) covers these two meetings for Salida Ordinance 2026-22. It inspects the public attachment list for each. It does not search other meetings, the municipal code or other jurisdictions for subsequent amendments.
+**Scope** · The [original PDF monitor](../scripts/city_watch.py) covers these two meetings for Salida Ordinance 2026-22. A [separate daily search](LATER_RECORDS.md) checks later council records. Neither searches the current municipal code or other jurisdictions.
 
 ### Schedule and limits
 
@@ -46,10 +46,10 @@ The first two commands use simulated responses in temporary workspaces. The Chro
 ```console
 python -m pytest tests/test_city_watch.py -q
 python -m scripts.check_city_watch data/private-research/salida-20261216
-python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --port 8770 --open
+python -m scripts.research_workbench --watch data/private-research/salida-20261216 --library data/private-research/library --live --follow-up --port 8770 --open
 ```
 
-To stop online checks, stop the workspace and omit `--live` on reopening. A library with prior city check history retains known holds and stops presenting an expired check as current. A separate offline workspace can still use a saved capture for practice.
+To stop online checks, stop the workspace and omit both `--live` and `--follow-up` on reopening. A library with prior city check history retains known holds and stops presenting an expired check as current. A separate offline workspace can still use a saved capture for practice.
 
 ## Try the comparison
 
@@ -95,4 +95,4 @@ python -m scripts.check_source_watch data/cache/salida-snapshot
 
 ## Next decision
 
-An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. The [replacement review trial](REPLACEMENT_REVIEW.md) demonstrates citation updates, a fictional change in outcome, dated history and rollback. The next private check will look for later meetings and let the reviewer assess whether a supplement changes an answer.
+An exact restoration can reuse the original approval. A genuinely new file still needs a new dated edition. The [replacement review trial](REPLACEMENT_REVIEW.md) demonstrates citation updates, a fictional change in outcome, dated history and rollback. [Later council records](LATER_RECORDS.md) have a separate review queue. An assessment there cannot override a problem with the six original documents.

@@ -78,4 +78,4 @@ python -m pytest tests/test_private_research.py -q
 
 Run `python -m scripts.check_workbench` with local Chrome and Playwright to exercise the two screens. The [browser check](../scripts/check_workbench.py) blocks external requests and uses a separate temporary server. The [automated tests](../tests/test_research_workbench.py) check reader isolation, editing, source changes, rejection and stale approvals.
 
-**Next step** · [Test later meetings and corrections privately](ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge). Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.
+**Next step** · Check the two October packets flagged by the [later-record search](LATER_RECORDS.md) and test recovery of saved assessments. Keep public requests off until hosted access controls, real free capacity, service failure and rollback have been demonstrated.
