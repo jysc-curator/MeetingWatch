@@ -122,9 +122,64 @@ def check(browser, width):
     check_housing(page, payload)
     check_zoning(page, payload)
     check_spending(page, payload)
+    check_featured(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_featured(page, payload):
+    area = "co-city-colorado-springs"
+    district = dict(position=0, key="1"*16, headline="Barnes & Powers", agenda_item="2.A", page=2)
+    airport = dict(position=1, key="2"*16, headline="Possible closed session <img src=x>",
+                   agenda_item="3.A", action="Discuss land development", why_it_matters="Grant compliance")
+    event = dict(area=area, city="Colorado Springs", session="Council", date="2026-12-16",
+                 time="3:00 PM", timingNote="After the board meeting", status="Scheduled", id="d"*16,
+                 agenda="https://example.org/agenda.pdf", motions=[], featured=[district, airport],
+                 agendaItems=["Ordinance No. 26-72 to dissolve a district",
+                              "Federal Aviation Administration at the Colorado Springs Airport"])
+    old = dict(event, id="e"*16, date="2026-10-01", featured=[], agendaItems=["FAA at Colorado Springs Airport"])
+    payload.update(areas={area: dict(city=event["city"], state="CO", kind="city", zone="America/Denver")},
+                   upcoming=[event], meetings=[old], people={})
+    page.goto(SITE+"?period=upcoming")
+    page.wait_for_selector(".featured")
+    assert page.locator("article").count() == 1 and page.locator(".featured li").count() == 2
+    assert "After the board meeting" in page.inner_text("article")
+    assert "Grant compliance" in page.inner_text(".featured") and not page.locator(".featured img").count()
+    assert page.is_visible('[data-issue="ordinance-26-72"]')
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator(".featured [data-topic]").last.press("Enter")
+    assert "topic="+airport["key"] in page.url
+    page.reload()
+    page.wait_for_selector(".mentions")
+    assert "Discuss land development" in page.locator(".excerpt").first.inner_text()
+    assert page.locator('.excerpt a[href$="#page=2"]').count() == 1
+    assert not page.locator(".excerpt img").count()
+    assert page.evaluate("document.getElementById('detail').scrollWidth <= innerWidth")
+    page.click(".mentions button")
+    assert page.input_value("#query") == "Colorado Springs Airport"
+    assert "period=all" in page.url and "view=timeline" in page.url and "topic=" not in page.url
+    assert page.inner_text("#count") == "2 meetings"
+    page.click("#save")
+    page.fill("#watch-name", "Airport coverage")
+    page.click("#save-form button")
+    assert "Airport coverage" in page.inner_text(".watch")
+    page.click("#close")
+    for query, count in (("FAA", 2), ("Federal Aviation Administration", 2),
+                         ("Grant compliance", 1), ("Barnes compliance", 0)):
+        page.goto(SITE+"?period=all&q="+query)
+        page.wait_for_selector("article" if count else ".empty")
+        assert page.locator("article").count() == count
+        if count:
+            assert page.locator(".featured li").count() == 1 and "Barnes" not in page.inner_text(".featured")
+    page.goto(SITE+"?period=all&record="+event["id"])
+    page.wait_for_selector(".excerpt")
+    assert page.locator(".excerpt").count() == 2
+    event.pop("featured")
+    page.goto(SITE+"?period=all&record="+event["id"]+"&topic="+airport["key"])
+    page.wait_for_selector(".excerpt")
+    assert "linked topic is unavailable" in page.inner_text("#content")
+    assert page.locator(".excerpt").count() == 2
 
 
 def check_issues(page, payload):

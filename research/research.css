@@ -75,6 +75,25 @@ h3 button{color:var(--ink);text-align:left;font-weight:650;letter-spacing:inheri
 .story strong,.excerpt strong{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--teal);margin-right:.6em}
 .story.minutes strong,.excerpt.minutes strong{color:#8b521b}
 .story.minutes strong{display:block;margin-bottom:4px}
+.timing{font-size:14px;color:var(--quiet);margin:5px 0 12px}
+.topic-label{font-size:12px;font-weight:700;letter-spacing:.065em;text-transform:uppercase;color:var(--quiet)}
+.featured{margin-top:15px}
+.featured ul{list-style:none;margin:6px 0 0;padding:0}
+.featured li{padding:13px 0;border-top:1px solid var(--line)}
+.featured li:last-child{border-bottom:1px solid var(--line)}
+.featured [data-topic]{width:100%;justify-content:flex-start;text-align:left;font-size:17px;line-height:1.35;gap:9px}
+.featured [data-topic] svg{margin-left:auto}
+.item-number{font-size:12px;padding:3px 7px;background:var(--pale);border-radius:4px;max-width:35%;flex-shrink:0}
+.impact{margin:6px 0;color:#405354;font-size:14px}
+.impact b{color:var(--ink);margin-right:.25em}
+.featured .issue-link{margin:2px 0 0}
+.excerpt h4{font-size:19px;line-height:1.35;margin:8px 0}
+.excerpt .topic-label{margin:14px 0 5px}
+.mentions{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;background:#f2f7f4;padding:14px;margin:16px 0 0;border-radius:7px}
+.mentions label{font-weight:600;font-size:14px;flex:1 1 220px;min-width:0}
+.mentions input{display:block;width:100%;padding:9px 10px;margin-top:5px;border-radius:5px;border:1px solid #9ab5aa;font-weight:400;background:white}
+.mentions button{min-height:42px}
+.mentions small{flex-basis:100%;color:var(--quiet)}
 .bottom{margin-top:14px}
 .bottom button,.source-links,.pages,dialog .bar{font-size:14px}
 .source-links{flex-wrap:wrap;gap:8px 18px}
@@ -158,6 +177,11 @@ th:first-child,td:first-child{text-align:left}
  h2{font-size:18px}
  h3{font-size:18px}
  .story{font-size:14px}
+ .featured [data-topic]{font-size:16px;align-items:flex-start;flex-wrap:wrap;gap:6px}
+ .featured [data-topic] span:not(.item-number){flex:1 1 145px}
+ .featured [data-topic] svg{margin-top:2px}
+ .item-number{max-width:100%}
+ .mentions button{min-height:34px}
  .switch button{padding:5px 8px;gap:5px;font-size:13px}
  .switch svg{width:15px!important}
  .bottom{align-items:flex-end;gap:8px}

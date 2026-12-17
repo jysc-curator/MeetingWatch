@@ -29,6 +29,7 @@ function terms(query) {
   return [...new Set(words)].filter(Boolean).sort((a,b)=>b.length-a.length);
 }
 function includesTerm(text,term) {
+  if (term==='faa') return /\bfaa\b/.test(text);
   if (!/\b\d{4}-\d+$/.test(term)) return text.includes(term);
   // Do not connect Ordinance 2026-1 to Ordinance 2026-19.
   let offset = -1;
@@ -82,8 +83,23 @@ function when(m) {
 }
 function makeIndex(m,upcoming) {
   const entries=m.agendaItems.map(text=>({type:'agenda',text}));
+  if (m.status==='Scheduled' && !m.unconfirmed && Array.isArray(m.featured)) {
+    for (const topic of m.featured) {
+      const entry=entries[topic?.position];
+      if (entry && Number.isInteger(topic.position) && /^[0-9a-f]{16}$/.test(topic.key) &&
+          typeof topic.headline==='string' && topic.headline) entry.topic=topic;
+    }
+  }
   m.motions.forEach(([page,text],index)=>entries.push({type:'minutes',page,text,index}));
-  for (const entry of entries) entry.search=plain(entry.text);
+  for (const entry of entries) {
+    // Exact issue matching and change detection use the original passage only.
+    entry.search=plain(entry.text);
+    const t=entry.topic;
+    let text=t?plain([entry.text,t.agenda_item,t.headline,t.action,t.why_it_matters].join(' ')):entry.search;
+    if (/\bfederal aviation administration\b/.test(text)) text+=' faa';
+    else if (/\bfaa\b/.test(text)) text+=' federal aviation administration';
+    entry.discovery=text;
+  }
   return {...m, upcoming, entries, meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
 }
 function defaultSort(s) {
@@ -105,14 +121,16 @@ function read() {
     choice:member && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
     agendas:p.get('agendas')==='1',minutes:p.get('minutes')==='1',motions:p.get('motions')==='1',
     page:Math.min(99999,Math.max(1,parseInt(p.get('page'),10)||1)),record:p.get('record')||'',
+    topic:p.get('topic')||'',
     sort:['asc','desc'].includes(p.get('sort'))?p.get('sort'):defaultSort({mode,period})};
 }
 function update(change, push=true) {
   if (!loaded) return;
-  const state={...current,record:'',page:1,...change};
+  const state={...current,record:'',topic:'',page:1,...change};
   const url=new URL(location.href);
   url.search='';
   for (const key of ['q','area','issue','state','member','choice','from','to','record']) if (state[key]) url.searchParams.set(key,state[key]);
+  if (state.record && state.topic) url.searchParams.set('topic',state.topic);
   if (state.issue && state.compare) url.searchParams.set('compare',state.compare);
   if (state.issue && state.guide) url.searchParams.set('guide',state.guide);
   for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
@@ -144,7 +162,7 @@ function search(m, tokens, s=current) {
     if (!hits.length) return null;
   }
   if (needed.length) {
-    hits=hits.filter(e=>needed.every(t=>includesTerm(e.search,t)));
+    hits=hits.filter(e=>needed.every(t=>includesTerm(e.discovery,t)));
     if (!hits.length) return null;
   }
   return {m,hits,needed};
@@ -175,16 +193,55 @@ function contextLink(m,entry) {
   if (item?.guide?.indexedVotes && current.member && entry.type==='minutes') return guideVote(item,m,current.member);
   return issueLink(m.area,entry.issue);
 }
+function timing(m) {
+  return m.upcoming && m.timingNote?'<p class="timing">'+esc(m.timingNote)+'</p>':'';
+}
+function topicSummary(t,tokens,detail=false) {
+  return (detail && t.action?'<p>'+marked(t.action,tokens)+'</p>':'')+
+    (t.why_it_matters?'<p class="impact"><b>Why it matters</b> '+marked(t.why_it_matters,tokens)+'</p>':'');
+}
+// A suggested keyword search within one jurisdiction, never an inferred issue or vote.
+function suggestedPhrase(e) {
+  return e.text.match(/\b(?:[A-Z][a-z]+ ){1,4}(?:Airport|Park|Creek|Road|Street|Avenue|Bridge|Trail|Center|School)\b/)?.[0] ||
+    (/\bfederal aviation administration\b/i.test(e.text)?'FAA':'');
+}
+function topicPath(m,e) {
+  const phrase=suggestedPhrase(e);
+  if (e.issue || !phrase) return contextLink(m,e);
+  return '<button class="issue-link" data-mentions="'+esc(phrase)+'" data-area="'+esc(m.area)+'">'+
+    'Find mentions of '+esc(phrase)+icon('arrow')+'</button>';
+}
+function topicList(m,entries,tokens) {
+  const count=m.featured.length;
+  const label=entries.length===count?plural(count,'featured topic'):entries.length+' of '+count+' featured topics';
+  return '<div class="featured"><div class="topic-label">'+label+' · On the agenda</div><ul>'+
+    entries.map(e=>{
+      const t=e.topic;
+      return '<li><button data-open="'+m.id+'" data-topic="'+t.key+'">'+
+        (t.agenda_item?'<span class="item-number">'+esc(t.agenda_item)+'</span>':'')+
+        '<span>'+marked(t.headline,tokens)+'</span>'+icon('arrow')+'</button>'+
+        topicSummary(t,tokens)+topicPath(m,e)+'</li>';
+    }).join('')+'</ul></div>';
+}
 function card({m,hits,needed},tokens) {
   const timeline=current.mode==='timeline';
   const button='data-open="'+m.id+'"';
   const primary=hits.find(e=>e.type==='agenda' && !/^(?:(?:[A-Z]\d+|\d+\.) )?(?:recognition|proclamation|city council minutes|minutes of|approval of minutes|approve .*minutes|pledge of allegiance|staff emergency|changes\/postponements)/i.test(e.text))||hits[0];
+  const featured=hits.filter(e=>e.topic);
   let sample='';
-  if (primary) {
+  if (featured.length) {
+    sample=topicList(m,featured,needed);
+    const motion=hits.find(e=>e.type==='minutes');
+    if (motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
+  } else if (m.upcoming && !m.featured && hits.length>1 && !m.unconfirmed && m.status==='Scheduled') {
+    // Earlier snapshots and regional calendars may have passages without briefings.
+    sample=hits.slice(0,5).map(e=>story(m,e,needed,205)+contextLink(m,e)).join('');
+    if (hits.length>5) sample+='<p>Open the record for '+(hits.length-5)+' more excerpts.</p>';
+  } else if (primary) {
     const stage=timeline && needed.length && primary.type==='agenda' &&
       primary.text.match(/\b(first reading|second reading|final reading|public hearing)\b/i);
     if (stage) sample='<span class="stage">Agenda mentions '+esc(stage[0].toLowerCase())+'</span>';
-    sample+=story(m,primary,needed,timeline?490:205);
+    sample+=story(m,primary,needed,timeline?490:205)+contextLink(m,primary);
     const motion=hits.find(e=>e.type==='minutes');
     if (primary!==motion && motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
   } else {
@@ -192,10 +249,10 @@ function card({m,hits,needed},tokens) {
       m.agenda||m.minutes?'Searchable excerpts are unavailable. Check the linked documents.':'Only the calendar listing is available for this date.')+'</p>';
   }
   return '<article><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
-    '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+sample+
-    contextLink(m,primary)+
+    '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+timing(m)+sample+
     '<div class="bar bottom">'+sources(m)+'<button class="more" '+button+'>'+
-    (needed.length && hits.length>1 ? 'View '+hits.length+' matches' : 'View record')+
+    (featured.length && featured.length<m.featured.length?'View all '+m.featured.length+' topics':
+      needed.length && hits.length>1 ? 'View '+hits.length+' matches' : 'View record')+
     icon('arrow')+'</button></div></article>';
 }
 function cityOptions(found) {
@@ -300,25 +357,37 @@ function dialog(html,canCopy=false) {
 }
 function showRecord(m,tokens) {
   const matched=search(m,tokens);
-  const active=matched && (matched.needed.length||current.member||current.issue)?matched.hits:[];
+  const selected=current.topic && m.entries.find(e=>e.topic?.key===current.topic);
+  const active=selected?[selected]:matched && (matched.needed.length||current.member||current.issue)?matched.hits:[];
   const entries=active.concat(m.entries.filter(e=>!active.includes(e)));
-  let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+badges(m)+sources(m);
+  let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+timing(m)+badges(m)+sources(m);
   if (m.agenda && m.source && !m.unconfirmed) html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
   if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
   if (m.archived) html+='<p>Selected evidence comes from an archived MyTown agenda.</p>';
+  if (current.topic && !selected) html+='<p class="note">The linked topic is unavailable in this copy. Check the meeting documents for updates.</p>';
   if (!entries.length) html+='<p class="note">This record has no searchable excerpts. Check the official source for details.</p>';
+  else if (m.upcoming && m.featured) html+='<p class="note">These are agenda proposals. Check the minutes after the meeting to see what happened.</p>';
   else html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
   if (m.minutes && !m.motions.length) html+='<p>Minutes are linked. No motion excerpts are available for this record.</p>';
-  if (active.length) html+='<h3>Matching excerpts ('+active.length+')</h3>';
+  if (active.length && !selected) html+='<h3>Matching excerpts ('+active.length+')</h3>';
   entries.forEach((e,i)=>{
     if (active.length && i===active.length) html+='<h3>Other excerpts from this meeting</h3>';
     const vote=e.type==='minutes';
     const ref=e.text.match(/\b(?:ordinance|resolution)\s+(?:no\.?\s*)?\d{4}-\d{1,5}\b/i) ||
       (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
-    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal')+'</strong>'+
+    const t=e.topic;
+    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+
+      (t?'<h4>'+marked(t.headline,tokens)+'</h4>'+topicSummary(t,tokens,true)+'<div class="topic-label">Agenda excerpt</div>':'')+
       marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
-      '<div>'+contextLink(m,e)+'</div></div>';
+      (t?.page && m.agenda?'<span class="page-link">'+link('Agenda p. '+t.page,m.agenda.split('#')[0]+'#page='+t.page)+'</span>':'')+
+      '<div>'+contextLink(m,e)+'</div>';
+    if (t && !e.issue) html+='<form class="mentions" data-area="'+esc(m.area)+'">'+
+      '<label>Find mentions in '+esc(areaName(m.area))+'<input type="search" required maxlength="160" '+
+      'placeholder="Keyword or phrase" value="'+esc(suggestedPhrase(e))+'"></label>'+
+      '<button>Search timeline '+icon('arrow')+'</button>'+
+      '<small>Check each match before connecting events. Use Save search on the timeline to follow updates in this browser. Desktop alerts require Research to stay open.</small></form>';
+    html+='</div>';
   });
   dialog(html,true);
 }
@@ -331,7 +400,7 @@ function coverage() {
   dialog('<h2 id="heading">Archive coverage</h2><p>Through '+stamp(meetings.find(m=>!m.upcoming).date)+'. Counts cover past meetings. The date filter also includes '+meetings.filter(m=>m.upcoming).length+' calendar entries for today or later when you choose “All dates”. Times are local to each jurisdiction.</p>'+
     '<table><thead><tr><th>Jurisdiction</th><th>Records</th><th>Agenda text</th><th>Motions</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
     '<p>Search covers selected agenda text, evidence from checked briefings and motion excerpts. A link alone does not make an entire document searchable. Colorado Springs coverage is partial. Chaffee County and Manitou Springs coverage starts in 2026. Some upcoming records include only a calendar listing.</p>'+
-    '<p>Use quotation marks for an exact phrase. Unquoted terms must appear in the same excerpt or the meeting details. Filters describe which documents a meeting has.</p>'+
+    '<p>Use quotation marks for an exact phrase. Terms must appear in the same topic, excerpt or meeting details. FAA also finds Federal Aviation Administration. Filters describe which documents a meeting has.</p>'+
     '<p>Timelines show mentions. Read the official documents before connecting events or reporting a decision. A blank result can mean that a file was unavailable or unreadable.</p>'+
     '<p>This public preview runs in your browser. Search terms appear in the shareable URL. Anyone with the link can open it.</p>'+
     link('Archive and research guide','https://github.com/jysc-curator/MeetingWatch/tree/codex/meetingwatch-archive'));
@@ -354,7 +423,17 @@ function dismiss() {
   if (current.record) update({page:current.page},false);
   else $('detail').close();
 }
+function findMentions(area,q) {
+  if (!q.trim()) return;
+  reset({q:q.trim(),area,period:'all',mode:'timeline',sort:'asc'});
+  window.scrollTo(0,0);
+}
 function bind() {
+  $('content').addEventListener('submit',e=>{
+    if (!e.target.matches('.mentions')) return;
+    e.preventDefault();
+    findMentions(e.target.dataset.area,e.target.querySelector('input').value);
+  });
   $('finder').onsubmit=e=>{
     e.preventDefault();
     update({q:$('query').value.trim()});
@@ -393,7 +472,8 @@ function bind() {
     if ('choice' in d) update({choice:d.choice});
     if (d.term) reset({q:d.term,area:legacyCity(d.city),mode:'timeline',sort:'asc'});
     if ('reset' in d) reset();
-    if (d.open) update({record:d.open,page:current.page});
+    if (d.open) update({record:d.open,topic:d.topic||'',page:current.page});
+    if (d.mentions) findMentions(d.area,d.mentions);
     if (d.trace) {
       const m=meetings.find(x=>x.id===current.record);
       reset({q:d.trace,area:m.area,period:m.upcoming?'all':'history',mode:'timeline',sort:'asc'});

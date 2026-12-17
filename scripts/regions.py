@@ -255,6 +255,32 @@ def refresh(db, area, now, cache=None):
     return len(seen)
 
 
+def add_topics(row, meeting):
+    """Enrich only the same verified passages already included in the public index."""
+    if (row["status"] != "Scheduled" or row.get("unconfirmed")
+            or meeting.get("agenda_briefing_status") != "verified"):
+        return
+    if meeting.get("timing_note"):
+        row["timingNote"] = meeting["timing_note"]
+    featured = []
+    for item in (meeting.get("agenda_briefing") or {}).get("items", []):
+        text = item.get("evidence")
+        if not text or text not in row["agendaItems"] or not item.get("headline"):
+            continue
+        # Focus links survive reordering. Never silently point to a replacement passage.
+        key = hashlib.sha256(text.encode()).hexdigest()[:16]
+        topic = dict(key=key, position=row["agendaItems"].index(text))
+        for field in ("agenda_item", "headline", "action", "why_it_matters"):
+            if isinstance(item.get(field), str):
+                topic[field] = item[field]
+        page = item.get("source_page")
+        if type(page) is int and page > 0 and not row.get("archived"):
+            topic["page"] = page
+        featured.append(topic)
+    if featured:
+        row["featured"] = featured
+
+
 def attach(db, payload, feed=None, now=None, unavailable=()):
     """Retain old URLs and isolate state-specific IDs, clocks and day boundaries."""
     now = now or datetime.now(timezone.utc)
@@ -273,13 +299,15 @@ def attach(db, payload, feed=None, now=None, unavailable=()):
             evidence = []
             if m["status"] == "Scheduled" and m.get("agenda_briefing_status") == "verified":
                 evidence = [item["evidence"] for item in m["agenda_briefing"]["items"] if item.get("evidence")]
-            payload["upcoming"].append(dict(
+            row = dict(
                 id=identity(archive_key(db, m)), area=area.key, city=m["city"], date=m["date"],
                 time=m.get("start_time_local"), session=m["meeting_type"], status=m["status"],
                 source=m.get("url") or m.get("source"), agenda=m.get("agenda_url"),
                 archive=m.get("archive_url"),
                 archived=(m.get("agenda_briefing_provenance") or {}).get("source_kind") == "mytown-agenda",
-                agendaItems=evidence, motions=[], unconfirmed=bool(m.get("stale_from_previous_run"))))
+                agendaItems=evidence, motions=[], unconfirmed=bool(m.get("stale_from_previous_run")))
+            add_topics(row, m)
+            payload["upcoming"].append(row)
     for r in db.execute("SELECT record FROM regional_records ORDER BY jurisdiction,event_id"):
         m = json.loads(r[0])
         area = AREAS[m["area"]]

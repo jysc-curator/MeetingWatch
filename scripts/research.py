@@ -246,6 +246,7 @@ def export(db, today):
                     (m["version"],)) if r[0]))
                 if (meta.get("evidence") or {}).get("source_kind") == "mytown-agenda":
                     rec["archived"] = True
+                regions.add_topics(rec, meta)
         if m["status"] == "Scheduled" and rec["minutes"]:
             doc = db.execute("""SELECT document,text_sha256 FROM minutes WHERE meeting_key=? AND
                 meeting_date=? AND url=? ORDER BY document DESC LIMIT 1""",

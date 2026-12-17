@@ -11,10 +11,10 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 3. Watchlists, votes and local expansion | Live in Research, with a voting pilot | Save searches, see changes and check named votes |
 | 4. Issue tracking, reporting and a Texas pilot | In progress · tracking and change detection live in Research | Compare meeting evidence and follow changes to numbered issues |
 | 4.5. Understanding local government | Four guides live · [automation evaluated](AUTOMATION_EVALUATION.md) | Understand a decision, check the debate and look up an official’s recorded votes |
-| 4.6. On-demand research and shared knowledge | [Packet monitoring](OCTOBER_PACKETS.md#automatic-pdf-checks) and [replacement practice](PACKET_REVIEW.md) tested privately · public requests off | See dated updates while the supporting records match and retain holds after recovery |
+| 4.6. On-demand research and shared knowledge | Featured topics in Research · public requests off | Scan all featured proposals, share one and follow its history |
 | 5. MeetingWatch Pro | Optional proposal | Test whether professional tools save enough time to justify a subscription |
 
-**Next milestone** · [Connect packet detection to private review](#phase-46--on-demand-research-and-shared-knowledge). In a disposable copy, hand the exact file flagged by the monitor to a reviewer. Check that a second replacement invalidates the open review. Keep any newly flagged comparison on hold and packet-only reader updates disabled until the entire process has been verified.
+**Next milestone** · [4.6D — Verified Pueblo decisions](#phase-46--on-demand-research-and-shared-knowledge). Recheck the official files and page references for the 33 approvals from June 8 and June 22. Show the date, motion, tally and source pages only where the evidence still matches. Keep other outcomes unknown and assess whether the preview saves reporting time.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -136,6 +136,17 @@ The [Salida energy code pilot](https://jysc-curator.github.io/MeetingWatch/resea
 ## Phase 4.6 · On-demand research and shared knowledge
 
 **Goal** · Keep routine coverage automatic. Prepare selected high-interest guides in advance and let readers request others. A published explanation stays freely available to everyone while its evidence is current.
+
+### Phase 4.6D · Newsroom preview
+
+- [x] **Spot the story.** Show every featured headline on a verified upcoming meeting with its timing, significance and links to the records. Choose a headline to share the specific passage. The [December 16 example](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5) includes both Barnes & Powers and a proposed closed session. The agenda cannot confirm whether the session happened.
+- [x] **Follow a topic.** Search for FAA or Federal Aviation Administration. Open the [airport proposal](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5&topic=bf5139db5ef36061), explore [airport mentions](https://jysc-curator.github.io/MeetingWatch/research/?period=all&area=co-city-colorado-springs&q=Colorado+Springs+Airport&view=timeline) and save the search in this browser. Desktop alerts require Research to stay open. Exact issue tracking remains separate.
+- [ ] **Show verified decisions.** Begin with the 33 individually supported Pueblo motions from the [unattended pilot](https://github.com/jysc-curator/MeetingWatch/actions/runs/49980332815). Keep future decisions out until release checks and feedback support expanding coverage.
+- [ ] **Test newsroom value.** Learn whether a reporter changed an assignment, spotted a missed agenda item or saved preparation time.
+
+Additional private packet exercises are deferred. This preview reuses checked briefing text without new generation requests. See [Research rollback](../README.md#research-rollback) for the previous release.
+
+### Earlier private testing
 
 **[Private trial results](PRIVATE_RESEARCH.md)** · Five local runs reproduced the same result with four guides, 21 answers and four overviews. Eight simultaneous requests for each guide created one job per version. All 32 repeat requests reused approved content at zero remaining capacity. Changing a copy of the 2023 zoning report withheld the history and overview, preserving four other answers. All approvals were simulated. No model requests, hosted service or public release.
 

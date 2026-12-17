@@ -256,6 +256,14 @@ The [replacement review walkthrough](docs/REPLACEMENT_REVIEW.md) covers citation
 
 Run `python -m scripts.simulate_research` from the repository root with Python and Node installed. The [Phase 4.6 trial](docs/PRIVATE_RESEARCH.md) uses four existing guides in a temporary SQLite database. It exercises concurrent requests, review, changed evidence, a worker restart and reuse at zero remaining capacity. It makes no network or model calls and does not enable public requests. See the [roadmap](docs/ROADMAP.md#phase-46--on-demand-research-and-shared-knowledge) for the remaining launch checks.
 
+### Featured topics in Research
+
+Open [upcoming meetings](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) to scan the featured topics on each verified meeting card. Choose a headline for the proposed action, its significance, the supporting passage and a **Copy link** button. A search narrows the topics within a meeting. Open the meeting title to read the other excerpts. A proposal alone does not establish an outcome.
+
+Try the [Colorado Springs airport item](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=04f0654dfc2c83c5&topic=bf5139db5ef36061). Search for FAA or Federal Aviation Administration. Use **Find mentions** to explore earlier records in the same jurisdiction and **Save search** to follow them. Keyword matches can concern unrelated projects. Numbered measures such as Ordinance 26-72 keep their separate, exact issue links.
+
+The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the evidence for sharing. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice. Where the historical index has its own document extracts, those take precedence.
+
 ### Watchlists and votes
 
 Use **Save search** to follow a topic, jurisdiction or official. Existing matches are marked seen. A saved historical query can also alert on upcoming meetings. Date and document filters still apply. **Watchlist** lets readers open a search, view changes, pause alerts, mark matches seen or remove a search. Paused changes are skipped. The browser compares matched text and record status, so a new mention or a correction can trigger an alert. An alert alone does not establish an outcome.
@@ -275,6 +283,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-featured-topics-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-featured-topics-20261216) preserves the previous preview. To roll back this release, restore `research/`, `scripts/regions.py`, `scripts/research.py`, `scripts/check_research.py` and `tests/test_regions.py` from that tag, rerun the preview checks and deploy with `[no-paid-ai]`. Keep the archive branch and browser data intact. Older versions ignore `topic` and open the full meeting.
 
 The [pre-spending-20261216 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-spending-20261216) preserves all three Salida guides. Restore `research/`, `scripts/check_research.py` and `tests/issues.test.js` from this tag to withdraw the Pueblo spending guide. Run the tests and browser checks and deploy with `[no-paid-ai]`. A shared spending link still opens the project comparison. Keep the archive and existing watchlists intact.
 
