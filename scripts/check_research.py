@@ -46,7 +46,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "watchlist.js", "issues.js", "explainers.js", "housing.js",
+        if name not in {"research.js", "watchlist.js", "briefing.js", "issues.js", "explainers.js", "housing.js",
                         "zoning.js", "spending.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
@@ -124,9 +124,78 @@ def check(browser, width):
     check_spending(page, payload)
     check_featured(page, payload)
     check_decisions(page, payload)
+    check_briefing(page, payload)
+    offline = True
+    page.reload()
+    page.wait_for_selector("#briefing-view .note")
+    assert not page.locator(".lead, #copy-brief").count()
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_briefing(page, payload):
+    from datetime import datetime, timezone
+    from scraper.civic import file_url
+
+    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value: {
+        writeText: async value=>{ if(window.blockCopy) throw Error(); window.copied=value; }
+    }});""")
+    # Retire the airport search from the preceding test in this temporary profile.
+    page.click("#watchlist")
+    page.click("[data-remove]")
+    page.click("#close")
+    payload["indexedAt"] = datetime.now(timezone.utc).isoformat()
+    meeting = payload["meetings"][1]
+    meeting["minutes"] = file_url("Pueblo", meeting["decisionReview"]["files"]["Minutes"])
+    meeting["decisionReview"]["checkedAt"] = payload["indexedAt"]
+    upcoming = dict(city="Pueblo", area=meeting["area"], id="4"*16, date="2027-01-12",
+                    status="Scheduled", session="Council Meeting", time="6:00 PM", motions=[],
+                    agenda="https://example.org/agenda.pdf", agendaItems=["Airport expansion"],
+                    featured=[dict(headline="Airport proposal <img>", position=0, key="2"*16, page=3)])
+    payload["upcoming"] = [upcoming]
+    page.goto(SITE+"?view=briefing")
+    page.wait_for_selector(".lead.upcoming")
+    assert "Public preview" in page.text_content("#briefing-view .hero")
+    assert not page.locator(".lead img").count()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#brief-select")
+    assert page.is_disabled("#copy-brief")
+    page.check(".lead.upcoming input")
+    page.click("#copy-brief")
+    assert "Airport proposal" in page.evaluate("window.copied")
+    assert "Approved" not in page.evaluate("window.copied")
+    assert "agenda.pdf#page=3" in page.evaluate("window.copied")
+    page.goto(SITE+"?view=decisions&q=11203")
+    page.click("#watch-decisions")
+    page.fill("#watch-name", "Private tip")
+    page.click("#save-form button")
+    page.click("#close")
+    page.click('[data-decision="11203"]')
+    page.click("#watch-decision")
+    page.fill("#watch-name", "Second watch")
+    page.click("#save-form button")
+    page.click('#content a[href="?view=briefing"]')
+    page.wait_for_selector(".lead.vote")
+    assert page.locator(".lead").count() == 1 and "Private tip" in page.inner_text(".brief-match")
+    # Two subscriptions, one corrected decision and no implicit acknowledgement.
+    d = next(d for d in meeting["decisionReview"]["decisions"] if d["number"] == 11203)
+    d.update(yes=6, no=1)
+    payload["indexedAt"] = datetime.now(timezone.utc).isoformat()
+    page.reload()
+    page.wait_for_selector(".lead.changes")
+    assert page.locator(".lead").count() == 1 and "5–2 → 6–1" in page.inner_text(".brief-change")
+    page.check("#brief-unread")
+    page.click("[data-copy-lead]")
+    text = page.evaluate("window.copied")
+    assert "decision=11203" in text and "Approved 6–1" in text and "#page=13" in text
+    assert "Private tip" not in text and "Second watch" not in text and "q=" not in text
+    assert page.inner_text("#unread") == "2"
+    page.evaluate("window.blockCopy=true")
+    page.click("#copy-brief")
+    page.wait_for_selector("#brief-manual")
+    assert text in page.input_value("#brief-manual") and page.inner_text("#unread") == "2"
+    page.click("#close")
 
 
 def check_decision_watches(page, payload, meeting, decision, ids):

@@ -126,6 +126,7 @@ function read() {
     return {...issueScope(p.get('area')||'',p.get('issue')||'unknown'),page:1,
       record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
+  if (p.get('view')==='briefing') return {mode:'briefing',q:'',period:'history'};
   const mode=['timeline','decisions'].includes(p.get('view'))?p.get('view'):'list';
   const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
   const state=states.includes(p.get('state'))?p.get('state'):'';
@@ -154,6 +155,7 @@ function update(change, push=true) {
   for (const key of ['agendas','minutes','motions']) if (state[key]) url.searchParams.set(key,'1');
   if (!state.issue && state.period!=='history') url.searchParams.set('period',state.period);
   if (!state.issue && state.mode==='timeline') url.searchParams.set('view','timeline');
+  if (!state.issue && state.mode==='briefing') url.searchParams.set('view','briefing');
   if (!state.issue && state.mode==='decisions') {
     url.searchParams.set('view','decisions');
     if (state.decisionDate) url.searchParams.set('date',state.decisionDate);
@@ -332,11 +334,22 @@ function render() {
   current=read();
   const s=current, tokens=terms(s.q);
   const decisions=s.mode==='decisions' && !s.issue;
-  $('explorer').hidden=!!s.issue || decisions;
+  const briefing=s.mode==='briefing';
+  $('explorer').hidden=!!s.issue || decisions || briefing;
+  $('briefing-view').hidden=!briefing;
+  document.querySelector('.brief-tab').setAttribute('aria-current',briefing?'page':'false');
   $('decision-view').hidden=!decisions;
   $('issue-view').hidden=!s.issue;
   const warning=$('freshness');
   $('main-results').prepend(warning,$('alert-banner'));
+  if (briefing) {
+    $('issue-view').replaceChildren();
+    $('decision-view').replaceChildren();
+    if ($('detail').open) $('detail').close();
+    renderBriefing();
+    return;
+  }
+  $('briefing-view').replaceChildren();
   if (decisions) {
     $('issue-view').replaceChildren();
     renderDecisions(s,tokens);
@@ -599,8 +612,8 @@ async function init() {
   }
   bind();
   bindIssues();
-  render();
   bindWatches();
+  render();
   if (!current.record && (current.guide || (location.hash==='#profile' && current.member))) jump();
 }
 init();

@@ -278,6 +278,14 @@ The existing `scripts.research --regions` archive step checks official CivicCler
 
 The June files remain pinned to `scripts/pueblo_decisions.json`. The archive also checks up to four recent or rotating agenda and minutes pairs per run (32 MiB and 40 pages per document). New minutes take priority. The `pueblo_approvals` SQLite table caches checked results by meeting, source IDs, both SHA-256 hashes and parser policy. Increment `POLICY` when changing extraction logic. Changed documents require a fresh match. Invalid or inaccessible files suppress the affected results. Automatic results require listing checks within 48 hours and PDF checks within seven days. June still requires a successful file check within 48 hours. Backup copies hide decision summaries. The meeting records remain available.
 
+### Newsroom briefing
+
+Choose [Briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) in Research. A browser with no watches shows labeled examples from the public archive. Save a search, follow an issue or watch a decision to see your own leads. Paused watches are excluded. When there are unread matches, **Watch updates only** hides the background material.
+
+Check the linked agenda or minutes before sharing. **Copy lead** copies one story. **Copy briefing** copies the checked stories, initially up to two per section and six in total. Adjust the checkboxes to change the selection. If the browser blocks clipboard access, copy the selected text in the dialog. Opening or copying leaves unread alerts in the watchlist.
+
+The briefing combines matches in this browser using the existing archive, with no model calls, accounts or automatic delivery. Links in the copy point to public records and omit saved watch names and filters. Review the stories before sharing them. An agenda describes a proposal, and a meeting awaiting minutes has no verified result here. A backup archive or one older than 48 hours cannot supply a briefing.
+
 ### Watchlists and votes
 
 On [Pueblo council decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions), set any combination of keywords, meeting date, official, recorded vote and split votes. Select **Watch decisions**, name the search and choose **Add to watchlist**. Leave the date on **All meetings** to include future approvals. A date such as [December 14](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&date=2026-12-14) can be saved before minutes arrive. Open [one decision](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&record=172d5997ac201232&decision=11323) and choose **Watch this decision** to follow only that meeting and measure.
@@ -301,6 +309,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-newsroom-briefing-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-newsroom-briefing-20261217) preserves decision watches. To withdraw the briefing, revert the briefing release, rerun the tests and browser checks and redeploy with `[no-paid-ai]`. Keep the archive and browser storage intact. The previous preview opens search for `?view=briefing` and still reads saved searches, tracked issues and decision watches.
 
 The [pre-decision-watches-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-decision-watches-20261217) preserves the named vote preview. Revert the decision watch release, run the tests and browser checks, then deploy with `[no-paid-ai]`. Keep the archive and browser storage intact. Earlier versions ignore `meetingwatch.research.decisions.v1`. The separate meeting searches and issue watches remain available.
 

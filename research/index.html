@@ -6,15 +6,16 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>MeetingWatch Research · Public meetings</title>
-<link rel="stylesheet" href="research.css?v=46d6">
+<link rel="stylesheet" href="research.css?v=46d7">
 <script defer src="explainers.js?v=454"></script>
 <script defer src="housing.js?v=452"></script>
 <script defer src="zoning.js?v=453"></script>
 <script defer src="spending.js?v=454"></script>
 <script defer src="issues.js?v=452"></script>
-<script defer src="watchlist.js?v=46d6"></script>
+<script defer src="watchlist.js?v=46d7"></script>
 <script defer src="decisions.js?v=46d6"></script>
-<script defer src="research.js?v=46d6"></script>
+<script defer src="briefing.js?v=46d7"></script>
+<script defer src="research.js?v=46d7"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -30,6 +31,7 @@
   <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></symbol>
   <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14"/></symbol>
   <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z"/></symbol>
+  <symbol id="copy-pages" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></symbol>
   <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM10 21h4"/></symbol>
   <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 5 0 0 1 14 0v2m0-17a4 4 0 0 1 0 8m2 3q4 1 4 6"/></symbol>
 </svg>
@@ -39,6 +41,7 @@
     <span>MeetingWatch</span><span class="product">Research</span>
   </a>
   <span class="badge">Preview</span>
+  <a class="brief-tab" href="?view=briefing"><svg><use href="#book"/></svg>Briefing</a>
   <nav><button id="browse-issues"><svg><use href="#timeline"/></svg>Issues</button>
     <button id="watchlist"><svg><use href="#bell"/></svg>Watchlist <span id="unread" hidden></span></button>
     <button id="officials"><svg><use href="#users"/></svg>Officials</button>
@@ -114,6 +117,7 @@
 </main>
 <main id="issue-view" hidden></main>
 <main id="decision-view" hidden></main>
+<main id="briefing-view" hidden></main>
 <footer><div class="wrap">MeetingWatch Research · Preview <span id="asof"></span><br>Check original records before citing a decision. Selected agenda text adapted from <a href="https://mytown.theboringparts.com/">MyTown by Jacob Greene</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></footer>
 <dialog id="detail" aria-labelledby="heading">
   <div class="bar dialog-head"><b>MeetingWatch Research</b><button class="copy" id="copy-record"><svg><use href="#link"/></svg> Copy link</button><button aria-label="Close" id="close"><svg><use href="#x-icon"/></svg></button></div>

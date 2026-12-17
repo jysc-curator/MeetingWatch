@@ -7,8 +7,8 @@ const vm=require('node:vm');
 
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
-  const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','research']) {
+  const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal,URL});
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','briefing','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -436,4 +436,101 @@ test('date, split, exact item and keyword filters use the same matching rules as
   d.no=0;d.yes=7;ballot([]);
   assert.equal(check(),1);
   assert.match(e.decisionNotices(w,0),/No longer matches/);
+});
+
+function briefingFixture() {
+  const pilot=decisionPilot({member:pueblo+'-test-6',choice:'No',q:'airport'});
+  const {e,w,m}=pilot;
+  e.location={href:'https://meetingwatch.test/research/?view=briefing&q=private#private'};
+  w.name='Confidential tip';
+  m.agendaItems=[];
+  e.tracking=[w];
+  vm.runInContext('watches=tracking;indexedAt=Date.now();meetings=[makeIndex(meeting,false)]',e);
+  return pilot;
+}
+test('one public vote from overlapping watches, no private labels or acknowledgments',()=>{
+  const {e,w,d,m,check}=briefingFixture();
+  check(true);
+  const exact={name:'Embargo',scope:e.decisionScope({record:m.id,decision:String(d.number)},true),
+    seen:{},pending:[]};
+  e.tracking.push(exact);
+  e.compareWatch(exact,true);
+  d.summary='Revised terms';
+  check();
+  e.compareWatch(exact);
+  const saved=JSON.stringify(e.tracking);
+  const {groups}=e.briefingData();
+  assert.equal(groups.changes.length,1);
+  assert.equal(groups.decisions.length,0);
+  const row=groups.changes[0];
+  assert.equal(row.names.size,2);
+  const text=e.briefText(row);
+  assert.match(text,/Approved 5–2/);
+  assert.match(text,/decision=11323/);
+  assert.match(text,/fileId=12,plainText=false\)#page=5/);
+  assert.doesNotMatch(text,/Confidential|Embargo|private|member=|choice=|&q=/);
+  assert.equal(JSON.stringify(e.tracking),saved);
+});
+test('a correction stays visible when it stops matching the selected official vote',()=>{
+  const {e,ballot,check}=briefingFixture();
+  check(true);
+  ballot([4,5]);
+  vm.runInContext('meetings=[makeIndex(meeting,false)]',e);
+  check();
+  const {groups}=e.briefingData();
+  assert.equal(groups.changes.length,1);
+  assert.match(e.briefText(groups.changes[0]),/Test 6 · Recorded vote No → Yes/);
+});
+test('stale, unverified, paused and older views withhold decision leads',()=>{
+  const {e,m,w,fresh,check}=briefingFixture();
+  check(true);
+  assert.equal(e.briefingData().groups.decisions.length,1);
+  w.paused=true;
+  assert.equal(e.briefingData().groups.decisions.length,0);
+  assert.equal(e.briefingData().preview,false);
+  w.paused=false;
+  fresh.hidden=false;
+  assert.equal(e.briefingData().held,true);
+  fresh.hidden=true;
+  w.version+=100000;
+  assert.equal(e.briefingData().groups.decisions.length,0);
+  w.version=0;
+  m.decisionReview.checkedAt='2020-01-01T00:00:00Z';
+  assert.equal(e.briefingData().groups.decisions.length,0);
+  vm.runInContext('indexedAt=Date.now()-3*86400000',e);
+  assert.equal(e.briefingData().held,true);
+});
+test('unread meeting and issue watches merge by topic, not just by meeting or source text',()=>{
+  const {e}=briefingFixture();
+  const id='1'.repeat(16);
+  e.planning={id,area:pueblo,status:'Scheduled',session:'Council Meeting',date:'2026-12-28',
+    agenda:'https://example.org/file.pdf',time:'5:30 PM',motions:[],agendaItems:['Project No. 26-020 Sewer'],
+    featured:['Sewer project','New funding'].map((headline,i)=>({key:'a'.repeat(16),position:0,
+      headline,agenda_item:'R'+i,page:3}))};
+  const search={name:'Desk A',scope:{period:'upcoming',q:'sewer'},seen:{},pending:[id]};
+  const issue={name:'Desk B',scope:e.issueScope(pueblo,'project-26-020'),seen:{},saved:{},pending:[id]};
+  e.tracking.splice(0,1,search,issue);
+  vm.runInContext('meetings=[makeIndex(planning,true)];issueIndex=buildIssues(meetings)',e);
+  const {groups}=e.briefingData();
+  assert.equal(groups.upcoming.length,2);
+  assert.equal(groups.upcoming[0].names.size,2);
+  assert.notEqual(groups.upcoming[0].path,groups.upcoming[1].path);
+  assert.match(e.briefText(groups.upcoming[0]),/On the agenda/);
+  assert.match(e.briefText(groups.upcoming[0]),/file.pdf#page=3/);
+  assert.doesNotMatch(e.briefText(groups.upcoming[0]),/Approved|Desk A/);
+  assert.equal(groups.decisions.length,0);
+});
+test('pending dates, missing evidence and cancellations do not create outcomes',()=>{
+  const {e,w,m}=briefingFixture();
+  w.scope.decisionDate=m.date;
+  vm.runInContext("meetings[0].decisionStatus='pending';delete meetings[0].decisionReview",e);
+  assert.equal(e.briefingData().pendingDates[0],m.date);
+  assert.equal(e.briefingData().groups.decisions.length,0);
+  w.scope={period:'all',q:'airport'};
+  w.pending=[m.id];
+  assert.equal(e.briefingData().waiting,1);
+  vm.runInContext("meetings[0].status='Canceled'",e);
+  const {groups}=e.briefingData();
+  assert.equal(groups.changes.length,1);
+  assert.match(e.briefText(groups.changes[0]),/Meeting canceled/);
 });

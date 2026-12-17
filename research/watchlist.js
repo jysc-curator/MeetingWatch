@@ -100,6 +100,7 @@ function compareWatch(w,baseline=false) {
 function updateBadge() {
   issueWatchStatus();
   decisionWatchStatus();
+  if (current?.mode==='briefing') renderBriefing();
   const total=watches.reduce((n,w)=>n+w.pending.length,0);
   $('unread').hidden=!total;
   $('unread').textContent=total||'';
@@ -185,13 +186,14 @@ function showWatches(message='') {
     }
   } catch { /* Optional feature. */ }
   dialog('<h2 id="heading">Your watchlist</h2>'+
+    '<a href="?view=briefing" class="decision-path">'+icon('book')+' Open newsroom briefing'+icon('arrow')+'</a>'+
     '<p>Saved only in this browser. Clearing site data removes your searches. We check when you visit and every 15 minutes while Research is open. New records appear after archive updates.</p>'+
     (watchError||message?'<p class="note" role="status">'+esc(watchError||message)+'</p>':'')+
     (watches.length?'<div class="actions"><button id="check-now" '+(checking?'disabled':'')+'>'+(checking?'Checking…':'Check now')+'</button>'+desktop+'</div>'+
       watches.map(watchRow).join(''):'<p class="note">Use Save search to follow a topic, jurisdiction or official. On <a href="?view=decisions">Pueblo decisions</a>, choose Watch decisions to follow verified outcomes. You can save a search even before the first match.</p>'));
 }
 async function refreshWatches(manual=false) {
-  if (checking || !watches.length || (!manual && Date.now()-lastCheck<60000)) return;
+  if (checking || (!watches.length && current?.mode!=='briefing') || (!manual && Date.now()-lastCheck<60000)) return;
   checking=true;
   if (manual) showWatches();
   const before=indexedAt, fresh=$('freshness').hidden, ok=await loadIndex();
