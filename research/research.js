@@ -93,8 +93,38 @@ function discoveryText(text,t) {
   if (/\bfaa\b/.test(value)) return value+' federal aviation administration';
   return value;
 }
+const commissionerArea='co-county-el-paso-county';
+function commissioners() {
+  return Object.keys(people).filter(id=>people[id].area===commissionerArea)
+    .sort((a,b)=>people[a].district-people[b].district);
+}
+function validCountyVotes(m) {
+  const ids=commissioners(), calls=m.countyRollCalls;
+  if (!calls || !day(m.date) || m.date<'2026-01-01' || m.draft || m.unconfirmed ||
+      m.status!=='Scheduled' || !['Board','Land use'].includes(m.countySession) ||
+      !/^https:\/\/www\.agendasuite\.org\/iip\/elpaso\/meeting\/details\/[1-9]\d*$/.test(m.source) ||
+      m.minutes!==m.source+'#minutes' || !day(m.countyChecked) || m.countyChecked<m.date ||
+      ids.length!==5 || !ids.every((id,i)=>people[id].district===i+1 &&
+        day(people[id].voteThrough) && m.date<=people[id].voteThrough)) return false;
+  const expected=ids.map(()=>[]);
+  for (const [key,call] of Object.entries(calls)) {
+    const pos=call?.index;
+    if (!Number.isInteger(pos) || !m.motions[pos] || !Number.isSafeInteger(m.countyVotes?.[pos]) ||
+        String(m.countyVotes[pos])!==key || m.countyVotes.indexOf(Number(key))!==m.countyVotes.lastIndexOf(Number(key)) ||
+        !day(call.checked) || call.checked<m.date || call.checked>m.countyChecked ||
+        !/^[YNSRA]{5}$/.test(call.choices) || !['Y','N','S'].every((c,i)=>
+          call.tally?.[i]===call.choices.split(c).length-1)) return false;
+    ids.forEach((id,i)=>{
+      const code=call.choices[i];
+      if (code==='Y'||code==='N') expected[i].push([pos,code==='Y'?'Yes':'No']);
+    });
+  }
+  return Object.keys(m.votes).every(id=>ids.includes(id)) && ids.every((id,i)=>
+    JSON.stringify(expected[i].sort((a,b)=>a[0]-b[0]))===JSON.stringify(m.votes[id]||[]));
+}
 function validVotingRecord(m) {
   if (m.minutesDraft || m.upcoming) return false;
+  if (m.area===commissionerArea) return validCountyVotes(m);
   if (m.date?.startsWith('2026-')) return true;
   const check=m.voteCheck;
   if (!check || !day(m.date) || !m.date.startsWith('2027-') || m.status!=='Scheduled' ||
@@ -251,7 +281,24 @@ function countyResult(m,item) {
 function countyVoteLink(m,item) {
   const id=m.countyVotes?.[item.index];
   if (item.type!=='minutes' || !Number.isSafeInteger(id) || id<1) return '';
-  return '<span class="page-link">'+link('Voting details','https://www.agendasuite.org/iip/elpaso/voting/details/'+id)+'</span>';
+  const source='<span class="page-link">'+link('Voting details','https://www.agendasuite.org/iip/elpaso/voting/details/'+id)+'</span>';
+  const call=m.area===commissionerArea && m.votes && m.countyRollCalls?.[id];
+  if (!call || call.index!==item.index) return source;
+  const groups={Y:'Yes',N:'No',S:'Abstained',R:'Recused',A:'Absent'};
+  const roster=commissioners();
+  const names=Object.entries(groups).map(([key,label])=>{
+    const members=roster.filter((_,i)=>call.choices[i]===key);
+    if (!members.length) return '';
+    return '<div><b>'+label+'</b><span>'+members.map(k=>'<a href="?member='+encodeURIComponent(k)+
+      '#profile">'+esc(people[k].name)+'</a>').join(', ')+'</span></div>';
+  }).join('');
+  const caveat=item.text.endsWith('MOTION DENIED') && call.tally[0]>call.tally[1]?
+    '<p class="county-caution">The county lists more votes for than against and marks this motion denied. Check the full record before reporting the outcome.</p>':
+    item.text.endsWith('MOTION CARRIED TO DENY')?
+    '<p class="county-caution">This motion was to deny the request. A Yes vote supported denial.</p>':'';
+  return source+caveat+'<details class="county-call"><summary>Commissioner votes · '+call.tally[0]+' yes · '+
+    call.tally[1]+' no</summary>'+names+'<small>Checked '+stamp(call.checked)+
+    '. These votes concern the motion as presented.</small></details>';
 }
 function story(m,item, tokens, length) {
   return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item)+countyResult(m,item):'Agenda')+
@@ -344,16 +391,20 @@ function cityOptions(found) {
   }
 }
 function office(person) {
+  if (person.area===commissionerArea && day(person.transition))
+    return esc(person.seat)+' · Term change '+stamp(person.transition);
   return person.seat && person.termEndYear ? esc(person.seat)+' · Term ends '+esc(person.termEndYear) : '';
 }
 function officials(place) {
-  let html='<h2 id="heading">Council voting records</h2><p>Choose a council member to explore their recorded votes and check the original minutes.</p>';
+  let html='<h2 id="heading">Officials and voting records</h2><p>Choose an official to see their seat, recorded votes and sources.</p>';
   for (const area of cities) {
     if (typeof place==='string' && area!==place) continue;
-    const ids=Object.keys(people).filter(id=>people[id].area===area)
+    const ids=area===commissionerArea?commissioners():Object.keys(people).filter(id=>people[id].area===area)
       .sort((a,b)=>people[a].name.localeCompare(people[b].name));
     if (!ids.length) continue;
-    html+='<h3>'+esc(areaName(area))+' City Council</h3>';
+    html+='<h3>'+esc(areaName(area))+(area===commissionerArea?' Commissioners':' City Council')+'</h3>';
+    if (area===commissionerArea) html+='<p class="note">Roster checked '+stamp(people[ids[0]].rosterAsOf)+
+      '. See Districts 1 and 5 for the January 2027 transition.</p>';
     for (const id of ids) {
       const count=meetings.reduce((n,m)=>n+(m.votes?.[id]?.length||0),0);
       const seat=office(people[id]);
@@ -363,12 +414,24 @@ function officials(place) {
   }
   dialog(html+'<p class="note">Only named yes and no votes with clear roll calls appear here. Missing votes do not indicate absence or abstention. Always verify the full motion and outcome in the minutes.</p>');
 }
+function commissionerInfo(person) {
+  const result='https://epc-assets.elpasoco.com/wp-content/uploads/sites/5/Final-Official-2026-General-Results.pdf#page=8';
+  const clerk='https://clerkandrecorder.elpasoco.com/final-official-results-for-2026-general-election/';
+  return '<p>El Paso County Commissioner · '+esc(person.seat)+'</p>'+
+    '<p>Sworn in '+stamp(person.sworn)+' · Next regular term starts '+stamp(person.transition)+'</p>'+
+    '<p>'+link('District profile',person.districtSource)+' · '+link('County directory','https://www.elpasoco.com/elected-officials/')+'</p>'+
+    (person.elected?'<p class="handoff"><b>2026 election</b> · '+esc(person.elected)+' won this seat. '+
+      link('County clerk',clerk)+' · '+link('Results PDF, p. 8',result)+'</p>':'')+
+    '<p>Roster checked '+stamp(person.rosterAsOf)+'. For meetings after '+stamp(person.voteThrough)+
+    ', names require a new roster check. Earlier votes stay with the commissioner who cast them.</p>';
+}
 function profile() {
   const {member,choice}=current;
   if (!member) { $('profile').innerHTML=''; return; }
   const person=people[member];
   const rows=meetings.filter(m=>m.votes?.[member]);
-  if (!rows.length) {
+  const county=person.area===commissionerArea;
+  if (!rows.length && !county) {
     $('profile').innerHTML='<p class="note">No verified votes are available for this official. <button data-member="">Clear official</button></p>';
     return;
   }
@@ -380,14 +443,15 @@ function profile() {
   const supplemental=!current.q && !choice && !current.from && !current.to && current.period==='history' &&
     [...issueIndex.values()].find(item=>!item.guide?.indexedVotes && item.guide?.members.includes(member));
   $('profile').innerHTML='<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
-    '<p>'+esc(areaName(person.area))+' City Council'+(office(person)?' · '+office(person):'')+'</p>'+
+    (county?commissionerInfo(person):'<p>'+esc(areaName(person.area))+' City Council'+(office(person)?' · '+office(person):'')+'</p>')+
     (person.councilSource?'<p>'+link('City directory',person.councilSource)+
       (day(person.attendanceDay) && person.attendanceSource?' · '+
         link('Attendance on '+stamp(person.attendanceDay),person.attendanceSource+'#page=1'):'')+'</p>':'')+
-    '<p>Recorded votes · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
-    '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>'+
-    '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p>'+
-    (person.voteThrough?'<p>For 2027 meetings through '+esc(stamp(person.voteThrough))+
+    (rows.length?'<p>Recorded votes · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
+    '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>':'<p>No verified votes available for this official.</p>')+
+    (county?'<p>Totals include only named Yes and No votes on indexed motions. Open a meeting and expand Commissioner votes to check all five names, including absences and abstentions. A Yes on a motion to deny supports denial.</p>':
+    '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p>')+
+    (!county && person.voteThrough?'<p>For 2027 meetings through '+esc(stamp(person.voteThrough))+
       ', we match each named vote to the attendance list. Later meetings require a new roster check.</p>':'')+
     profileDecisions(member,choice)+
     (example?guideProfile(example,member,'Explore both votes on '+example.name+' · '+example.guide.title):'')+
@@ -581,7 +645,7 @@ function showRecord(m,tokens) {
     const ref=e.text.match(/\b(?:ordinance|resolution)\s+(?:no\.?\s*)?\d{4}-\d{1,5}\b/i) ||
       (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
     const t=e.topic;
-    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes'+(countyResult(m,e)||' · motion'+voteLabel(m,e)):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
+    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes'+(countyResult(m,e)||' · motion')+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
       (e.item?(e===selected?'<b>Item '+esc(e.item)+'</b>':
         '<a class="item-link" href="'+esc(proposalUrl(m,e.item))+'">Item '+esc(e.item)+icon('arrow')+'</a>'):'')+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+

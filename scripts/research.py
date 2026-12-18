@@ -15,7 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
-from scripts import (alamosa_minutes, county_minutes, pueblo_decisions, regions, rollcalls,
+from scripts import (alamosa_minutes, county_minutes, county_votes, pueblo_decisions, regions, rollcalls,
                      supporting_documents, trinidad_minutes)
 
 SCHEMA = """
@@ -407,6 +407,20 @@ def main():
             pueblo_decisions.refresh(db, result, now)
             supporting_documents.attach(db, result, now)
         rollcalls.attach(result)
+        if args.regions:
+            # Keep the meeting, result and source link if individual names cannot be verified.
+            db.execute("SAVEPOINT county_votes")
+            try:
+                county_votes.attach(db, result, today)
+            except Exception as exc:
+                db.execute("ROLLBACK TO county_votes")
+                for m in result["meetings"]:
+                    if m["area"] == county_votes.AREA:
+                        for field in ("_countyEvidence", "votes", "countyRollCalls"):
+                            m.pop(field, None)
+                print(f"::warning::County roll calls unavailable ({type(exc).__name__})")
+            finally:
+                db.execute("RELEASE county_votes")
         if args.regions and args.active:
             # A reporting problem must never prevent publication of the archive.
             try:

@@ -139,7 +139,8 @@ def motions(agenda, minutes):
                     r"abatement petition|tax schedule|schedule (?:no\.?|number|#)|@|\b\d{3}[-. ]\d{3}[-. ]\d{4}\b",
                     subject, re.I):
                 continue
-            yield [None, f"{label} {subject} {status}"], vote_id
+            tally = [int(line.split(": ")[1]) for line in lines[2:]]
+            yield [None, f"{label} {subject} {status}"], vote_id, [key, ref, tally]
         except (KeyError, ValueError):
             continue
 
@@ -173,8 +174,9 @@ def inspect(html, source, day, clock, *, expected=None, agenda=None, cover=cover
         return result
     matches = list(motions(one(page.select("#agenda")), minutes))
     if matches:
-        result.update(minutes=source+"#minutes", motions=[m for m, _ in matches],
-                      countyVotes=[v for _, v in matches])
+        result.update(minutes=source+"#minutes", motions=[m for m, _, _ in matches],
+                      countyVotes=[v for _, v, _ in matches],
+                      _countyEvidence=[e for _, _, e in matches])
     return result
 
 

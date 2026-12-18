@@ -303,7 +303,18 @@ th:first-child,td:first-child{text-align:left}
 #alert-banner button svg:last-child,.watch .actions button:last-child{margin-left:auto}
 .person-card{margin-bottom:20px;border:1px solid #bad6ce;background:#edf5f1;border-radius:10px;padding:18px 21px}
 .person-card p,.watch p{font-size:14px;color:#405354;margin:4px 0}
-.person-card .switch{width:max-content;margin:14px 0}
+.person-card .switch{width:max-content;max-width:100%;margin:14px 0;flex-wrap:wrap}
+.person-card .handoff{padding:9px 12px;margin:10px 0;border-left:3px solid #38806e;background:#ffffffba}
+.county-call{background:#eef5f1;border-radius:8px;padding:10px 13px;margin:12px 0 0;font-size:14px}
+.county-call summary{cursor:pointer;color:var(--teal);font-weight:650}
+.county-call div{display:grid;grid-template-columns:80px 1fr;gap:8px;margin-top:7px}
+.county-call a{text-decoration:underline;text-underline-offset:3px}
+.county-call small{display:block;margin-top:9px;color:#405354;font-size:13px}
+.county-caution{color:#714519;font-size:14px;margin-top:10px}
+@media(max-width:430px){
+ .county-call div{grid-template-columns:1fr;gap:2px}
+ .person-card .switch button{padding-inline:6px}
+}
 .person-card .bar{flex-wrap:wrap;gap:5px}
 .person{padding:13px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
 .person small{display:block;font-size:13px;color:var(--quiet);font-weight:400;margin-top:3px}

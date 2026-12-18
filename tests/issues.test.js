@@ -741,3 +741,26 @@ test('coverage separates calendar-only records, votes, motions and held links fr
   assert.equal(r.documents,0);
   assert.equal(e.coverageTable([r],true).match(/>Held</g).length,2);
 });
+
+test('county names need the five districts, matching link, vote groups, count and eligible date',()=>{
+  const e=setup(), area='co-county-el-paso-county';
+  e.roster=Object.fromEntries(Array.from({length:5},(_,i)=>
+    ['c'+i,{name:'Example '+i,area,district:i+1,voteThrough:'2027-01-11'}]));
+  vm.runInContext('people=roster',e);
+  const source='https://www.agendasuite.org/iip/elpaso/meeting/details/17';
+  const m={area,date:'2027-01-11',status:'Scheduled',source,countySession:'Board',
+    minutes:source+'#minutes',countyChecked:'2027-01-15',motions:[[null,'5.a. Motion']],countyVotes:[23],
+    countyRollCalls:{23:{index:0,checked:'2027-01-15',tally:[2,1,1],choices:'YYNSA'}},
+    votes:{c0:[[0,'Yes']],c1:[[0,'Yes']],c2:[[0,'No']]}};
+  assert.ok(e.validVotingRecord(m));
+  for(const edit of [r=>r.countyVotes=[24],r=>r.countyRollCalls[23].index=1,
+    r=>r.countyRollCalls[23].tally=[3,0,1],r=>r.votes.c3=[[0,'Yes']],r=>delete r.votes.c2,
+    r=>r.date='2027-01-12',r=>r.minutes='https://example.org',r=>r.draft=true,r=>r.unconfirmed=true,
+    r=>r.countySession='Informal',r=>r.countyRollCalls[23].choices='YNYSA']) {
+    const row=structuredClone(m);
+    edit(row);
+    assert.equal(e.validVotingRecord(row),false);
+  }
+  e.roster.c1.district=1;
+  assert.equal(e.validVotingRecord(m),false);
+});

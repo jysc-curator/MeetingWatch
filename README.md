@@ -186,6 +186,12 @@ The [2025](https://www.trinidad.co.gov/government/agendas___minutes/2025.php) an
 
 After editorial processing, `python -m scripts.trinidad_minutes` checks recent history. The Research archive checks the current and previous years on each refresh and older annual lists every 14 days. Only explicit city links qualify. The PDF must record a regular council meeting on the listed day and have a closing and attestation block. Each searchable excerpt includes a mover, second and explicit result on one PDF page. No named votes or final decisions are inferred. Records are cached in the archive database. Changed links trigger a fresh check. Unchanged PDFs are due for rechecking after five days for recent years and 90 days for older years. No model calls are involved.
 
+### El Paso County commissioner profiles
+
+Choose **Officials** in [Research](https://jysc-curator.github.io/MeetingWatch/research/) for all five districts. [Seat sources, terms and vote checks](docs/COMMISSIONERS.md) explain how the county's voting pages identify individual choices. Try [Bill Wysong’s No votes](https://jysc-curator.github.io/MeetingWatch/research/?member=co-county-el-paso-county-bill-wysong&choice=No#profile). Open a motion and expand **Commissioner votes** to check the names or follow a link to another profile. Absences, recusals and abstentions remain separate. A vote can concern a motion to deny a request.
+
+The regular archive run reuses dated checks and reads up to 32 public voting pages per run. These checks use no AI or new services. The roster covers meetings through January 11, 2027. The next two elected commissioners appear in transition notes until their service is verified. Existing city voting records retain their own rules.
+
 ## Automated coverage checks
 
 Open **Collection checks** in [Research coverage](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage) to inspect the affected meetings and public sources. After each successful site run, the existing [archive workflow](https://github.com/jysc-curator/MeetingWatch/actions/workflows/archive.yml) adds a summary and groups new findings by jurisdiction and type. The first report establishes the baseline. Unchanged findings stay visible without another monitor warning. A new age band triggers a fresh warning. These are GitHub Actions annotations. No email, new job, external request or AI call is added.
@@ -370,7 +376,7 @@ Use **Save search** to follow a topic, jurisdiction or official. Existing matche
 
 Searches, alert history and preferences live in this browser's site storage. Clearing it removes them. The browser checks the public archive when you visit and every 15 minutes while open, subject to browser throttling. Desktop alerts require an explicit opt-in on a supported browser. There is no email delivery, cross-device sync or background service. Queries appear in URLs and can be part of browsing history or hosting logs. No personal search terms are needed to fetch the shared index.
 
-**Officials** covers selected council roll calls in Pueblo and Salida. Choose a member to see the seat, scheduled term end year, city directory, a dated attendance list and recorded votes. Use the Yes and No filters to find motions. Counts cover indexed votes only. Check the motion, amendments and surrounding minutes before describing a position or final outcome.
+**Officials** covers [El Paso County commissioners](docs/COMMISSIONERS.md) and selected council roll calls in Pueblo and Salida. Choose a member to see the seat, term information, directory, voting sources and recorded votes. Use the Yes and No filters to find motions. Counts cover indexed votes only. Check the motion, amendments and surrounding minutes before describing a position or final outcome.
 
 The [roster evidence and review dates](docs/COUNCIL_TERMS.md) explain the 2027 transition. MeetingWatch keeps 2026 votes under the original rules. For meetings in 2027, the archive checks full names in the same minutes before assigning a named vote. Current checks extend through October 31 for Salida and December 31 for Pueblo. After each cutoff the system holds new names pending verification. Draft minutes, absences, unrecognized names and inconsistent counts can prevent attribution. Motion excerpts remain searchable independently.
 
@@ -391,6 +397,8 @@ The [pre-minutes-coverage-20261217 tag](https://github.com/jysc-curator/MeetingW
 The [pre-county-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-minutes-20261217) preserves the release before El Paso County online minutes. To stop county collection, revert the county minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive. Existing public meeting links still work.
 
 The [pre-trinidad-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-trinidad-minutes-20261217) preserves the El Paso County release. To roll back the Trinidad collection and reader changes, revert the Trinidad minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive database and existing feeds.
+
+The [pre-county-commissioners-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-commissioners-20261217) preserves the release before commissioner profiles. Revert the profile release on public main with `[no-paid-ai]` in the subject. Let the archive rebuild the index, then refresh the bundled copy on the next site run. Keep the database, including the additional county roll-call table, and browser watchlists.
 
 The [pre-coverage-monitor-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-coverage-monitor-20261217) preserves the release before automated checks. Revert the monitor commit on public main with `[no-paid-ai]` in the subject. Keep the archive, watchlists and additive minutes failure table. The previous viewer ignores the report.
 

@@ -67,7 +67,7 @@ def test_minutes_outages_and_unmatched_lookups_are_not_missing_publications():
     rows = [row(age, county) for age in (30, 31, 32, 33, 34)]
     states = {m["id"]: state for m, state in zip(rows, ("incomplete", "unmatched", "no-link", "linked"))}
     rows[3]["minutes"] = "link"
-    findings = check(index(*rows, area=county), county=states)
+    findings = [f for f in check(index(*rows, area=county), county=states) if f["kind"] != "deadline"]
     assert [f["code"] for f in findings] == ["incomplete", "unmatched", "missing", "unchecked"]
     assert [f["band"] for f in findings if "band" in f] == [30]
     m = row(70, monitor.TRINIDAD)
@@ -90,7 +90,7 @@ def test_link_without_motions_needs_an_actual_failed_attempt():
 
 
 def test_rosters_are_inclusive_and_alert_sixty_days_before_expiry():
-    for key, end in rollcalls.THROUGH.items():
+    for key, end in {**rollcalls.THROUGH, monitor.COUNTY: monitor.county_votes.THROUGH}.items():
         cutoff = date.fromisoformat(end)
         for left, codes in ((61, []), (60, ["roster"]), (0, ["roster"]), (-1, ["expired"])):
             now = cutoff - timedelta(days=left)

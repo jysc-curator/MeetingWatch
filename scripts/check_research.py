@@ -118,6 +118,7 @@ def check(browser, width):
     assert "El Paso County, TX" in page.inner_text("article h3")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     check_schedule(page, payload)
+    check_commissioners(page, payload)
     check_documents(page, payload)
     check_issues(page, payload)
     check_explanation(page, payload)
@@ -207,6 +208,38 @@ def check_schedule(page, payload):
     page.click('a[href$="show=tools"]')
     page.wait_for_selector(".metric-votes")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    payload.update(before)
+
+
+def check_commissioners(page, payload):
+    from scripts.county_votes import profiles
+
+    before = payload.copy()
+    roster = profiles()
+    source = "https://www.agendasuite.org/iip/elpaso/meeting/details/17"
+    m = dict(payload["meetings"][0], area=CO, city="El Paso County", date="2026-12-08",
+             source=source, minutes=source+"#minutes", countySession="Board", countyChecked="2026-12-14",
+             countyVotes=[23], motions=[[None, "5.d. Example appointment. MOTION DENIED"]],
+             countyRollCalls={"23": dict(checked="2026-12-14", index=0, tally=[3, 2, 0], choices="NYNYY")},
+             votes={key: [[0, choice]] for key, choice in zip(roster, ["No", "Yes", "No", "Yes", "Yes"])})
+    payload.update(meetings=[m], people=roster, upcoming=[])
+    page.goto(SITE)
+    page.click("#officials")
+    page.wait_for_selector(".person")
+    assert page.locator("#content .person").count() == 5
+    page.click('button[data-member$="-holly-williams"]')
+    page.wait_for_selector("#profile .handoff")
+    assert "Ryan Graham" in page.inner_text("#profile")
+    assert "City Council" not in page.inner_text("#profile")
+    page.click('#profile [data-choice="No"]')
+    page.click('#results [data-open]')
+    page.click('.county-call summary')
+    assert "Holly Williams, Bill Wysong" in page.inner_text(".county-call")
+    assert "marks this motion denied" in page.inner_text(".county-caution")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('.county-call a[href*="lauren-nelson"]')
+    page.wait_for_selector("#profile .handoff")
+    assert "Yolanda L. Avila" in page.inner_text("#profile")
     payload.update(before)
 
 

@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from scraper.main import RETENTION_DAYS
-from scripts import alamosa_minutes, county_minutes, regions, rollcalls
+from scripts import alamosa_minutes, county_minutes, county_votes, regions, rollcalls
 
 VIEW = "https://jysc-curator.github.io/MeetingWatch/research/?view=coverage"
 REGIONAL = {a.key for a in regions.ADDITIONAL}
@@ -82,6 +82,9 @@ def inspect_record(m, today, checks, add):
         add("document", "agenda-match", "Could not match the agenda to this meeting.", record=uid)
     if age < 1 or area not in WINDOWS and area != TRINIDAD:
         return
+    if (area == COUNTY and "2026-01-01" <= m["date"] <= county_votes.THROUGH
+            and len(m.get("countyVotes", [])) > len(m.get("countyRollCalls", {}))):
+        add("document", "county-vote", "Some commissioner votes still need verification.", record=uid)
     status = checks["failures"].get(uid) or minute_status(m, checks)
     if status in ("unreadable", "mismatch", "incomplete"):
         text = {"unreadable": "Could not read the minutes.", "mismatch": "Minutes did not match the meeting.",
@@ -133,13 +136,14 @@ def build(payload, checks, previous):
         prior = last.get(key, [m["date"] for m in previous.get("upcoming", [])
                                if m["area"] == key and m["status"] == "Scheduled" and not m.get("unconfirmed")])
         baseline[key] = schedule(dict(area, regional=key in REGIONAL), today, upcoming, prior, add)
-        if key in rollcalls.THROUGH:
-            end = rollcalls.THROUGH[key]
+        if key == COUNTY or key in rollcalls.THROUGH:
+            end = county_votes.THROUGH if key == COUNTY else rollcalls.THROUGH[key]
             remaining = (date.fromisoformat(end) - today).days
             if remaining < 0:
-                add("deadline", "expired", f"Roster verification ended {end}. New named votes held.")
+                add("deadline", "expired", f"Roster verification ended {end}. Names held for later meetings.")
             elif remaining <= 60:
-                add("deadline", "roster", f"Verify the council roster by {end}.")
+                body = "commissioner" if key == COUNTY else "council"
+                add("deadline", "roster", f"Verify the {body} roster by {end}.")
         for m in upcoming + [r for r in payload["meetings"] if r["area"] == key]:
             inspect_record(m, today, checks, add)
     return dict(version=1, baseline=baseline, findings=findings)

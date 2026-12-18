@@ -1,0 +1,1256 @@
+{
+  "checked": "2026-12-17",
+  "districts": [
+    "Holly Williams",
+    "Carrie Geitner",
+    "Bill Wysong",
+    "Cory Applegate",
+    "Lauren Nelson"
+  ],
+  "votes": {
+    "8977": [
+      "033bd0baa3a769d8e92915215ea7d4932a36944a9081435f0931d0c6bcab76dd",
+      "YYYYY"
+    ],
+    "8978": [
+      "b7b438b4c2c1b289112ac99b4bb003c86440798bcf19d8cc5c1e4be13b9f0bcc",
+      "YYYYY"
+    ],
+    "8979": [
+      "06174982c829be66fc50c983d3a0db4847878f5996ddeaa4b668e1aa623488ec",
+      "YYYYY"
+    ],
+    "8980": [
+      "3d98bca033e6e1bde3f809964b55116fd378e9f5b69aabe17e9c5776f5df60ef",
+      "YYYYY"
+    ],
+    "8981": [
+      "4459e4e4c318f46660e37b8e46bd8b4dac7e6e1aecfd821f066d1ceb623339de",
+      "YYYYY"
+    ],
+    "8982": [
+      "7ecb8164e9fad6c6da51436e09677b32f8d28bb25654c22463ad8c517ae218f0",
+      "YYYYY"
+    ],
+    "8983": [
+      "0b0ac2236a7aec47e107e892e7dc793191306695e8937701e8e659dee57821d2",
+      "YYYYY"
+    ],
+    "8984": [
+      "f78ac169b950a45ac2003a0aab530c680b55a2ac94767daafa944b143e718cc5",
+      "YYYYY"
+    ],
+    "8985": [
+      "e054e1aa7d174967530878b3f605eb055b573270e4daa169f9c83a5694005939",
+      "YYYYY"
+    ],
+    "8986": [
+      "ee716b339199ac8bac29784f9fb78c1fad53d253b4ac1859a9d390ae9d5b8f70",
+      "YYYYY"
+    ],
+    "8987": [
+      "c8a8ab53d6ebc7bbcf12024a7ccedf2b690d9aaaede62f2bb28ac0a9531fb9a4",
+      "YYYYY"
+    ],
+    "8988": [
+      "f0d03da8e022f982d98ec2e1b205454dd5e4b4a8adbc633dbe0f4a0be34f0900",
+      "YYYYY"
+    ],
+    "8989": [
+      "a53a568dae29d461a7fea4127503551e316eb06ada75cd371cb2b404ca4bd2da",
+      "YYYYY"
+    ],
+    "8990": [
+      "2e20dc28b7cd347f82080d3ec3dbe9a9095d01a6a4207330c8edcbc9cdf39011",
+      "YYYYY"
+    ],
+    "8991": [
+      "46d6fb8abf5496faf00c2aba9ecd6c9da0a854160cfde7e4889fc3f97bad8c23",
+      "SYYYY"
+    ],
+    "8992": [
+      "5f30619c94d6d9606bddc7ed0ee95611adcdebabd9df993db103e80cdd9ef2af",
+      "YYYYS"
+    ],
+    "8946": [
+      "0d644e82c52a634eeee85cbc13d755b7df4e4fd5f65f68eed4842405f604b57f",
+      "YYYYY"
+    ],
+    "8947": [
+      "66ae51dd8a5b9e0bb6048bf953c407c065ee36aba8efddd985676d9d1c71c073",
+      "YYYYY"
+    ],
+    "8948": [
+      "2ad635768dbb190dd852695e99b5ca6837a80a81881755e4400964f12b692896",
+      "YYYYY"
+    ],
+    "8949": [
+      "9b14f0453122acfb7f7bdd09e300edbe4aba18d59e1a65514b66b9058378854c",
+      "YYNYY"
+    ],
+    "8950": [
+      "279560309871c5578bf548ab80e02e55b6d7c4feebb4a3a70a933297b66dec35",
+      "YYNYY"
+    ],
+    "8911": [
+      "1ffd99fb3bbb4e577b9a7e507d917378c2217155bbfc6915216d391845d029f3",
+      "YYYYY"
+    ],
+    "8912": [
+      "6c725b316badff47abcaeb53b934149c5e77f191ddc7a061454715e6503c195c",
+      "NYNYY"
+    ],
+    "8913": [
+      "47f13dd39e6b2d49b04a3e34eaa8e9f1f2533e3b3498b24ae0cbd51b34016fa3",
+      "YYNYY"
+    ],
+    "8914": [
+      "8b13241aa0cf4a6278406add5029e2597547bb2c28f184056c29d5b2ad43bf85",
+      "YYYYY"
+    ],
+    "8915": [
+      "8ea252f607eb06154cb9db31316af781f038d96c7dcf791d9c4b51a727f2f8be",
+      "YYYYY"
+    ],
+    "8916": [
+      "7e98d3cd13704c664630c78ee2dcc720355ce2676c9c8e076bce7595ca7888ad",
+      "YYYYY"
+    ],
+    "8920": [
+      "9825bb38abef0df461ae4f9537e0e9eb6df2a5819cfa607661de9cbc3d044620",
+      "YYYYY"
+    ],
+    "8922": [
+      "536774ac95a3c76909e673d9c58c7ee062bf1da219929a774e4d52dae8fba942",
+      "YYYYY"
+    ],
+    "8923": [
+      "5db52b8f2894ecc0299a59a0a42d978b1857c504812556dc572864f52050eeb0",
+      "YYYYY"
+    ],
+    "8924": [
+      "6b7d4a68cd04b9c8fc0b176b1b841c8557fd6a9ec3752841d98349e095a9324f",
+      "YYYYY"
+    ],
+    "8925": [
+      "89b744af53742ed694240a759438acba048049e55f109a844a8e3792791fa045",
+      "YYYYY"
+    ],
+    "8926": [
+      "bdca831fad49a6494a1fc9b9d1095d67aab57d6c8a2fe4dbcafe12be7f875681",
+      "YYYYY"
+    ],
+    "8927": [
+      "81148d96bec424ab39d119e30ee5b22ac99293f6ba0020689bdbebbaa9b06da9",
+      "YYYYY"
+    ],
+    "8928": [
+      "3a2d2edc9ced137b97431f0b6916175218d984197f1f6f68417294a76f4351c9",
+      "YYYYY"
+    ],
+    "8929": [
+      "ca7dacfb5e7f98c0fff2a7c79b514ed59d9e5ee66eee71e1f38464edd4a54075",
+      "YYYYY"
+    ],
+    "8930": [
+      "cd06adb3ec867172a98df96d1c2530fe8a180e59b1418db03211f0fc9c213c31",
+      "YYYYY"
+    ],
+    "8931": [
+      "d2cbbe5aab26281093c49ec4850bee19c9f2dc8d24d860c1365bcae55a76125d",
+      "YYYYY"
+    ],
+    "8932": [
+      "61a8d6a3583a31907d8e19a34274d23ace57065cd2111ae9c017f3f358debf22",
+      "YYYYY"
+    ],
+    "8933": [
+      "cc5e12388207d7c51d8ff8cea225baf9c1c95e13240c6446852d5bfe6afbc42a",
+      "YYYYY"
+    ],
+    "8934": [
+      "d1e43f97aab18f9b3003063c2349a755576c80f3a386c2bc617b2ffa408547a6",
+      "YYYYY"
+    ],
+    "8935": [
+      "21853aef3b985ef3a9e2ea1367d9ef4147a2462e1c680455260ef3d6c4760f6a",
+      "YYYYY"
+    ],
+    "8936": [
+      "7b45952e4280211e973860d18c8986b9c2470e0e13ab4c752b9a74896328495f",
+      "YYYYY"
+    ],
+    "8937": [
+      "fb72f5d235426d03f1f3f0801dec1d6abf2da45715d7b33315ed8e7ede70da53",
+      "YYYYY"
+    ],
+    "8938": [
+      "986e6d865bc3d9c6780a2bbc9e3408dcd2cecb8eb4bb4205ed1be31eee6b6869",
+      "YYYYY"
+    ],
+    "8939": [
+      "f2794e43688e1497e3007a1010827d777e076bc38661f7f9479a004984e5e50d",
+      "YYYYY"
+    ],
+    "8940": [
+      "50cf0d3ecf273753f61b1f37d64b90ddffb9f88ce029a6899e29d333ebff3107",
+      "YYYYY"
+    ],
+    "8941": [
+      "29fbc9e96f223a54f56685d696ca97c36d534b14cfc170d68e94d061baf5eb49",
+      "YYYYY"
+    ],
+    "8943": [
+      "b0246b72b9c8ded1cc7b6ecceff5f834a2568c940f252d822c0971c669d45339",
+      "YYYYY"
+    ],
+    "8944": [
+      "49c4e3ec0f0538fe1707315d5e5a35ba4d022c8d901ae0b040aa81e19dccd364",
+      "YYYYY"
+    ],
+    "8945": [
+      "e749189c8bafc18619d81eff971fc982d8b81bb962e305b7124ca79cc76de6cf",
+      "YYYYY"
+    ],
+    "8799": [
+      "204936cd38d72979faf3b47d4a18cc3e116efc80ccffe914d28df0f872491e1e",
+      "YYYYY"
+    ],
+    "8800": [
+      "a747ce0fc9acb2957633cc4282abf11b3c056047db916745bdd25efe1c19ef26",
+      "YYYYY"
+    ],
+    "8801": [
+      "af71b5a9cf1c5ecdedd4983bb9b72f766ee5de1902c38c16c34e6266aa92b602",
+      "YYYYY"
+    ],
+    "8802": [
+      "858f0004fb8607f4a85149a3d2a7ebf1036d1726d59cac5bcdf5ec0a91369b7e",
+      "YYYYY"
+    ],
+    "8803": [
+      "6863f75f43f107eef7fa0e1612247ba89cbb67d317765209b288ada3f9719cc3",
+      "YYYYY"
+    ],
+    "8804": [
+      "e27712de2fdec7150d0a2966e41ff30a3907a3acac4f6e0da21919a0f9b394cf",
+      "YYYYY"
+    ],
+    "8805": [
+      "8bb575621f829d89f3ed3b335c0c94f4ad3ce454ad0ff9f948d32af27b98a574",
+      "YYYYY"
+    ],
+    "8806": [
+      "6ef66f06a6ce887385d435c9cca3a7fb02c4ade1691f2a52071ba62928bfc15f",
+      "YYYYY"
+    ],
+    "8807": [
+      "3323ddddeae5d77239e130e7db96734759853f5f1b3b93df50e4086abea53b03",
+      "YYYYY"
+    ],
+    "8808": [
+      "78f65b198627e8544378a0f8a03befbc00d718c6b58a6818d4a3b01d6186b02f",
+      "YYYYY"
+    ],
+    "8809": [
+      "88e1519505943d92b016703b7714575e76e648c27f50cd117bc146001e657f2c",
+      "YYYYY"
+    ],
+    "8810": [
+      "e72ed65c883db2c98057163155fb3466b0c373cc39e621607bd2273cee27eb26",
+      "YYYYY"
+    ],
+    "8811": [
+      "a0a477b8ce2680cfefdad7d41da5489b57a797f05f8563e3c018ec331eedba9a",
+      "YYYYY"
+    ],
+    "8812": [
+      "1b5bbdd391d02c5a098322ee16460fba95c36a037be7915e02a8344a280e90c2",
+      "YYYYY"
+    ],
+    "8813": [
+      "092cb17a91fe7f23e88316a3c54445eb050e0a65b82b77cfc7842134a18570f5",
+      "YYYYY"
+    ],
+    "8814": [
+      "8435ba4f4f2ff9dcbde7377f891e03ee5b32e511e480107041b77dd1fcb33072",
+      "YYYYY"
+    ],
+    "8815": [
+      "778d1d5ee99133f319b6aadf52bf5cb2fd705110e80e1c0c495a753b2f6dcc88",
+      "YYYYY"
+    ],
+    "8816": [
+      "0cc7ce390ed8122280bc4376ef09ecb27d6cc49648a9aaf1b6936311d51ca5cd",
+      "YYYYY"
+    ],
+    "8817": [
+      "c30e0c2d5dd8224905fccd6fa4558175d7b33e2b4c86ab7ac9cfcfe8f3621a45",
+      "YYYYY"
+    ],
+    "8818": [
+      "27379be112504be6d555625f15261c2a128cc69ac14eddfb7766783e70735dc7",
+      "YYYYY"
+    ],
+    "8819": [
+      "96ea50930fb855611f53c481abcba69b371eb6eb64975f433d84488a79c1c21d",
+      "YYYYY"
+    ],
+    "8820": [
+      "e220d99a50b79e807dad14f25e47c73652e65ac6a2a35899afa577c448e9ecf7",
+      "YYYYY"
+    ],
+    "8821": [
+      "65f3314c3aae09b1bbe49f4b8341c7be08630c85ea2670a107657461832855df",
+      "YYYYY"
+    ],
+    "8822": [
+      "7e7d6a0fc550c0e0d9684f61fc11b7fe0456d59f7a7f375b8b0913b82da51414",
+      "YYYYY"
+    ],
+    "8823": [
+      "29e713acee4d30eee0c7a785ba988293584a830174ecdfe60b6b1a95877de5b9",
+      "YYYYY"
+    ],
+    "8824": [
+      "6303d66da60672843da6358521902eb0a4334a9101bdea7cea4779752afcbc1e",
+      "YYYYY"
+    ],
+    "8825": [
+      "28d6790dd183f229540e29cad544df7917672a81c6b07e3edef859d732815ffd",
+      "YYYYY"
+    ],
+    "8790": [
+      "36e8828a54e9bf6de7126b80614773989459979ed345813f71c9ce79669e8d6a",
+      "YYYYY"
+    ],
+    "8791": [
+      "068277da9f3fa3e28e069f14647c72361c0e5e9ae39400a459fc93ed51a759e7",
+      "YYYYY"
+    ],
+    "8792": [
+      "223162fcb671bf9cd1cd5da795f0a633e66d6a94760ec8d10711fe87ca8600ad",
+      "YYYYY"
+    ],
+    "8793": [
+      "edb121b092e729c4392c3a3f9d365ca47797b7427f1fec57413dca3cd62ba405",
+      "YYYYY"
+    ],
+    "8794": [
+      "9375e07d47c909cda5bd9b3d535653feebc5d70a9de7f9e57131c46035b48e09",
+      "YYYYY"
+    ],
+    "8795": [
+      "42f06ad87c2273b76954ca57a5fbd1ab3501671fc771f4a36f54d9d3535666c1",
+      "YYYYY"
+    ],
+    "8796": [
+      "4384b050674b953513795ec559518f79beb167eed9fdc89f5ad38b2a3d1aa555",
+      "YYYYY"
+    ],
+    "8797": [
+      "4cde510a5b65980987d539bd8460152e7621a44f6a7ac584bd7232b675473a7f",
+      "YYYYY"
+    ],
+    "8798": [
+      "1147de0102fb38b19ca47f2d4920f492e128c1965c56055fdbd7af29b6017e62",
+      "YYYYY"
+    ],
+    "8777": [
+      "ab8cdda689fc0cd61a1747ca2cacf3fcf12701f80d50f2f4d5be869dc7f7a3ca",
+      "YYYYY"
+    ],
+    "8778": [
+      "764bc36dc7a082c5d0286a7059573b83dcea3bbd5c00d0aadffb982a88698ba8",
+      "YYYYY"
+    ],
+    "8779": [
+      "18335a2618554e3c7c43358bfb0fba644a8fb2fe8c31fd875fafcb4a9c54dd39",
+      "YYYYY"
+    ],
+    "8780": [
+      "b69e72c41154d78b634697f20b4782314b7fe2ae96898b89cfb60ff1810aba2a",
+      "YYYYY"
+    ],
+    "8781": [
+      "267437153a9e3526e82de43623d9404c37a95acad97ccc3f8e90a02896f784b0",
+      "YYYYY"
+    ],
+    "8782": [
+      "bdb009e17327688cb1627ca926a828a6575980aa39b02a3ba8cc40bec7ca22bc",
+      "YYYYY"
+    ],
+    "8783": [
+      "1f37770e1470cfce641eba47517bb6bbedbfe41d120d218376a5d7e175c220b7",
+      "YYYYY"
+    ],
+    "8784": [
+      "7b301b97a5d444b0b7109a15c78f44248e038c3ba6e31f90b8efd80723d2de8a",
+      "YYYYY"
+    ],
+    "8785": [
+      "aee84c1be05cb2cd5e71240bf43c073fa3af8025ba1600fd5d5c86086cda5a17",
+      "YYYYY"
+    ],
+    "8786": [
+      "b6605931bb233c627a525450279e7171b4e3a96dafcabc5a4ecbbe8233b4d710",
+      "YYYYY"
+    ],
+    "8787": [
+      "de74bd567dad9806842c77c4b6373a095ccaba0230e75e93bae514db3b1f254a",
+      "YYYYY"
+    ],
+    "8757": [
+      "07f68e38daef00dcfeb8af0f877e6aff42b051e1c05aed52cebbd7305ef3c1b6",
+      "AYYYY"
+    ],
+    "8758": [
+      "32310f5fddb86ada24972e56580cae59dd302010ba5f57fcdabf0db7594ed8c2",
+      "AYYYY"
+    ],
+    "8759": [
+      "f8a7d620cb81a1b6fb12bb0eeec1b73b4282c08cc723c8b18ce993fd9a507adb",
+      "AYYYY"
+    ],
+    "8760": [
+      "71793a21a0f23418cc869fac69676c61a8f829b7639f32ad1e94c9292afbd3ff",
+      "AYYYY"
+    ],
+    "8761": [
+      "2975dfd33f3b669a3a7f19b69dd199a48dccc86151797eb263acbfc9f8ca3321",
+      "AYYYY"
+    ],
+    "8762": [
+      "66a3140ffdd31fea8e1591898182c9c7ca7f7ea96211e75a5c1934da50dea178",
+      "AYYYY"
+    ],
+    "8763": [
+      "f27417d84784ac1f160a516883f567ea031df70af79c80a1eb97a05df8ad2b0c",
+      "AYYYY"
+    ],
+    "8764": [
+      "acf2f3e01a45c96f7a3ec57fb3250fbe2f34a6705db2b2c9a59eece8f3358d29",
+      "AYYYY"
+    ],
+    "8765": [
+      "20ad339cd08876dd7d2a1668e1aa9b93e198511395b3c6474d6c6df4f03b1523",
+      "AYYYY"
+    ],
+    "8766": [
+      "060c0b8f8d5e44a14eca6c10ccbab5463d64875617ddf7da5784b0e497c4a5f3",
+      "AYYYY"
+    ],
+    "8743": [
+      "e4641cfa958176a1bc8c42fc1699c6ce52e75b357c64423c161b66754edf1a98",
+      "YYYYY"
+    ],
+    "8744": [
+      "b0c41e1e560f44afad87fa84635b2e0f00249aa78862469e95725b2e526dc946",
+      "YYYYY"
+    ],
+    "8745": [
+      "5a061f7af4b1aa440e49d78dc63d9364c20136bcd25b3d25b6eba8df0b3102aa",
+      "YYYYY"
+    ],
+    "8746": [
+      "e76275bb6aa2bddc5b9b6017dbec64e4b91455c817056444813d9637b1710365",
+      "YYYYY"
+    ],
+    "8747": [
+      "93c796660b6594497f87b3b8faa120713cdae28ad73d13c877eefdf41697e181",
+      "YYYYY"
+    ],
+    "8748": [
+      "1a1b1de58484d8ebb05115baed6f8f693931cc659170ca99b957f71a5ed92b7f",
+      "YYYYY"
+    ],
+    "8749": [
+      "76709294e7d95dec0b980377b29e73681fa4d7aead54907d68b8ff04bfcd20a0",
+      "YYYYY"
+    ],
+    "8751": [
+      "4b5974c5c9a40c0dddbbde518eb97283380d86509a91a510a74090703190b1f6",
+      "YYYYY"
+    ],
+    "8752": [
+      "e25de323ac9d52e0687e226691f7b9d0485683e54cbac649a08f74fa12dbdf2c",
+      "YYYYY"
+    ],
+    "8753": [
+      "f77dc4502abdf58edaa8caf5fd115afe6ab6813e99c66987767eeb550b57572f",
+      "YYYYY"
+    ],
+    "8754": [
+      "0d81bcb35e2574d541a985caa714432dd8187f7ef0157f585e658dddf356a2fb",
+      "YYYYY"
+    ],
+    "8755": [
+      "905b42a4f3b6e95309dfcc193bdca1ae880e48e734c3fe4a8a79517429255ea3",
+      "YYYYY"
+    ],
+    "8738": [
+      "1410affda5eb8fa4e35e0b99575bbd7298a4551275e072b9b348901d6b8d9e41",
+      "YYYYY"
+    ],
+    "8739": [
+      "336a4764c546e4ffcd896737ed97595734a9df8a25eb204ea744982f3d241aa4",
+      "YYYYY"
+    ],
+    "8740": [
+      "6e1f462d2153a44c7ce19ca1fb4cef7275db059ee2df30df27e442ddeec92ebd",
+      "YYYYY"
+    ],
+    "8741": [
+      "a156f908bd3743a5382f9c19e472816dd0ea3c5562697117b43fe45aa9ff56fb",
+      "YYYYY"
+    ],
+    "8742": [
+      "861dbc740465db21cc3f95b712c6ef1dbd54d3697ce38c54a7c3bab4db69a374",
+      "YYYYY"
+    ],
+    "8718": [
+      "a03fc51b70eed45de54923bbfe6ac2c59def10b4d2ad45e6c8fa50e63c10fc1d",
+      "YYYYY"
+    ],
+    "8719": [
+      "6d2dc6d21a7044d6a4b5f6f77d8fffaa42e4e308af0e898585d91917b639ad9f",
+      "YYYYY"
+    ],
+    "8720": [
+      "eba27f94817cf5e283953b8c185b1e60ba88a71c3d6490b8cd7e6045a31beae2",
+      "YYYYY"
+    ],
+    "8721": [
+      "481c0d3e962c11ca00c7611e6cda5817a4fd81871a8cfdb7465337841c02c6b7",
+      "YYYYY"
+    ],
+    "8722": [
+      "09e7f593f0a9bfa59e10925ece0ab2d1b81b23a41c34935adab3fcdfc2d29279",
+      "YYYYY"
+    ],
+    "8723": [
+      "e23077811945733409265a8d67bac1e97cb5f63a9360157860137e099e7bca25",
+      "YYYYY"
+    ],
+    "8724": [
+      "7d95818aeeed5aed3829f0d28ca17608d595b669bf238d5e51817a776fda44bd",
+      "YYYYY"
+    ],
+    "8725": [
+      "cfd7ada8ca4f7fd145ffd0540eea0b7c2dca04cb79595b609d9df921e79ed3cf",
+      "YYYYY"
+    ],
+    "8726": [
+      "a9b527b71dc8a0bda4c9e7f7368e90beb7fc3c17a0513a6c36555c211b851b2b",
+      "YYYYY"
+    ],
+    "8727": [
+      "cda05ff2e7c036ee097d7ae0ac63b0bf4e86b47275ecb7260216c7137c3ab166",
+      "YYYYY"
+    ],
+    "8728": [
+      "ca5da3cc584614b20d5aa506f1d70acbc6b0a186f9666c0200040f4ef2d5a704",
+      "YYYYY"
+    ],
+    "8729": [
+      "2057173b889a455c86529145e7756dee8fefea3fd581cccb938b55dc59314329",
+      "YYYYY"
+    ],
+    "8730": [
+      "6a1b5d9f540c2fdd53e8d4af1d77e26c75c88e454b4cda08d239d5c78aab361e",
+      "YYYYY"
+    ],
+    "8731": [
+      "54e329c223422376b56cfc82b67cc940a4fefd8fc28c945a3e501689911457a2",
+      "YYYYY"
+    ],
+    "8732": [
+      "ab2de69adf9d9f82f54fa2447f20fae59aa8d01551385c5dbeedd2b96edd7b62",
+      "YYYYY"
+    ],
+    "8733": [
+      "1f8d1c4ced3aa6c7ee596c2665ca29dfa47567a118a031e5e383e33b88cddabd",
+      "YYYYY"
+    ],
+    "8734": [
+      "9e37bd8d7bdd0c85a197e2846559d1c06286e79bf5b92b509651a86ac8805563",
+      "YYYYY"
+    ],
+    "8735": [
+      "2625063bcf37a2c1796d7973a45de95462e13da3d517edf0e1f42d2f589260ae",
+      "YYYYY"
+    ],
+    "8736": [
+      "3286ddc6c73140f592f296da89ae86b6acd9c80e045d0a811e09b6132ecb86a0",
+      "YYYYY"
+    ],
+    "8704": [
+      "5d6be0df7387273f760fe3f30a8b03ec64adbfe79801ad5824b898172a6bd26c",
+      "YYYYY"
+    ],
+    "8705": [
+      "b17060ae8f1e23f4ee95a49acf87861a8e24c6cf27cc3c9a596275e928bbe94f",
+      "YYYYY"
+    ],
+    "8706": [
+      "7cd1bc5ee5bdcde76f41c0136f39988d0868befc86d0155933705a207a1cdf34",
+      "YYYYY"
+    ],
+    "8707": [
+      "b3065ed106d6d007a83a66fd9589569754c0031e6eab6632cffe49e6a82621f8",
+      "YYYYY"
+    ],
+    "8708": [
+      "38da6c801ba48d723964885e5fde0c951135b02025605f3bb7c392ca51e134f9",
+      "YYYYY"
+    ],
+    "8709": [
+      "c16cc24e2157ad60a1697d1e1d9e6a2e028cfe1cafe62a837f91e13785299c21",
+      "YYYYY"
+    ],
+    "8710": [
+      "053309bdbb72347c5af041d05f0cd2565b95f47f83a5bf71c5d6996719649054",
+      "YYYYY"
+    ],
+    "8711": [
+      "b1147d180acaf8697adda72450d7d80da6fc4981bef7e98ea58f678bf6de069f",
+      "YYYYY"
+    ],
+    "8712": [
+      "09a35f3eb43d82ddba8946e8fb3186af29909fba5edf3805f5117c6fcd2fab6a",
+      "YYYYY"
+    ],
+    "8713": [
+      "be9b66423067a748aa8282091f3c333fd9910d2ed93c780975062daea1f79218",
+      "YYYYY"
+    ],
+    "8715": [
+      "7fd018a81848cbe1129a2ee7fd5a81eef8f90d2985c722822bf72da268d6a918",
+      "YYYYY"
+    ],
+    "8716": [
+      "01cbb1986d9ef3c11344f84f8fc88f23b7fc2494efb1548a321ed0bf2b9d259f",
+      "YYYYY"
+    ],
+    "8673": [
+      "66999120568ada5670f96411e7efde3fe0b56010e7073a5accc9e7baf44d35f0",
+      "YYYYY"
+    ],
+    "8674": [
+      "baf334a9c1ea12f4f2872f59dd91337bced1d1f86f2fd5ce51f09ac6cb4c6bcd",
+      "YYYYY"
+    ],
+    "8675": [
+      "12f3f22a1200a91da10c17c7eb4a752f7623b6d2445eab9b597d280c13674180",
+      "YYYYY"
+    ],
+    "8676": [
+      "b42baaf2c5a07422d5a5f8011230ec0c2cd98723019df5f97b860ca43477687c",
+      "YYYYY"
+    ],
+    "8677": [
+      "c06479df6e16b6e70e6ad2f9f4efb3c0140b77a90953b1907b9cb4dade8b90db",
+      "YYYYY"
+    ],
+    "8678": [
+      "ea154a1cd20e068ff080dc61637db4359cc86a55fa141eecbfe5fe4def225da7",
+      "YYYYY"
+    ],
+    "8679": [
+      "1d6b598a46a4171af5a3bdbf1bb32be960f2351ed619abece9484ef6cea4b6af",
+      "YYYYY"
+    ],
+    "8680": [
+      "a156d4677c698e41d216240d5a5a6b09a06518f90e7bd5b9d2ec01a641d2bbeb",
+      "YYYYY"
+    ],
+    "8681": [
+      "41514bb76fd3cfc6037a85837aaa7fa7bd63b2bcb71fd16ac5ccd8e3f0c9fd9c",
+      "YYYYY"
+    ],
+    "8682": [
+      "1273d3c955aeacab71cf713d11041515d6649bd7878c8b092fd1f3e8f5e29615",
+      "YYYYY"
+    ],
+    "8683": [
+      "ed63c2aaf645afd10d97993528959438b98f23f8a6359d1e68b2331730ef0966",
+      "YYYYY"
+    ],
+    "8684": [
+      "535eeed47abff977af003042d0b7e7e345c3e199012e77acce950ac247a7e5db",
+      "YYYYY"
+    ],
+    "8685": [
+      "498188685d13b2302799b21a8c2ec4e3841c4267eb6f9703b100e161a6bad183",
+      "YYYYY"
+    ],
+    "8687": [
+      "34638b4429f708f049b5882ee7b243ddff6641497652b121e8f4e1436af3bdb7",
+      "YYYYY"
+    ],
+    "8688": [
+      "350f8ba0a10e0d21218222c94a76fee39b4c7bc7350eb2abe1c584089f490976",
+      "YYYYY"
+    ],
+    "8671": [
+      "d45145da57230f8ba7bb9108e8042df4937c42f71bbd2e3bb873478e87e846f5",
+      "YYYAY"
+    ],
+    "8672": [
+      "03af781dad0958f69376d12bd308ba828d88c14464116ec3733c6db0a33e1252",
+      "YYNAY"
+    ],
+    "8649": [
+      "3e39bcb5fc8dc51676b781ca1ee4772233ae77f92754d0d257bd082ca66d91eb",
+      "YYYYY"
+    ],
+    "8650": [
+      "a3196d83a897717a0c83eac828fd2dab23605fa6f7238e2ffc758d361a7b1d6d",
+      "YYYYY"
+    ],
+    "8652": [
+      "89b73f2dbd5b422f2c08ef5a7a5f395d68be16767fe82a03386e3e3456554849",
+      "YYYYY"
+    ],
+    "8653": [
+      "2bf3ad8e2a6398efcb15606f1bc028f802be1f69c9dde2b53c70657652013853",
+      "YYYYY"
+    ],
+    "8654": [
+      "81bf8e21195805e7fe71557746306fc02a3a0ab4309f74f21247057ca8767e3e",
+      "YYYYY"
+    ],
+    "8655": [
+      "55cca18d908f8f6ddeb4e150db2d6ef42604e72f5e55cb2dc08a59c68ab50a6a",
+      "YYYYY"
+    ],
+    "8656": [
+      "85d5bf4e764f645e12f9e82641a5866ebc5e0ff8374b2a66fdd1e90a1ab46c89",
+      "YYYYY"
+    ],
+    "8657": [
+      "17d052c1c0053abb9376ba2e8fe837680e1ee4495207f2d9db55af30be38b683",
+      "YYYYY"
+    ],
+    "8658": [
+      "d7c9b539161ebbeac6876eb6e5966ab56c0506579e8d354dccf209644afbb019",
+      "YYYYY"
+    ],
+    "8661": [
+      "88f99abb227086aff5ee509b363cdd05fee1336aa151cfaffa19c769a1e19f07",
+      "YYYYY"
+    ],
+    "8662": [
+      "42528a08831c9bd48d6878ac6d0dd8e1800452fe979caed3f85f54a90bb45ebf",
+      "YYYYY"
+    ],
+    "8663": [
+      "104cd4e1c0ad16d3071c6eb043792f013a12fb70a9393f4e6795e80b35149e4c",
+      "YYYYY"
+    ],
+    "8664": [
+      "ce9861c09d1045f847b076cf78113240013a034671182004e6d0cb912c9a7a8a",
+      "YYYYY"
+    ],
+    "8665": [
+      "38c13e64d3105f833dbbb3acbe4226a15d9cda8a67d04464ed56529c6c10d665",
+      "YYYYY"
+    ],
+    "8666": [
+      "0f165bbff38503136bfdf6dc011e3cae064e3c8653177d596b75c6707a90a7a9",
+      "YYYYY"
+    ],
+    "8667": [
+      "b57c7e0e4a31ad87aa1514ed6491275c61369a3cc71938390316244a9532c3d5",
+      "YYYYY"
+    ],
+    "8668": [
+      "589ee244fa75bbadab841ee2019b851b4a0ee09e20aaad83db195fc1896e9101",
+      "YYYYY"
+    ],
+    "8669": [
+      "442539b897aa367db5f9a74470b9816095176a269f8d3e9d49ac19208e1ca906",
+      "YYYYY"
+    ],
+    "8670": [
+      "60390c97e4af839ed6984b3273e71612add7c80ed5b98efe66a26efcdb355acc",
+      "YYYYY"
+    ],
+    "8634": [
+      "5cd0ef6a89c29f9227566844b7dce03879e77f00e2aa6f852c1f2138047ba8d3",
+      "YYYAY"
+    ],
+    "8635": [
+      "daf554c25251ef1c1caf975c166920178a1ff7535d0f963e260f6d4129e9fb1d",
+      "YYYAY"
+    ],
+    "8636": [
+      "bd712fa53bf25c504614b7aa23620b7a3033f322c58f24a247b942a8004d4da5",
+      "YYYAY"
+    ],
+    "8637": [
+      "78be2f6f49c151c07e04651096a12ca01617e358f849d1750200ec917c3b1fe3",
+      "YYYAY"
+    ],
+    "8638": [
+      "bfe56c894fcc1f8a038f6012806a38cee2bfcee2ca0c59c5176f26428ec76ed2",
+      "YYYAY"
+    ],
+    "8639": [
+      "196bf21ecc16e97305f8eff7056e412fe7dbd13805132ae08af9bb8da36ef691",
+      "YYYAY"
+    ],
+    "8640": [
+      "8744232a2187dfe500d94b91e69537ed61ce8df565525748e6430d7b8018277f",
+      "YYYAY"
+    ],
+    "8641": [
+      "416983bf99509f6386a64543f7ba849d43e1fe1851e9cf5ce0865288f199b7d1",
+      "YYYAY"
+    ],
+    "8642": [
+      "700b9b9026370cf28a0486ab603c3383335b3c35b4fd19e80ebee99281c22160",
+      "YYYAY"
+    ],
+    "8643": [
+      "b4b2145d9f9560bd6322cedc28f7f1fb85a740b453028c39f0f3c74bdc9bdf72",
+      "YYYAY"
+    ],
+    "8644": [
+      "21426165c6db7b8f19ae2faffbcaaf0fed319c42fdd5bec2198a5af958228426",
+      "YYYAY"
+    ],
+    "8645": [
+      "3eed24386bceaa6472a140de4c001085b875cb2a32efa7e6b38ade994a9baa73",
+      "YYYAY"
+    ],
+    "8646": [
+      "ee419c0e80629d64aff3455dbe29a509928e3e6c38a52040616a9cdc55b625ef",
+      "YYYAY"
+    ],
+    "8647": [
+      "f3f9477a965f262489bd5ade6b319d33107f3f16cd7468d5593cc2e9ee00ca73",
+      "YYYAY"
+    ],
+    "8648": [
+      "f93cdc459b7716bf9eb8d5d5032a26e4209c0254175d233430b87834ca0caf6a",
+      "YYYAY"
+    ],
+    "8630": [
+      "4468b497f73b0cb504cb7c9c599b78659abc01f9f5ea20c409f5fca850d2f3f4",
+      "YYYYY"
+    ],
+    "8631": [
+      "9d3fc44cac75cdc202ae2173485f2ae30144c7f917f9d5c06686edb0f48f88ef",
+      "YYYYY"
+    ],
+    "8611": [
+      "b2a8a2680e8aa35b0cb64f8674de4baf9d81a4222422d466d99e5065896952dc",
+      "YYYYY"
+    ],
+    "8612": [
+      "7e8c0df4d9ae06e8519fd80c742138fc35ad5f26bb1a75afd90d27f6fd287741",
+      "YYYYY"
+    ],
+    "8613": [
+      "27c498e18b97fd7c144b982e959b7837fa76f6073b699570dfa503a3f06f1949",
+      "YYYYY"
+    ],
+    "8614": [
+      "e9a0952c537a50f80931db63a79c2ed718e7e613bad186e81800ae2cc508c695",
+      "YYYYY"
+    ],
+    "8615": [
+      "24476b967771c3d2b4b5095f529bece06a7942851513cd8dd70f03891e15b044",
+      "YYYYY"
+    ],
+    "8616": [
+      "1403829975dded0648b52ae2f5e5b69a4b4896c3d72dc3e5b9cb89dc39beebf8",
+      "YYYYY"
+    ],
+    "8617": [
+      "187028d9d18b84e84eec03e0b4a9b87afac944422d8a45cdf0033403b69b871d",
+      "YYYYY"
+    ],
+    "8618": [
+      "425ab321a96874e9b577821050975c39e5d4f8594e50daffb80f6be96951225e",
+      "YYYYY"
+    ],
+    "8619": [
+      "03b752c5a9a77083adc82cfd78817b7d26e810409446bfcc968595094196f02a",
+      "YYYYY"
+    ],
+    "8620": [
+      "fdc2b28a4b3716a2f23fbab91738621857ca0a4eb797a10fba8306e25573c6ef",
+      "YYYYY"
+    ],
+    "8621": [
+      "f1986016b10dd7553a1ea689b39eabbbf4ee4f892c987331a1c427853e7f64c7",
+      "YYYYY"
+    ],
+    "8622": [
+      "f54e9fa297e00d76e62cc48f75dc04b4b09d3140809541e4e8534cab555bd4b0",
+      "YYYYY"
+    ],
+    "8623": [
+      "524d295eb26d47eb4c9d1367f7b0ae54b5f98fb0968e531b3c129861ac02b401",
+      "YYYYY"
+    ],
+    "8624": [
+      "f7c6e61180f5fedaa71109feb9e39cbf399e7f38414d175bb19463ff01b1fab8",
+      "YYYYY"
+    ],
+    "8625": [
+      "4e9e83916acd1cbd92eb223b1fd33b40d892721908e9afa0cd92e5fba65a6b20",
+      "YYYYY"
+    ],
+    "8626": [
+      "236f53cf4aaedd4a12c411455587b3fba898cc09f590a6ea388b2356f64ecd4e",
+      "YYYYY"
+    ],
+    "8627": [
+      "8b594d30a78af741665dec91ff3540891f2bae2340fe12f3df290fe772cbfb27",
+      "YYYYY"
+    ],
+    "8628": [
+      "ba3267e02797aec1426fc40e10bc349d0c490010f19b289bbb742b84a0acff8c",
+      "YYYYY"
+    ],
+    "8589": [
+      "2af738ef683141bbf8aab6e0bd71ac9656261bc093c5887d37a46be9d15ab977",
+      "YAYYY"
+    ],
+    "8590": [
+      "db497586f0496fedb8a969d10fd653d8997a146011dba8bafb227705b1fa5d58",
+      "YAYYY"
+    ],
+    "8591": [
+      "1c9ce98f9901f28442623b3f96652eae4c158538d43386c9f908cff3973d6087",
+      "YAYYY"
+    ],
+    "8592": [
+      "7c19bdd5cc311e3f533a236d0f011022aebd7199b3f1064c571fe5e030742732",
+      "YAYYY"
+    ],
+    "8593": [
+      "1331564f61e37ff26235b6fd1f57c46a7f68b4108e0a26e7add49fd587222ebd",
+      "YAYYY"
+    ],
+    "8594": [
+      "1b988672f10bdd65c513c04b79ec006311473f49e06d77382c47d15807b8a41c",
+      "YAYYY"
+    ],
+    "8595": [
+      "f645316c4ec7dc04144f2182fd02a9b8bc87a6d7786aad206250f1ae9b6cb811",
+      "YAYYY"
+    ],
+    "8596": [
+      "b6aa25041fa68f0ace497192f7bbc2d8e5714775777e0fb9093734a86202c0ba",
+      "YAYYY"
+    ],
+    "8597": [
+      "a079b3ce6f50d83430219726541a29e68eadd997176e117de02cf010b7327352",
+      "YAYYY"
+    ],
+    "8598": [
+      "1deeecc40e45db32d9d98019cc5457b4d55d2f120aeb10812c3f88b5685624b2",
+      "YAYYY"
+    ],
+    "8599": [
+      "b235595426f947d772ffba67942b8981740f13d0df04dbb04bf40db5796ddc9a",
+      "YAYYY"
+    ],
+    "8600": [
+      "ef421ed28d3f5cddcd1f1b3d9100669edd0b5e1092fafa0ae82872d5ed77e3ef",
+      "YAYYY"
+    ],
+    "8601": [
+      "fb255718ef1ed413063804c3b1349df82ca28b5a9a965b2afafd5dbc48e3cfdb",
+      "YAYYY"
+    ],
+    "8602": [
+      "4c4efb65e3630c3da9e8dee01f4b9680b356baee5fe6eac2ab048df2d86cdd45",
+      "YAYYY"
+    ],
+    "8603": [
+      "9e6d73c39039e2d3c2949fb060a605fc2ed8985c4eae6a1f49118a7b99d38976",
+      "YAYYY"
+    ],
+    "8604": [
+      "013a21848041beaab3b0dd7cbc0a662565bf3b60106a71b6c3289addc1f1b80d",
+      "YAYYY"
+    ],
+    "8605": [
+      "e32c16faebcb5acd081feb04d6bc36cc7b763ffc678f67b672705b7362414dc4",
+      "YAYYY"
+    ],
+    "8606": [
+      "39d120437c73cc3cc12a8f662f12364a3db2a1b181238a456ff96f6f11c199e1",
+      "YAYYY"
+    ],
+    "8607": [
+      "b6adc91622509b9c5a1c68acf6f2388028ab949b08b53279b61f2422c740ad99",
+      "YAYYY"
+    ],
+    "8608": [
+      "d03fac172908fa30aa6f70bc7733130ba98d28eea37af72758e570e0f86036ca",
+      "YAYYY"
+    ],
+    "8609": [
+      "96091cf92c758d1b134025e58203438cec70eb7f4f5de49de9967abf314628a7",
+      "YAYYY"
+    ],
+    "8588": [
+      "d7382ded3ec415913d09a60e8b5e742165825da99970b9931832ca449f2460a1",
+      "YYNYY"
+    ],
+    "8559": [
+      "c181d3a7329898ce422723dc5185d32b477d018c70c0d923a7acfef55bca4796",
+      "YYYYY"
+    ],
+    "8560": [
+      "05f3167d31bfc9818e47d916222b2b2ce5560ca6350b74bad725ec45a484de30",
+      "YYYYY"
+    ],
+    "8561": [
+      "578f94bfbc34c71fda642e7e2a657543611139d9a30c52fe80bf0e9a86892f6c",
+      "YYYYY"
+    ],
+    "8562": [
+      "abf4c71fbfe0672de9fdd2c778011ac92d8bacf980423903314198f891ce1d25",
+      "YYYYY"
+    ],
+    "8563": [
+      "a77de1abf39e2e47c7acc35fa78673c444c7b5162f84a5e4eeb50b61bf03c6a5",
+      "YYYYY"
+    ],
+    "8564": [
+      "60dc7ec11f9aa507821792c9a5db0527db4d194abb0c28fd59b98b33452e1eb7",
+      "YYYYY"
+    ],
+    "8565": [
+      "3e3252d80714e676ff269a72c74f78b743280caeb150be53cdc843d590f03fff",
+      "YYYYY"
+    ],
+    "8566": [
+      "575b934f9a1395497be8914dd3353d095f975878865498ca4430ab22cab56609",
+      "YYYYY"
+    ],
+    "8567": [
+      "3f7551f8c266fede73781e63f3b5e379fc7a2d46d47f38689297700109541c6f",
+      "YYYYY"
+    ],
+    "8568": [
+      "58a4c3824312eb3092d4c2cf83d612651c07ecd59218ae0fe44a8e54fba71b0e",
+      "YYYYY"
+    ],
+    "8569": [
+      "41c0b8dbd9853d8e46c4dd85ce561f73e7c18b48aaa09e9faab38c0dcdc1d036",
+      "YYYYY"
+    ],
+    "8570": [
+      "ad3f5d48c131fe72ff5477bf54dc76484cd2f48029527c875af8b215785915d1",
+      "YYYYY"
+    ],
+    "8571": [
+      "0fd3fe4798ec249aebcd0cce1f9dc88e3201018e4cd5d991700084c740968914",
+      "YYYYY"
+    ],
+    "8572": [
+      "30e5bf6eab98c7b7272d0ca05c656ce350b49a5654a0dbc7391202b146b7e408",
+      "YYYYY"
+    ],
+    "8573": [
+      "8c7cf07dcc914640fb7018319c9c86f75047939124ac2d9c7afccbbd0a9356ce",
+      "YYYYY"
+    ],
+    "8574": [
+      "16db22f1874dfed64e396f3c8d969ddc8acd72367b9220fe0b510886691a998a",
+      "YYYYY"
+    ],
+    "8575": [
+      "ada9e6c1516b3596eafd4bc728e6ac43b9070f552d1f81bda9d2c27b12885795",
+      "YYYYY"
+    ],
+    "8576": [
+      "ace37f5a17b78e351d7b3ef22d5f896eeb6c65539a35ee54fe5d1e2e9cf07700",
+      "YYYYY"
+    ],
+    "8577": [
+      "03a051e65d677bac53ae03dc32fa5f4927340d4221059597d9043e8f3aeaed81",
+      "YYYYY"
+    ],
+    "8578": [
+      "d6509889503f6c334ae2845b6bc724f6728f310dd872fa895b58a6942f7cd32b",
+      "YYYYY"
+    ],
+    "8579": [
+      "f732600b851281b97c15430cd26c8ba78651800e62afbda8763ef0add855e5ba",
+      "YYYYY"
+    ],
+    "8580": [
+      "c9aeb6badb1f2627fa41b686cb84d0ea6fd61d22b06252a0eaebc6a8cc62b7ed",
+      "YYYYY"
+    ],
+    "8581": [
+      "bf19374ad15a4ed9ccb5e72d75a66544a70d012a99a4fe76cdb5fc3aca9949cc",
+      "YYYYY"
+    ],
+    "8582": [
+      "11304854494e18da212548982f08ad60ae06fd360de9807a785601a764844f1d",
+      "YYYYY"
+    ],
+    "8539": [
+      "7e7d0d94a4c611c44c553aef216db7d58a3158987489e64432d58afa15de4c0d",
+      "YYYYY"
+    ],
+    "8540": [
+      "a457b4d4d7b24cbdf1c196157198203fff2a877f85329e5f49b2d5216a57af7c",
+      "YYYYY"
+    ],
+    "8541": [
+      "d482d12285ef5a86a102fa47e0374c8dc36f4cb71c98a2cd08ac0dd7f724823f",
+      "YYYYY"
+    ],
+    "8542": [
+      "0432a7791c5df63f3401ea050023ea1a56e78566e268b0e525088328d6dde8ae",
+      "YYYYY"
+    ],
+    "8543": [
+      "03edbb162079c2b73deba15311753dc7978bfc0a41239d2c86359ec5857ec42a",
+      "YYYYY"
+    ],
+    "8544": [
+      "223550800d1cefe0066c358cfc71d80c5a80c363c15d4f6af187ad36b01823b1",
+      "YYYYY"
+    ],
+    "8545": [
+      "91e0f5c27f8010c9b477c11a0885e673061a946f499f581b7440c55addb29c49",
+      "YYYYY"
+    ],
+    "8546": [
+      "ee69b01193ead41a2d4318f138d7d4ff2da6b23c4190695765df2ab0446e4eab",
+      "YYYYY"
+    ],
+    "8547": [
+      "9cd3f2ffda1314661c130c86cba310b2a99dbe0e8b51e44df96477e0a46c168d",
+      "YYYYY"
+    ],
+    "8548": [
+      "e6d8cad807adf83a6f2683d4ae1bcfa8783b05b18a4b2328270c15596a6f0425",
+      "YYYYY"
+    ],
+    "8549": [
+      "4ee968c9f3d87e0e53598ef8de0b4b766b008d8bee8af6a53afa808ce651998a",
+      "YYYYY"
+    ],
+    "8551": [
+      "7dc8385d46d541c6ed93830ca775e8fabeeb9a6477135a50137c850d6ef90426",
+      "YYYYY"
+    ],
+    "8552": [
+      "899eee43cffeface79b58616ab8ced797886e1ba8941460be8740b8fd6297eb3",
+      "YYYYY"
+    ],
+    "8553": [
+      "ff97ee98ebec6f95310c441f2b6eaaf653e1bc14d6242b627be909c034f33d15",
+      "YYYYY"
+    ],
+    "8554": [
+      "2a39f8a8442b26c02f8043f0cbca44737b20b42d2cd4865ddac3e6d2eae07dae",
+      "YYYYY"
+    ],
+    "8556": [
+      "02d49d7d9a5bcf560219702d28e4dbeea3be2b1e981135a7e8a22fa3f3f6e770",
+      "YYYYY"
+    ],
+    "8512": [
+      "bc01e192169f8b2b86d41004e7108f5d1e54e7f81b4f181c89ccd77e6697ba28",
+      "YYYYA"
+    ],
+    "8513": [
+      "ebf515062fa600a438b549483fa7b3cd489c22f3525a5627da1ae9c3525630d2",
+      "YYYYA"
+    ],
+    "8514": [
+      "24f00d2810344611c1d980932d30c08dfd60ed7e7a07186776d1a9d4247da680",
+      "YYYYA"
+    ],
+    "8515": [
+      "4ad354a587e2b66e5ad32f862a02ca533e87ba500d4cfcd863258e186883d6ae",
+      "YYYYA"
+    ],
+    "8516": [
+      "e5ccbc2f031674cde9477afd3d90c6986aa5c9b43375beaf980436352436d2ef",
+      "YYYYA"
+    ],
+    "8517": [
+      "1dad298df93ceee4cb51b019aaf2dfb0e6d58bfc0afa18e70e0cdfec48e26220",
+      "YYYYA"
+    ],
+    "8518": [
+      "9560b91f54f2e9618e35bd498a7aa477632e028a55f0d5619034de71d2a47f46",
+      "YNYYN"
+    ],
+    "8519": [
+      "3a3449c57ba009ec67d91b04d5755ac899767ee5b0e869c7955b4e7310ca3213",
+      "YNYYN"
+    ],
+    "8496": [
+      "def79c745a6e175d577126397fa88ac773fb44fd7be3a47cb167389a74e79ee7",
+      "YYYYY"
+    ],
+    "8497": [
+      "63e96684957247c02c11df13ceffeca43f81287416b7bfe345442f9b95106302",
+      "YYYYY"
+    ],
+    "8498": [
+      "f92d4566be5ded0c8a95f5b58bcebaa5bba5c9303b91b5110c652d01c0b274c4",
+      "YYYYY"
+    ],
+    "8499": [
+      "c0fafbba468c0ec0cc910f3955d0f6bcea5ebd83daa10d6d136e910ed2ab54ef",
+      "YYYYY"
+    ],
+    "8500": [
+      "bf708272f0b3d3bb59ba4e3bde13da4f6658f2591fe4ebb8c9d76f91e8ae033a",
+      "YYYYY"
+    ],
+    "8501": [
+      "412c08fb5082086206ce3ed8323b3c40de1848367cc8e93c3d387bdfd54523a7",
+      "YYYYY"
+    ],
+    "8502": [
+      "f3778dd3ff7844398f520f134ae16b54974659617e3f93a13a64c521ca175447",
+      "YYYYY"
+    ],
+    "8503": [
+      "743be479fb9d5b779e404c6bbb8d79a547ea95358afcf3df3805246031e980b0",
+      "YYYYY"
+    ],
+    "8504": [
+      "54abaf272444c9bd9d23299bee6268b4717a6f77ffaaa52c7da32f84799936de",
+      "YYYYY"
+    ],
+    "8505": [
+      "fb9495d1212b0e75f9a61ffaf8cbbeb9fd0e515a9d0c1994c714c774df6a4753",
+      "YYYYY"
+    ],
+    "8506": [
+      "7ddfdef48fe18777c06a3a1d50fbecefb1c963ca40d6916dc63fc8cfd08fd612",
+      "YYYYY"
+    ],
+    "8507": [
+      "d50d13d454b466af56f9e2fc27dc77c904687ea3a79c17b1025e428fb7431c6e",
+      "YYYYY"
+    ],
+    "8508": [
+      "9b1b747bf50a126323517d0f3c54197b95b07e366b4074bd11b99283c3f19a3c",
+      "YYYYY"
+    ],
+    "8509": [
+      "47240dcf7609581025577d2e87d15b01d0ff13c2aa8c33c01312b2abb48af9b4",
+      "YYYYY"
+    ]
+  }
+}
