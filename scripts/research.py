@@ -15,7 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
-from scripts import (alamosa_minutes, county_minutes, county_votes, pueblo_decisions, regions, rollcalls,
+from scripts import (alamosa_minutes, county_minutes, county_votes, manitou, pueblo_decisions, regions, rollcalls,
                      supporting_documents, trinidad_minutes)
 
 SCHEMA = """
@@ -421,6 +421,14 @@ def main():
                 print(f"::warning::County roll calls unavailable ({type(exc).__name__})")
             finally:
                 db.execute("RELEASE county_votes")
+            try:
+                manitou.attach(db, result, today, checks=checks["regional"])
+            except Exception as exc:
+                for m in result["meetings"]:
+                    if m["area"] == manitou.AREA:
+                        m.pop("votes", None)
+                        m.pop("manitouDissents", None)
+                print(f"::warning::Manitou Springs dissents unavailable ({type(exc).__name__})")
         if args.regions and args.active:
             # A reporting problem must never prevent publication of the archive.
             try:
@@ -428,7 +436,7 @@ def main():
                 coverage_monitor.attach(db, result, checks, args.active, args.output)
             except Exception as exc:
                 print(f"::warning::Coverage report incomplete ({type(exc).__name__})")
-        print("Upcoming", len(result["upcoming"]), "roll call profiles", len(result["people"]))
+        print("Upcoming", len(result["upcoming"]), "official profiles", len(result["people"]))
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Archive integrity check failed")
     db.close()

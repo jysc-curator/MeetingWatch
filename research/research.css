@@ -321,6 +321,14 @@ th:first-child,td:first-child{text-align:left}
 .person span{margin-left:auto;color:var(--quiet);font-weight:400;white-space:nowrap}
 .person-card a{display:inline-flex;align-items:center;gap:4px;text-decoration:underline;text-underline-offset:3px}
 .person-card a svg{width:14px;height:14px}
+.dissent-links{margin-top:10px;border-left:3px solid #38806e;background:#edf5f1;padding:9px 12px;font-size:14px;color:#405354}
+.dissent-links a{color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:420px){
+ .person[data-member^="co-city-manitou-springs-"]{flex-wrap:wrap;justify-content:flex-start}
+ .person[data-member^="co-city-manitou-springs-"] b{width:100%}
+ .person[data-member^="co-city-manitou-springs-"] span{margin-left:0}
+ .person-card a{display:inline}
+}
 .actions{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:14px}
 .watch{border-top:1px solid var(--line);margin-top:22px}
 .watch h3 button{color:var(--teal);overflow-wrap:anywhere;max-width:100%}

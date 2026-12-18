@@ -90,7 +90,8 @@ def test_link_without_motions_needs_an_actual_failed_attempt():
 
 
 def test_rosters_are_inclusive_and_alert_sixty_days_before_expiry():
-    for key, end in {**rollcalls.THROUGH, monitor.COUNTY: monitor.county_votes.THROUGH}.items():
+    assert monitor.ROSTERS[regions.MANITOU.key] == "2028-01-03"
+    for key, end in monitor.ROSTERS.items():
         cutoff = date.fromisoformat(end)
         for left, codes in ((61, []), (60, ["roster"]), (0, ["roster"]), (-1, ["expired"])):
             now = cutoff - timedelta(days=left)

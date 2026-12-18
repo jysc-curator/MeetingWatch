@@ -119,6 +119,7 @@ def check(browser, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     check_schedule(page, payload)
     check_commissioners(page, payload)
+    check_manitou(page, payload)
     check_documents(page, payload)
     check_issues(page, payload)
     check_explanation(page, payload)
@@ -240,6 +241,37 @@ def check_commissioners(page, payload):
     page.click('.county-call a[href*="lauren-nelson"]')
     page.wait_for_selector("#profile .handoff")
     assert "Yolanda L. Avila" in page.inner_text("#profile")
+    payload.update(before)
+
+
+def check_manitou(page, payload):
+    from scripts import manitou as ms, regions
+
+    before = payload.copy()
+    m = dict(payload["meetings"][0], area=ms.AREA, city="Manitou Springs", date="2026-12-08",
+             source="https://manitouspringsco.portal.civicclerk.com/event/17/overview/files",
+             session="City Council Regular Meeting", minutes=regions.document_url(regions.MANITOU, 22), motions=[])
+    ms.publish(m, [[3, "Example motion carried (6-1) with Councilor Wolfe opposed.",
+                     [ms.BY_NAME["Wolfe"]]]], "2026-12-14")
+    payload.update(areas={ms.AREA: dict(city=m["city"], kind="city", state="CO", zone="America/Denver")},
+                   meetings=[m], people=ms.profiles(), upcoming=[])
+    page.goto(SITE)
+    page.click("#officials")
+    page.wait_for_selector(".person")
+    assert page.locator("#content .person").count() == 7
+    assert "Named dissents only" in page.inner_text("#content")
+    page.click('button[data-member$="-julie-wolfe"]')
+    assert "1 named dissent" in page.inner_text("#profile")
+    assert not page.locator("#profile [data-choice]").count()
+    page.click("#results [data-open]")
+    assert page.locator(".dissent-links a").inner_text() == "Julie Wolfe"
+    assert page.locator(".page-link a").get_attribute("href") == m["minutes"] + "#page=3"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.goto(SITE+"?member="+ms.BY_NAME["Johnson"]+"#profile")
+    page.wait_for_selector("#profile .person-card")
+    assert "No named dissents indexed" in page.inner_text("#profile")
+    assert page.locator("#profile a[href*='3474']").get_attribute("href").endswith("#page=3")
+    assert "Jan 4, 2028" in page.inner_text("#profile")
     payload.update(before)
 
 

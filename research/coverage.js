@@ -207,12 +207,12 @@ function renderCoverage(tools) {
     '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools?'':collectionChecks())+
     '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools?' aria-current="page"':'')+'>Meeting records</a>'+
     '<a href="?view=coverage&amp;show=tools"'+(tools?' aria-current="page"':'')+'>Research tools</a></div>'+
-    '<p class="coverage-note">'+(tools?'Counts include past and upcoming records. Named votes count individual yes or no votes, including procedural motions.':
+    '<p class="coverage-note">'+(tools?'Counts include past and upcoming records. Named votes count individual yes or no votes, including procedural motions. Manitou Springs includes named dissents only.':
     'The date range and first four counts cover past meetings. Upcoming listings are grouped by agenda status.')+
     ' Select a number to explore. Zero means no matching records are shown here.</p>'+
     coverageTable(rows,tools)+
     '<div class="coverage-help">'+(tools?
-      '<section><h2>Decisions and votes</h2><p>Officials have named voting records in selected minutes. A vote can concern a procedural motion or amendment. Verified decisions require a separate match to the outcome.</p></section>'+
+      '<section><h2>Decisions and votes</h2><p>Officials counts include verified seats even when we have no individual votes for that person. A vote can concern a procedural motion or amendment. Verified decisions require a separate match to the outcome.</p></section>'+
       '<section><h2>Topics and documents</h2><p>Featured topics explain proposals. Guides cover selected issues. Document links include individual files and pages within packets. “Held” means records are hidden until they pass current checks or the live archive returns.</p></section>':
       '<section><h2>What you can search</h2><p>Agenda text and motion excerpts cover selected passages. Alamosa links use the city’s Signed Minutes label. For county records missing here, open '+countyMinutesSearch()+' and check Minutes.</p></section>'+
       '<section><h2>Reading the schedule</h2><p>A linked agenda may change. Calendar only means we have a date without an agenda link. Unconfirmed dates could not be rechecked. A missing date does not establish a cancellation.</p></section>')+

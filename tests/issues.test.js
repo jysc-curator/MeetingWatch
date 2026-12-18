@@ -764,3 +764,28 @@ test('county names need the five districts, matching link, vote groups, count an
   e.roster.c1.district=1;
   assert.equal(e.validVotingRecord(m),false);
 });
+
+test('Manitou names require a matching record, full roster, exact motion, page and named No votes',()=>{
+  const e=setup(), area='co-city-manitou-springs';
+  e.roster=Object.fromEntries(Array.from({length:7},(_,i)=>
+    ['c'+i,{name:'Example '+i,area,voteFrom:'2026-01-07',voteThrough:'2028-01-03'}]));
+  vm.runInContext('people=roster',e);
+  const source='https://manitouspringsco.portal.civicclerk.com/event/11/overview/files';
+  const minutes='https://manitouspringsco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=73,plainText=false)';
+  const id='0123456789abcdef', date='2026-11-02', quote='Example named dissent';
+  const m={id,area,date,status:'Scheduled',source,minutes,session:'City Council Special Meeting',
+    motions:[[8,quote]],votes:{c0:[[0,'No']]},manitouDissents:{record:id,day:date,source,minutes,
+    checked:'2026-12-15',items:[{index:0,page:8,quote,members:['c0']}]}};
+  assert.ok(e.validVotingRecord(m));
+  for (const edit of [r=>r.minutesDraft=true,r=>r.draft=true,r=>r.unconfirmed=true,r=>r.upcoming=true,
+    r=>r.id='invalid',r=>r.date='2026-01-06',r=>r.minutes+='1',r=>r.source+='1',r=>delete r.manitouDissents,
+    r=>r.votes.c0[0][1]='Yes',r=>r.motions[0][0]=4,r=>r.motions[0][1]='Replacement',
+    r=>r.manitouDissents.items[0].members=['c1'],r=>r.votes.c1=[[0,'Yes']],
+    r=>r.manitouDissents.items[0].index=1,r=>r.manitouDissents.checked='2026-10-10']) {
+    const row=structuredClone(m);
+    edit(row);
+    assert.equal(e.validVotingRecord(row),false);
+  }
+  e.roster.c5.voteThrough='2026-11-01';
+  assert.equal(e.validVotingRecord(m),false);
+});

@@ -94,6 +94,34 @@ function discoveryText(text,t) {
   return value;
 }
 const commissionerArea='co-county-el-paso-county';
+const manitouArea='co-city-manitou-springs';
+function validDissents(m) {
+  const check=m.manitouDissents, roster=Object.keys(people).filter(id=>people[id].area===manitouArea);
+  if (!check || m.draft || m.unconfirmed || m.status!=='Scheduled' || !day(m.date) ||
+      !['City Council Regular Meeting','City Council Special Meeting'].includes(m.session) ||
+      check.record!==m.id || check.day!==m.date || !day(check.checked) || check.checked<=m.date ||
+      check.minutes!==m.minutes || check.source!==m.source ||
+      !/^https:\/\/manitouspringsco\.portal\.civicclerk\.com\/event\/[1-9]\d*\/overview\/files$/.test(m.source) ||
+      !/^https:\/\/manitouspringsco\.api\.civicclerk\.com\/v1\/Meetings\/GetMeetingFileStream\(fileId=[1-9]\d*,plainText=false\)$/.test(m.minutes) ||
+      roster.length!==7 || !roster.every(id=>day(people[id].voteFrom) && day(people[id].voteThrough) &&
+        people[id].voteFrom<=m.date && people[id].voteThrough>=m.date) ||
+      !Array.isArray(check.items) || !check.items.length) return false;
+  const expected=new Map(), seen=new Set();
+  for (const item of check.items) {
+    const i=item?.index, ids=item?.members;
+    if (!Number.isInteger(i) || seen.has(i) || !Number.isInteger(item.page) || item.page<1 ||
+        m.motions[i]?.[0]!==item.page || !item.quote || m.motions[i][1]!==item.quote ||
+        !Array.isArray(ids) || ![1,2].includes(ids.length) || new Set(ids).size!==ids.length ||
+        !ids.every(id=>roster.includes(id))) return false;
+    seen.add(i);
+    for (const id of ids) {
+      if (!expected.has(id)) expected.set(id,[]);
+      expected.get(id).push([i,'No']);
+    }
+  }
+  return Object.keys(m.votes).length===expected.size && [...expected].every(([id,rows])=>
+    JSON.stringify(m.votes[id])===JSON.stringify(rows));
+}
 function commissioners() {
   return Object.keys(people).filter(id=>people[id].area===commissionerArea)
     .sort((a,b)=>people[a].district-people[b].district);
@@ -125,6 +153,7 @@ function validCountyVotes(m) {
 function validVotingRecord(m) {
   if (m.minutesDraft || m.upcoming) return false;
   if (m.area===commissionerArea) return validCountyVotes(m);
+  if (m.area===manitouArea) return validDissents(m);
   if (m.date?.startsWith('2026-')) return true;
   const check=m.voteCheck;
   if (!check || !day(m.date) || !m.date.startsWith('2027-') || m.status!=='Scheduled' ||
@@ -191,7 +220,7 @@ function read() {
     people[p.get('member')].area==='co-city-pueblo')?p.get('member'):'';
   return {q:(p.get('q')||'').trim().slice(0,160),area:!state||areas[area]?.state===state?area:'',
     from:day(p.get('from')),to:day(p.get('to')),mode,period,state,member,
-    choice:member && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
+    choice:member && people[member].area!==manitouArea && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
     agendas:p.get('agendas')==='1',minutes:p.get('minutes')==='1',motions:p.get('motions')==='1',
     featured:p.get('featured')==='1',
     stage:period==='upcoming' && Object.hasOwn(agendaStages,p.get('stage'))?p.get('stage'):'',
@@ -260,7 +289,16 @@ function search(m, tokens, s=current) {
 function voteLabel(m,entry) {
   const id=current.member;
   const vote=m.votes?.[id]?.find(([i])=>i===entry.index);
+  if (vote && m.area===manitouArea) return ' · '+esc(people[id].name)+' dissented';
   return vote?' · '+esc(people[id].name)+' voted '+vote[1]:'';
+}
+function dissentLinks(m,entry) {
+  if (entry.type!=='minutes' || m.area!==manitouArea || !m.votes) return '';
+  const item=m.manitouDissents.items.find(row=>row.index===entry.index);
+  if (!item) return '';
+  return '<div class="dissent-links"><b>Named dissent'+(item.members.length>1?'s':'')+'</b> · '+
+    item.members.map(id=>'<a href="?member='+encodeURIComponent(id)+'#profile">'+esc(people[id].name)+'</a>').join(', ')+
+    '<br>Only the members the minutes name as opposed are listed.</div>';
 }
 function badges(m) {
   if (m.upcoming) return '<div class="tags">'+stageBadge(m)+'</div>';
@@ -391,6 +429,8 @@ function cityOptions(found) {
   }
 }
 function office(person) {
+  if (person.area===manitouArea && day(person.termEnd))
+    return esc(person.seat)+' · Term ends '+stamp(person.termEnd);
   if (person.area===commissionerArea && day(person.transition))
     return esc(person.seat)+' · Term change '+stamp(person.transition);
   return person.seat && person.termEndYear ? esc(person.seat)+' · Term ends '+esc(person.termEndYear) : '';
@@ -400,19 +440,34 @@ function officials(place) {
   for (const area of cities) {
     if (typeof place==='string' && area!==place) continue;
     const ids=area===commissionerArea?commissioners():Object.keys(people).filter(id=>people[id].area===area)
-      .sort((a,b)=>people[a].name.localeCompare(people[b].name));
+      .sort((a,b)=>area===manitouArea?people[a].order-people[b].order:people[a].name.localeCompare(people[b].name));
     if (!ids.length) continue;
     html+='<h3>'+esc(areaName(area))+(area===commissionerArea?' Commissioners':' City Council')+'</h3>';
     if (area===commissionerArea) html+='<p class="note">Roster checked '+stamp(people[ids[0]].rosterAsOf)+
       '. See Districts 1 and 5 for the January 2027 transition.</p>';
+    if (area===manitouArea) html+='<p class="note">Named dissents only. The minutes often give just a tally, so these counts cannot show a member’s overall voting pattern.</p>';
     for (const id of ids) {
       const count=meetings.reduce((n,m)=>n+(m.votes?.[id]?.length||0),0);
       const seat=office(people[id]);
+      const label=area===manitouArea?(count?plural(count,'dissent'):'None indexed'):plural(count,'vote');
       html+='<button class="person" data-member="'+esc(id)+'"><b>'+esc(people[id].name)+
-        (seat?'<small>'+seat+'</small>':'')+'</b><span>'+plural(count,'vote')+'</span>'+icon('arrow')+'</button>';
+        (seat?'<small>'+seat+'</small>':'')+'</b><span>'+label+'</span>'+icon('arrow')+'</button>';
     }
   }
-  dialog(html+'<p class="note">Only named yes and no votes with clear roll calls appear here. Missing votes do not indicate absence or abstention. Always verify the full motion and outcome in the minutes.</p>');
+  dialog(html+'<p class="note">Only individually documented votes appear here. Missing votes do not indicate absence or abstention. Always verify the full motion and outcome in the minutes.</p>');
+}
+function manitouProfile(person,count) {
+  const search='?area='+manitouArea+'&amp;motions=1&amp;q='+encodeURIComponent(person.name.split(' ').at(-1));
+  return '<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
+    '<p>Manitou Springs City Council · '+office(person)+'</p>'+
+    '<p>'+link('City directory',person.councilSource)+' · '+link('Oath of office, p. 3',person.oathSource+'#page=3')+'</p>'+
+    '<p class="handoff"><b>'+(count?plural(count,'named dissent'):'No named dissents indexed')+'</b> · '+
+    'The minutes often give only a tally. A missing name tells us nothing about how someone voted. '+
+    'A dissent on a motion to postpone, for example, tells us only how that member voted on the delay.</p>'+
+    '<p>Roster checked '+stamp(person.rosterAsOf)+'. We check minutes for meetings from '+stamp(person.voteFrom)+
+    ' through '+stamp(person.voteThrough)+'. Later meetings require a new roster check.</p>'+
+    '<p><a href="'+search+'">Search motion excerpts for “'+esc(person.name.split(' ').at(-1))+'” '+icon('arrow')+'</a>'+
+    ' · Includes mentions such as making or seconding a motion.</p></div>';
 }
 function commissionerInfo(person) {
   const result='https://epc-assets.elpasoco.com/wp-content/uploads/sites/5/Final-Official-2026-General-Results.pdf#page=8';
@@ -430,6 +485,10 @@ function profile() {
   if (!member) { $('profile').innerHTML=''; return; }
   const person=people[member];
   const rows=meetings.filter(m=>m.votes?.[member]);
+  if (person.area===manitouArea) {
+    $('profile').innerHTML=manitouProfile(person,rows.reduce((n,m)=>n+m.votes[member].length,0));
+    return;
+  }
   const county=person.area===commissionerArea;
   if (!rows.length && !county) {
     $('profile').innerHTML='<p class="note">No verified votes are available for this official. <button data-member="">Clear official</button></p>';
@@ -558,7 +617,9 @@ function render() {
   s.page=Math.min(s.page,total);
   const slice=matches.slice((s.page-1)*perPage,s.page*perPage);
   $('count').textContent=plural(n,'meeting');
-  $('description').textContent=s.q?'Results for “'+s.q+'”':n?stamp(first)+(first===last?'':' – '+stamp(last)):'No records in this range';
+  const dissentOnly=people[s.member]?.area===manitouArea;
+  $('description').textContent=s.q?'Results for “'+s.q+'”':n?stamp(first)+(first===last?'':' – '+stamp(last)):
+    dissentOnly?'No matching dissents':'No records in this range';
   $('context').innerHTML=timeline && n?'<p class="note">'+(tokens.length?
     'This timeline groups mentions by meeting date. Check the original documents to confirm that items concern the same case. A motion may cover only one step.':
     'Search for a project, topic or ordinance number to narrow this timeline.')+'</p>':'';
@@ -572,6 +633,9 @@ function render() {
   $('results').className=timeline && n?'chronology':'';
   $('results').innerHTML=n?slice.map(x=>card(x,tokens)).join(''):
     upcoming && !(s.from && s.to && s.from>s.to)?emptySchedule(s):
+    dissentOnly && !(s.from && s.to && s.from>s.to)?
+      '<div class="empty"><h3>No named dissents in this selection</h3><p>Check motion excerpts and the original minutes for other activity.</p>'+
+      '<a href="?area='+manitouArea+'&amp;minutes=1">Browse Manitou Springs minutes '+icon('arrow')+'</a></div>':
     '<div class="empty"><h3>'+(s.from && s.to && s.from>s.to?'Check the date range':'No matching meetings')+
     '</h3><p>'+(s.from && s.to && s.from>s.to?'Choose a start date before the end date.':
     'Try fewer words or a wider date range. Some documents have no searchable text.')+'</p><button data-reset>Clear all filters</button></div>';
@@ -652,7 +716,7 @@ function showRecord(m,tokens) {
       (t?'<h4>'+marked(t.headline,tokens)+'</h4>'+topicSummary(t,tokens,true)+
         (t.shared?'<p class="note">Several topics cite this same passage. Check the full agenda for the details of this item.</p>':'')+
         '<div class="topic-label">Agenda excerpt</div>':'')+
-      marked(e.text,tokens)+countyVoteLink(m,e)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
+      marked(e.text,tokens)+countyVoteLink(m,e)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+dissentLinks(m,e)+
       (t?.page && m.agenda?'<span class="page-link">'+link('Agenda p. '+t.page,m.agenda.split('#')[0]+'#page='+t.page)+'</span>':'')+
       '<div>'+contextLink(m,e,true)+'</div>'+supportingPanel(m,e,true);
     if (t && !e.issue) html+='<form class="mentions" data-area="'+esc(m.area)+'">'+
