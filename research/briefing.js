@@ -26,6 +26,13 @@ function briefDecision(m,d) {
     sources:[...sources,...d.agendaPages.map(page=>briefSource('Agenda',puebloFile(m.decisionReview.files.Agenda),page))]};
 }
 function briefPassage(m,e,topic) {
+  if (e?.type==='recap') {
+    const r=m.springsRecap;
+    return {id:m.id+':recap:'+e.index,m,group:'context',label:'City recap · '+recapAction(e),
+      headline:briefShort(e.text,150),body:'Check approved minutes for the full vote and final action.',
+      measure:'',vote:'Listed as opposed — '+r.items[e.index].members.map(id=>people[id].name).join(', '),
+      path:'?period=all&record='+m.id,sources:[briefSource('At the Dais',r.source)]};
+  }
   const motion=e?.type==='minutes', canceled=m.status==='Canceled';
   const page=motion?e.page:topic?.page;
   const source=canceled?null:briefSource(motion?'Minutes':'Agenda',motion?m.minutes:m.agenda,page);

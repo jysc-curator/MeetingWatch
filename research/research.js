@@ -21,6 +21,7 @@ function trinidadClerk() {
 }
 function sources(m) {
   return '<div class="source-links">'+link('Agenda',m.agenda,'file')+
+    link('City recap',m.springsRecap?.source)+
     link(m.minutesDraft?'Draft minutes':m.countySession?'County minutes':m.trinidadChecked?'Council minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
     (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+'</div>';
@@ -97,7 +98,9 @@ const commissionerArea='co-county-el-paso-county';
 const chaffeeArea='co-county-chaffee-county';
 const manitouArea='co-city-manitou-springs';
 const alamosaArea='co-city-alamosa';
-const dissentAreas=[manitouArea,alamosaArea];
+const springsArea='co-city-colorado-springs';
+const springsIndex='https://coloradosprings.gov/city-council-meetings';
+const dissentAreas=[manitouArea,alamosaArea,springsArea];
 const dissentRecord=m=>m.area===alamosaArea?m.alamosaDissents:m.manitouDissents;
 const trinidadArea='co-city-trinidad';
 function validTrinidadVotes(m) {
@@ -234,7 +237,40 @@ function validCountyVotes(m) {
   return Object.keys(m.votes).every(id=>ids.includes(id)) && ids.every((id,i)=>
     JSON.stringify(expected[i].sort((a,b)=>a[0]-b[0]))===JSON.stringify(m.votes[id]||[]));
 }
+// Keep the recap evidence separate from minutes and roll calls in the archive.
+// Build profile choices only from members explicitly listed under Opposed.
+function springsVotes(m) {
+  const r=m.springsRecap;
+  if (!r || m.area!==springsArea || m.session!=='City Council Meeting' || m.status!=='Scheduled' ||
+      m.upcoming || m.draft || m.unconfirmed || m.minutes || m.minutesDraft || m.motions.length ||
+      !day(m.date) || m.date<'2026-07-27' || m.date>'2027-04-05' || r.record!==m.id || r.day!==m.date ||
+      day(r.checked)<=m.date || !m.agenda || r.agenda!==m.agenda || !Array.isArray(r.items) || !r.items.length ||
+      !/^https:\/\/myemail\.constantcontact\.com\/At-the-Dais-RECAP---[A-Za-z0-9-]+\.html\?soid=1142057477326&aid=[\w-]+$/.test(r.source) ||
+      !/^https:\/\/coloradosprings\.legistar\.com\/View\.ashx\?M=A&ID=\d+&GUID=[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/.test(r.regular)) return;
+  const [year,month]=m.date.split('-');
+  const pdf='https://legistar2.granicus.com/coloradosprings/meetings/'+year+'/'+Number(month)+'/';
+  if (m.agenda!==r.regular && !(m.agenda.startsWith(pdf) &&
+      m.agenda.slice(pdf.length).match(/^\d+_A_City_Council_(\d\d-\d\d-\d\d)_Regular_Meeting(?:_Agenda)?\.pdf$/)?.[1]===m.date.slice(2))) return;
+  const roster=Object.keys(people).filter(id=>people[id].area===springsArea);
+  const names=new Map(roster.map(id=>[people[id].name.split(' ').at(-1),id]));
+  if (roster.length!==9 || names.size!==9 || roster.some(id=>
+    !day(people[id].voteFrom) || people[id].voteFrom>m.date || day(people[id].voteThrough)<m.date)) return;
+  const votes={}, seen=new Set();
+  for (const [index,item] of r.items.entries()) {
+    if (typeof item?.text!=='string' || item.text.split('Opposed:').length!==2 || seen.has(item.text)) return;
+    seen.add(item.text);
+    const result=item.text.match(/ \((?:Approve|Approved(?: as Amended)?|Ordinance as Amended Approved|Postponed to [A-Z][a-z]+ \d{1,2}(?:st|nd|rd|th)|Motion to delay approval of minutes to \d{1,2}\/\d{1,2}\/\d\d City Council Regular Meeting Approved) ([1-8])-([1-4]); Opposed: ([A-Za-z, -]+?)(?:; Excused: ([A-Za-z, -]+))?\)$/);
+    if (!result) return;
+    const no=result[3].split(', '), listed=no.concat(result[4]?.split(', ')||[]);
+    if (+result[1]<=+result[2] || +result[2]!==no.length || +result[1]+listed.length!==9 ||
+        listed.some(name=>!names.has(name)) || new Set(listed).size!==listed.length ||
+        JSON.stringify(item.members)!==JSON.stringify(no.map(name=>names.get(name)))) return;
+    for (const id of item.members) (votes[id]??=[]).push([index,'No']);
+  }
+  return votes;
+}
 function validVotingRecord(m) {
+  if (m.area===springsArea) return false;
   if (m.minutesDraft || m.upcoming) return false;
   if (m.area===commissionerArea) return validCountyVotes(m);
   if (m.area===chaffeeArea) return validChaffeeVotes(m);
@@ -250,7 +286,10 @@ function validVotingRecord(m) {
     people[id].voteThrough===check.through && people[id].termEndYear>=2027);
 }
 function makeIndex(m,upcoming) {
-  if (m.votes && (upcoming || !validVotingRecord(m))) m={...m,votes:undefined};
+  if (m.springsRecap || m.area===springsArea) {
+    const votes=upcoming?undefined:springsVotes(m);
+    m={...m,votes,springsRecap:votes?m.springsRecap:undefined};
+  } else if (m.votes && (upcoming || !validVotingRecord(m))) m={...m,votes:undefined};
   let entries=m.agendaItems.map(text=>({type:'agenda',text}));
   if (m.status==='Scheduled' && !m.unconfirmed && !m.draft && Array.isArray(m.featured)) {
     for (const topic of m.featured) {
@@ -268,6 +307,7 @@ function makeIndex(m,upcoming) {
   }
   entries=indexProposals(m,entries,upcoming);
   m.motions.forEach(([page,text],index)=>entries.push({type:'minutes',page,text,index}));
+  m.springsRecap?.items.forEach(({text},index)=>entries.push({type:'recap',text,index}));
   for (const entry of entries) {
     // Exact issue matching and change detection use the original passage only.
     entry.search=plain(entry.text);
@@ -380,7 +420,22 @@ function voteLabel(m,entry) {
   if (vote && dissentAreas.includes(m.area)) return ' · '+esc(people[id].name)+' dissented';
   return vote?' · '+esc(people[id].name)+' voted '+vote[1]:'';
 }
+function recapAction(entry) {
+  if (/\((?:Postponed to|Motion to delay)/.test(entry.text)) return 'Postponement only';
+  if (/1st Reading only to set the public hearing date/i.test(entry.text)) return 'Setting a hearing date only';
+  if (/\((?:Ordinance as Amended Approved|Approved as Amended)/.test(entry.text)) return 'As amended';
+  return 'Recorded action';
+}
+function recapLabel(m,e) {
+  return 'City recap · '+recapAction(e)+voteLabel(m,e);
+}
 function dissentLinks(m,entry) {
+  if (entry.type==='recap') {
+    const r=m.springsRecap;
+    return '<div class="dissent-links"><b>Opposed</b> · '+
+      r.items[entry.index].members.map(id=>'<a href="?member='+encodeURIComponent(id)+'#profile">'+esc(people[id].name)+'</a>').join(', ')+
+      '<br>'+link('At the Dais · Regular Meeting',r.source)+' · Checked '+stamp(r.checked)+'</div>';
+  }
   if (entry.type!=='minutes' || !dissentAreas.includes(m.area) || !m.votes) return '';
   const item=dissentRecord(m).items.find(row=>row.index===entry.index);
   if (!item) return '';
@@ -400,6 +455,7 @@ function badges(m) {
   if (m.draft) tags+='<span class="tag motion">Draft agenda</span>';
   if (m.agendaItems.length) tags+='<span class="tag">Agenda text</span>';
   if (m.motions.length) tags+='<span class="tag motion">Motion excerpts</span>';
+  if (m.springsRecap) tags+='<span class="tag">City recap</span>';
   if (!m.entries.length && m.status!=='Canceled') tags+='<span class="tag muted">'+(m.agenda||m.minutes?'Links only':'Schedule only')+'</span>';
   return '<div class="tags">'+tags+'</div>';
 }
@@ -475,7 +531,8 @@ function countyVoteLink(m,item) {
 }
 function story(m,item, tokens, length) {
   const title=(chaffeeCall(m,item)||trinidadCall(m,item))?.title;
-  return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item)+countyResult(m,item):'Agenda')+
+  return '<p class="story '+item.type+'"><strong>'+(item.type==='recap'?recapLabel(m,item):
+    item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item)+countyResult(m,item):'Agenda')+
     '</strong>'+(title && (!tokens.length || m.area===trinidadArea)?marked(title,tokens):excerpt(item.text,tokens,length))+'</p>';
 }
 function contextLink(m,entry,detail=false) {
@@ -543,11 +600,14 @@ function card({m,hits,needed},tokens) {
     sample='<p class="story">'+(m.status==='Canceled'?'The jurisdiction marked this meeting canceled.':
       m.agenda||m.minutes?'Searchable excerpts are unavailable. Check the linked documents.':'Only the calendar listing is available for this date.')+'</p>';
   }
+  const recap=hits.find(e=>e.type==='recap');
+  if (recap && needed.length && primary!==recap) sample+=story(m,recap,needed,timeline?390:205);
   const cls=m.upcoming?' class="upcoming-card '+(!sample?'schedule-row ':'')+'status-'+agendaStage(m)+'"':'';
   return '<article'+cls+'><div class="meta"><time datetime="'+m.date+'">'+esc(when(m))+'</time>'+badges(m)+'</div>'+
     '<h3><button '+button+'>'+marked(title(m),tokens)+'</button></h3>'+timing(m)+decisionPath(m)+sample+
     '<div class="bar bottom">'+sources(m)+'<button class="more" '+button+'>'+
     (featured.length && featured.length<m.featured.length?'View all '+m.featured.length+' topics':
+      recap && current.member && hits.length>1?'View '+hits.length+' dissents':
       needed.length && hits.length>1 ? 'View '+hits.length+' matches' : 'View record')+
     icon('arrow')+'</button></div></article>';
 }
@@ -565,6 +625,7 @@ function cityOptions(found) {
   }
 }
 function office(person) {
+  if (person.area===springsArea && person.appointed) return esc(person.seat)+' · Appointed until the April 2027 election';
   if (person.area===alamosaArea) return esc(person.seat)+' · Expected term end '+esc(person.termEndYear);
   if (person.area===trinidadArea) return esc(person.seat)+' · Term ends at the first meeting in January '+esc(person.termEndYear);
   if (person.area===manitouArea && day(person.termEnd))
@@ -586,7 +647,8 @@ function officials(place) {
     if (area===trinidadArea) html+='<p class="note">Current seats and selected historical votes. Earlier terms are included where the minutes identify the member. Missing votes do not mean someone was absent.</p>';
     if (area===commissionerArea) html+='<p class="note">Roster checked '+stamp(people[ids[0]].rosterAsOf)+
       '. See Districts 1 and 5 for the January 2027 transition.</p>';
-    if (dissentAreas.includes(area)) html+='<p class="note">Named dissents only. The minutes often give just a tally, so these counts cannot show a member’s overall voting pattern.</p>';
+    if (area===springsArea) html+='<p class="note">Only dissents named in the city’s At the Dais recaps appear here. These summaries cover selected actions and cannot show a member’s overall voting pattern.</p>';
+    else if (dissentAreas.includes(area)) html+='<p class="note">Named dissents only. The minutes often give just a tally, so these counts cannot show a member’s overall voting pattern.</p>';
     for (const id of ids) {
       const count=meetings.reduce((n,m)=>n+(m.votes?.[id]?.length||0),0);
       const seat=office(people[id]);
@@ -614,6 +676,21 @@ function trinidadInfo(person) {
     '<p>'+(mentions?'<a href="?area='+trinidadArea+'&amp;motions=1&amp;q='+encodeURIComponent('"'+phrase+'"')+
       '">Search mentions of “'+esc(phrase)+'” '+icon('arrow')+'</a> · ':'')+
     '<a href="?area='+trinidadArea+'&amp;agendas=1">Browse Trinidad agendas '+icon('arrow')+'</a></p>';
+}
+function springsProfile(person,count) {
+  const recaps=meetings.filter(m=>m.springsRecap);
+  return '<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
+    '<p>Colorado Springs City Council · '+office(person)+'</p>'+
+    '<p>'+link('City profile',person.seatSource)+' · '+link('Council directory',person.councilSource)+' · '+
+    link(person.appointed?'April 2026 oath':person.termStartYear+' election results',person.termSource)+' · '+
+    link('Find your district','https://coloradosprings.gov/CityCouncilDistricts')+'</p>'+
+    '<p class="handoff"><b>'+(count?plural(count,'named dissent'):'No named dissents indexed')+'</b>'+
+    (recaps.length?' · Coverage from '+stamp(recaps.at(-1).date)+' to '+stamp(recaps[0].date):'')+
+    '. We count only members listed as opposed in the city’s '+link('At the Dais recaps',springsIndex)+
+    '. These summaries omit many votes. Opposing a delay or hearing date says nothing about support for the proposal itself. Check approved minutes for final action.</p>'+
+    '<p>Roster checked '+stamp(person.rosterAsOf)+'. District 2 and all three at-large seats are on the '+
+    link('April 6, 2027 ballot','https://coloradosprings.gov/voterinfo')+'. We hold votes after '+stamp(person.voteThrough)+
+    ' until we verify the new roster.</p></div>';
 }
 function alamosaProfile(person,count) {
   const last=person.name.split(' ').at(-1);
@@ -680,7 +757,7 @@ function profile() {
   const person=people[member];
   const rows=meetings.filter(m=>m.votes?.[member]);
   if (dissentAreas.includes(person.area)) {
-    const renderProfile=person.area===alamosaArea?alamosaProfile:manitouProfile;
+    const renderProfile=person.area===springsArea?springsProfile:person.area===alamosaArea?alamosaProfile:manitouProfile;
     $('profile').innerHTML=renderProfile(person,rows.reduce((n,m)=>n+m.votes[member].length,0));
     return;
   }
@@ -836,6 +913,8 @@ function render() {
       '<div class="empty"><h3>Check the official record</h3><p>For missing minutes, contact the '+trinidadClerk()+
       '. Some minutes list only a council result.</p>'+
       '<a href="?area='+trinidadArea+'&amp;minutes=1">Browse Trinidad minutes '+icon('arrow')+'</a></div>':
+    people[s.member]?.area===springsArea && !(s.from && s.to && s.from>s.to)?
+      '<div class="empty"><h3>No named dissents in this selection</h3><p>Try a wider search or read the '+link('city recaps',springsIndex)+'. The summaries cover selected actions only.</p></div>':
     dissentOnly && !(s.from && s.to && s.from>s.to)?
       '<div class="empty"><h3>No named dissents in this selection</h3><p>Check motion excerpts and the original minutes for other activity.</p>'+
       '<a href="?area='+people[s.member].area+'&amp;minutes=1">Browse '+esc(areaName(people[s.member].area))+' minutes '+icon('arrow')+'</a></div>':
@@ -870,7 +949,7 @@ function showRecord(m,tokens) {
   if (m.agenda && m.source && !m.unconfirmed && m.minutes!==m.source+'#minutes') html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
   if (m.upcoming && stageNote(m)) html+='<p class="note">'+esc(stageNote(m))+'</p>';
   else if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
-  if (m.archived) html+='<p>Selected evidence comes from an archived MyTown agenda.</p>';
+  if (m.archived) html+='<p>Agenda excerpts come from an archived MyTown agenda.</p>';
   if (current.topic && !selected) html+='<p class="note">The linked topic is unavailable in this copy. Check the meeting documents for updates.</p>';
   if (current.item && !selected) html+='<p class="note">This agenda item could not be identified. Check the original agenda.</p>';
   if (awaitingMinutes(m)) html+='<p class="note pending-outcome">Awaiting published minutes. '+
@@ -880,6 +959,7 @@ function showRecord(m,tokens) {
   }
   else if (m.upcoming && m.featured) html+='<p class="note">These are agenda proposals. Check the minutes after the meeting to see what happened.</p>';
   else if (verifiedDecisions(m).length) html+='<p class="note">Only exact matches show a result. An item without a verified outcome may still have been decided.</p>';
+  else if (m.springsRecap) html+='<p class="note">At the Dais is a city summary. Only explicit dissents count. Check approved minutes for the full vote and final outcome.</p>';
   else if (!awaitingMinutes(m)) html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
   if (m.minutes && !m.motions.length) html+='<p>Minutes are linked. No motion excerpts are available for this record.</p>';
   if (m.minutesDraft) html+='<p class="note">These minutes are marked as a draft. Individual votes are withheld.</p>';
@@ -917,7 +997,8 @@ function showRecord(m,tokens) {
       (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
     const t=e.topic;
     const caption=(chaffeeCall(m,e)||trinidadCall(m,e))?.title;
-    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes'+(countyResult(m,e)||' · motion')+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
+    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(e.type==='recap'?recapLabel(m,e):
+      vote?'Minutes'+(countyResult(m,e)||' · motion')+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
       (e.item?(e===selected?'<b>Item '+esc(e.item)+'</b>':
         '<a class="item-link" href="'+esc(proposalUrl(m,e.item))+'">Item '+esc(e.item)+icon('arrow')+'</a>'):'')+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+

@@ -18,6 +18,43 @@ const chaffee='co-county-chaffee-county';
 const pueblo='co-city-pueblo';
 const ref=setup().issueReference;
 
+test('Colorado Springs binds dissent to the city recap and keeps it out of minutes and verified decisions',()=>{
+  const e=setup(), area='co-city-colorado-springs';
+  e.roster=Object.fromEntries(['Donelson','Casey','Williams','Gold','Henjum','Rainey','Crow-Iverson','Risley','Leinweber']
+    .map((name,i)=>['c'+i,{name,area,voteFrom:'2026-07-27',voteThrough:'2027-04-05'}]));
+  vm.runInContext('people=roster;areas={"co-city-colorado-springs":{city:"Colorado Springs",kind:"city"}}',e);
+  const date='2026-08-11',id='deadbeef12345678';
+  const agenda='https://coloradosprings.legistar.com/View.ashx?M=A&ID=1351477&GUID=F0985FFB-6ED4-4E65-B541-FC36861EA0A6';
+  const source='https://myemail.constantcontact.com/At-the-Dais-RECAP---August-10---11--2026.html?soid=1142057477326&aid=test';
+  const text='Example ordinance (Postponed to August 25th 7-1; Opposed: Casey; Excused: Gold)';
+  const m={id,area,date,agenda,status:'Scheduled',session:'City Council Meeting',motions:[],agendaItems:['Budget'],
+    votes:{c3:[[0,'Yes']]},springsRecap:{day:date,record:id,agenda,regular:agenda,source,checked:'2026-08-12',
+      items:[{text,members:['c1']}]}};
+  const indexed=e.makeIndex(m,false),entry=indexed.entries.at(-1);
+  assert.equal(entry.type,'recap');
+  assert.equal(JSON.stringify(indexed.votes),'{"c1":[[0,"No"]]}');
+  assert.equal(e.search(indexed,[],{member:'c1',period:'history'}).hits.length,1);
+  assert.equal(e.search(indexed,[],{member:'c1',period:'history',minutes:true}),null);
+  assert.equal(e.verifiedDecisions(indexed).length,0);
+  const lead=e.briefPassage(indexed,entry);
+  assert.equal(lead.sources[0].url,source);
+  assert.equal(lead.group,'context');
+  assert.match(lead.label,/Postponement only/);
+  assert.equal(e.makeIndex(m,true).votes,undefined);
+  for (const edit of [r=>r.draft=true,r=>r.unconfirmed=true,r=>r.status='Canceled',r=>r.minutes='new',
+    r=>r.session='City Council Work Session',r=>r.agenda+='2',r=>r.id+='2',r=>r.springsRecap.day='2025-08-11',
+    r=>r.springsRecap.checked=date,r=>r.springsRecap.source=source.replace('1142057477326','123'),
+    r=>r.springsRecap.items[0].members=['c3'],r=>r.springsRecap.items[0].text=text.replace('7-1','8-1'),
+    r=>r.springsRecap.items.push(r.springsRecap.items[0]),r=>delete r.springsRecap]) {
+    const row=structuredClone(m);
+    edit(row);
+    const checked=e.makeIndex(row,false);
+    assert.ok(!checked.votes && !checked.springsRecap && checked.entries.length===1);
+  }
+  e.roster.c1.voteThrough='2026-08-10';
+  assert.equal(e.makeIndex(m,false).votes,undefined);
+});
+
 function pilot(edit=()=>{}) {
   const e=setup();
   // Selected public excerpts, including the same-number resolution on Aug 18.

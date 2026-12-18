@@ -121,6 +121,7 @@ def check(browser, width):
     check_commissioners(page, payload)
     check_manitou(page, payload)
     check_alamosa(page, payload)
+    check_springs(page, payload)
     check_chaffee(page, payload)
     check_trinidad_profiles(page, payload)
     check_documents(page, payload)
@@ -306,6 +307,36 @@ def check_alamosa(page, payload):
         page.wait_for_selector("#profile .person-card")
         assert "No named dissents indexed" in page.inner_text("#profile")
         assert "Browse Alamosa minutes" in page.inner_text("#results")
+    payload.update(before)
+
+
+def check_springs(page, payload):
+    from scripts import springs_votes as sv
+
+    before = payload.copy()
+    m = dict(id="c"*16, area=sv.AREA, city=sv.CITY, session=sv.SESSION, status="Scheduled",
+             date="2026-09-08", agenda=sv.SEPTEMBER, motions=[], agendaItems=[], source=sv.INDEX)
+    source = "https://myemail.constantcontact.com/At-the-Dais-RECAP---September-8--2026.html?soid=1142057477326&aid=test"
+    item = sv.item("Example motion (Approved 7-2; Opposed: Casey, Crow-Iverson)")
+    m["springsRecap"] = dict(day=m["date"], checked="2026-09-10", agenda=m["agenda"], regular=m["agenda"],
+                             source=source, record=m["id"], items=[item])
+    payload.update(areas={sv.AREA: dict(city=sv.CITY, kind="city", state="CO", zone="America/Denver")},
+                   meetings=[m], people=sv.profiles(), upcoming=[])
+    url = SITE+"?member="+sv.IDS["Casey"]+"#profile"
+    page.goto(url)
+    page.wait_for_selector("#profile .person-card")
+    assert "1 named dissent" in page.inner_text("#profile") and "Appointed" in page.inner_text("#profile")
+    assert not page.locator("#profile [data-choice]").count()
+    page.click("#results [data-open]")
+    assert page.locator(".excerpt.recap .dissent-links a").last.get_attribute("href") == source
+    assert "Lynette Crow-Iverson" in page.inner_text(".dissent-links")
+    assert not page.locator(".excerpt.minutes").count()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    payload["meetings"] = [dict(m, session="City Council Work Session")]
+    page.goto(url)
+    page.wait_for_selector("#profile .person-card")
+    assert "No named dissents indexed" in page.inner_text("#profile")
+    assert "city recaps" in page.inner_text("#results")
     payload.update(before)
 
 
