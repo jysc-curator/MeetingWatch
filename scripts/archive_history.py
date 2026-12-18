@@ -14,7 +14,7 @@ import requests
 from scraper import civic, civic_backup
 from scraper.main import SOURCE_CITIES, _meeting_key
 from scraper.utils import now_mt
-from scripts import alamosa_minutes
+from scripts import alamosa_minutes, rollcalls
 
 SCHEMA = """
 PRAGMA foreign_keys=ON;
@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS motion_excerpts(
     document INTEGER REFERENCES minutes, position INTEGER, page INTEGER,
     result TEXT, evidence TEXT, PRIMARY KEY(document,position)
 );
+CREATE TABLE IF NOT EXISTS council_attendance(
+    document INTEGER PRIMARY KEY REFERENCES minutes, present TEXT NOT NULL
+);
 CREATE VIEW IF NOT EXISTS motions_for_review AS
     SELECT m.city,m.meeting_date,m.session,e.result,e.evidence,e.page,d.url,d.text_sha256
     FROM meetings m JOIN minutes d USING(meeting_key,meeting_date)
@@ -59,7 +62,8 @@ CREATE INDEX IF NOT EXISTS by_city_date ON mytown_index(city,meeting_date);
 
 FIELDS = ("city", "meeting_type", "date", "start_time_local", "time_source", "status",
           "stale_from_previous_run", "schedule_from_archive", "url", "source", "agenda_url",
-          "minutes_url", "archive_url", "agenda_briefing_status", "agenda_is_draft", "location", "timing_note")
+          "minutes_url", "minutes_is_draft", "archive_url", "agenda_briefing_status", "agenda_is_draft",
+          "location", "timing_note")
 
 
 def archive_key(db, meeting):
@@ -300,6 +304,12 @@ def collect_minutes(db, limit, fetch):
         digest = hashlib.sha256(text.encode()).hexdigest()
         doc = db.execute("INSERT INTO minutes VALUES(NULL,?,?,?,?,?)",
                          (key, day, url, digest, datetime.now(timezone.utc).isoformat())).lastrowid
+        if city in civic.HOSTS and day >= "2027-01-01" and "work session" not in session.lower():
+            present = rollcalls.checked_attendance(city, day, text)
+            if present:
+                db.execute("INSERT INTO council_attendance VALUES(?,?)", (doc, json.dumps(present)))
+            else:
+                print(f"::warning::{city} {day} named votes held. Check council terms and attendance.")
         for n, (page, result, excerpt) in enumerate(excerpts, 1):
             db.execute("INSERT INTO motion_excerpts VALUES(?,?,?,?,?)", (doc, n, page, result, excerpt))
 

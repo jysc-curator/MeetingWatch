@@ -320,6 +320,8 @@ def export(db, today):
             rec["unconfirmed"] = True
         if meta.get("agenda_is_draft"):
             rec["draft"] = True
+        if meta.get("minutes_is_draft"):
+            rec["minutesDraft"] = True
         if m["status"] == "Scheduled" and rec["agenda"]:
             if m["excerpts"]:
                 rec["agendaItems"] = json.loads(m["excerpts"])
@@ -341,6 +343,11 @@ def export(db, today):
                 meeting_date=? AND url=? ORDER BY document DESC LIMIT 1""",
                 (m["meeting_key"], m["meeting_date"], m["minutes_url"])).fetchone()
             if doc and doc[1]:
+                if rec["date"] >= "2027-01-01" and rec["city"] in civic.HOSTS:
+                    attendance = db.execute("SELECT present FROM council_attendance WHERE document=?",
+                                            (doc[0],)).fetchone()
+                    if attendance:
+                        rec["_present"] = json.loads(attendance[0])
                 for page, evidence in db.execute("""SELECT page,evidence FROM motion_excerpts
                     WHERE document=? ORDER BY position""", (doc[0],)):
                     rec["motions"].append([page, evidence])

@@ -331,6 +331,26 @@ function decisionPilot(filters={}) {
   return {e,w,d,m,member,fresh,ballot,check};
 }
 
+test('2027 decision ballots require a current roster check tied to the meeting and minutes',()=>{
+  const {e,m,d}=decisionPilot();
+  m.date=m.decisionReview.day='2027-01-11';
+  assert.equal(e.decisionBallot(m,d),null);
+  m.voteCheck={day:m.date,minutes:m.minutes,through:'2027-12-31'};
+  for(const person of Object.values(e.roster)) Object.assign(person,{termEndYear:2027,voteThrough:m.voteCheck.through});
+  assert.equal(e.decisionBallot(m,d),d.rollCall);
+  const index=()=>e.makeIndex({...m,agendaItems:[]},false);
+  assert.ok(index().votes);
+  m.voteCheck.minutes='different';
+  assert.equal(e.decisionBallot(m,d),null);
+  assert.equal(index().votes,undefined);
+  m.voteCheck.minutes=m.minutes;
+  e.roster[d.rollCall.no[0]].termEndYear=2026;
+  assert.equal(e.decisionBallot(m,d),null);
+  e.roster[d.rollCall.no[0]].termEndYear=2029;
+  m.date=m.voteCheck.day='2028-01-03';
+  assert.equal(e.decisionBallot(m,d),null);
+});
+
 test('decision watches use one identity per measure, ignore repeated checks and keep the last reviewed tally',()=>{
   const {e,w,m,d,check,ballot}=decisionPilot();
   assert.equal(check(true),0);

@@ -55,12 +55,15 @@ def event(city, row):
     canceled = bool(re.search(r"\bcancel(?:ed|led|lation)?\b", title, re.I))
     files = {}
     draft_agenda = False
+    draft_minutes = False
     for f in sorted(row.get("publishedFiles") or [], key=lambda f: f.get("publishOn") or ""):
         if str(f.get("fileId") or "").isdigit():
             kind_name = str(f.get("type") or "").lower()
             files[kind_name] = str(f["fileId"])
             if kind_name == "agenda":
                 draft_agenda = bool(re.search(r"\bdraft\b", f.get("name") or "", re.I))
+            elif kind_name == "minutes":
+                draft_minutes = bool(re.search(r"\b(?:draft|unapproved|unofficial)\b", f.get("name") or "", re.I))
     agenda = None if canceled else files.get("agenda")
     meeting = make_meeting(
         city_or_body=city, meeting_type=body, date=start.date().isoformat(),
@@ -78,6 +81,8 @@ def event(city, row):
             meeting["agenda_view_url"] = f"{ref}/files/agenda/{agenda}"
     if files.get("minutes"):
         meeting["minutes_url"] = file_url(city, files["minutes"])
+        if draft_minutes:
+            meeting["minutes_is_draft"] = True
     return meeting
 
 
@@ -137,6 +142,10 @@ def reconcile_history(city, history, official):
         if row and row["date"] == m["date"] and row["status"] == m.get("status"):
             if row.get("minutes_url"):
                 m["minutes_url"] = row["minutes_url"]
+                if row.get("minutes_is_draft"):
+                    m["minutes_is_draft"] = True
+                else:
+                    m.pop("minutes_is_draft", None)
             if city == "Pueblo":
                 m["start_time_local"] = row["start_time_local"]
                 m["time_source"] = row["time_source"]

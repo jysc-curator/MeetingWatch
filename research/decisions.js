@@ -12,7 +12,7 @@ function recentCheck(value,days) {
 }
 function verifiedDecisions(m) {
   const r=m?.decisionReview;
-  if (!r || m.upcoming || m.status!=='Scheduled' || m.unconfirmed || m.draft ||
+  if (!r || m.upcoming || m.status!=='Scheduled' || m.unconfirmed || m.draft || m.minutesDraft ||
       m.area!=='co-city-pueblo' || m.id!==r.record || m.date!==r.day ||
       m.source!=='https://puebloco.portal.civicclerk.com/event/'+r.event+'/overview/files' ||
       !Array.isArray(r.decisions) || !$('freshness').hidden) return [];
@@ -95,7 +95,7 @@ function proposalOutcome(m,e,detail) {
 // its indexed vote before showing any names, even for a unanimous decision.
 function decisionBallot(m,d) {
   const r=d.rollCall;
-  if (!r || !m.date.startsWith('2026-') || !Number.isInteger(r.motion) ||
+  if (!r || !validVotingRecord(m) || !Number.isInteger(r.motion) ||
       !d.minutesPages.includes(m.motions[r.motion]?.[0]) ||
       m.decisionReview.decisions.filter(x=>x.rollCall?.motion===r.motion).length!==1 ||
       !Array.isArray(r.yes) || !Array.isArray(r.no) ||

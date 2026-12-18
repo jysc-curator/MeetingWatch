@@ -1,6 +1,7 @@
 """Unattended Pueblo publication, including late minutes and signed agenda replacements."""
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import re
 import sqlite3
 
 import pytest
@@ -151,6 +152,31 @@ def test_roster_does_not_extend_to_next_year(named):
     m = publish_named((area, DAY, move(agenda), move(minutes)))
     assert len(m["decisionReview"]["decisions"]) == 3
     assert "votes" not in m and not any("rollCall" in d for d in m["decisionReview"]["decisions"])
+
+
+def test_2027_approved_measure_needs_both_attendance_and_matching_archived_motion(pdf_text):
+    area = "co-city-pueblo"
+    members = list(rollcalls.SEATS[area])
+    header, vote = ROSTER, VOTE
+    for letter, fake, name in zip("ABCDEFG", ("Alex A", "Blake B", "Chris C", "Dana D",
+                                            "Erin E", "Fin F", "Gin G"), members):
+        header = header.replace(fake, name)
+        # Replace just the surname token, never the start of a name already substituted.
+        vote = re.sub(r"((?:Councilor|President) )" + letter + r"\b", lambda m: m[1]+name.split()[-1], vote)
+    minutes = MINUTES.replace(ROSTER, header).replace(VOTE, vote)
+    decisions = parse(minutes)
+    text = archive_history.numbered_pages([minutes])
+    motions = [[p, s] for p, _, s in archive_history.motions(text, "Pueblo")]
+    for verified in (True, False):
+        m = dict(area=area, date=DAY, status="Scheduled", minutes="minutes.pdf", motions=motions)
+        m["decisionReview"] = dict(decisions=votes.public_decisions(m, decisions))
+        if verified:
+            m["_present"] = rollcalls.checked_attendance("Pueblo", DAY, text)
+        rollcalls.attach({"meetings": [m]})
+        d, = m["decisionReview"]["decisions"]
+        assert d["number"] == 11400 and ("rollCall" in d) == verified
+        if verified:
+            assert d["rollCall"]["no"] == [area+"-dianne-danti", area+"-selena-ruiz-gomez"]
 
 
 @pytest.mark.parametrize("old,new", [

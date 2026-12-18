@@ -21,7 +21,7 @@ function trinidadClerk() {
 }
 function sources(m) {
   return '<div class="source-links">'+link('Agenda',m.agenda,'file')+
-    link(m.countySession?'County minutes':m.trinidadChecked?'Council minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
+    link(m.minutesDraft?'Draft minutes':m.countySession?'County minutes':m.trinidadChecked?'Council minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
     (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+'</div>';
 }
@@ -93,7 +93,19 @@ function discoveryText(text,t) {
   if (/\bfaa\b/.test(value)) return value+' federal aviation administration';
   return value;
 }
+function validVotingRecord(m) {
+  if (m.minutesDraft || m.upcoming) return false;
+  if (m.date?.startsWith('2026-')) return true;
+  const check=m.voteCheck;
+  if (!check || !day(m.date) || !m.date.startsWith('2027-') || m.status!=='Scheduled' ||
+      m.draft || m.unconfirmed || !m.minutes || check.minutes!==m.minutes ||
+      check.day!==m.date || !day(check.through) || m.date>check.through) return false;
+  const ids=Object.keys(m.votes||{});
+  return ids.length>0 && ids.every(id=>people[id]?.area===m.area &&
+    people[id].voteThrough===check.through && people[id].termEndYear>=2027);
+}
 function makeIndex(m,upcoming) {
+  if (m.votes && (upcoming || !validVotingRecord(m))) m={...m,votes:undefined};
   let entries=m.agendaItems.map(text=>({type:'agenda',text}));
   if (m.status==='Scheduled' && !m.unconfirmed && !m.draft && Array.isArray(m.featured)) {
     for (const topic of m.featured) {
@@ -331,8 +343,11 @@ function cityOptions(found) {
     input.parentElement.querySelector('span').textContent=input.value?found.filter(x=>x.m.area===input.value).length:found.length;
   }
 }
+function office(person) {
+  return person.seat && person.termEndYear ? esc(person.seat)+' · Term ends '+esc(person.termEndYear) : '';
+}
 function officials(place) {
-  let html='<h2 id="heading">Council voting records</h2><p>Explore individual votes from selected 2026 minutes in Pueblo and Salida. Choose a name to search their motions and open the original minutes.</p>';
+  let html='<h2 id="heading">Council voting records</h2><p>Choose a council member to explore their recorded votes and check the original minutes.</p>';
   for (const area of cities) {
     if (typeof place==='string' && area!==place) continue;
     const ids=Object.keys(people).filter(id=>people[id].area===area)
@@ -341,7 +356,9 @@ function officials(place) {
     html+='<h3>'+esc(areaName(area))+' City Council</h3>';
     for (const id of ids) {
       const count=meetings.reduce((n,m)=>n+(m.votes?.[id]?.length||0),0);
-      html+='<button class="person" data-member="'+esc(id)+'">'+esc(people[id].name)+'<span>'+plural(count,'vote')+'</span>'+icon('arrow')+'</button>';
+      const seat=office(people[id]);
+      html+='<button class="person" data-member="'+esc(id)+'"><b>'+esc(people[id].name)+
+        (seat?'<small>'+seat+'</small>':'')+'</b><span>'+plural(count,'vote')+'</span>'+icon('arrow')+'</button>';
     }
   }
   dialog(html+'<p class="note">Only named yes and no votes with clear roll calls appear here. Missing votes do not indicate absence or abstention. Always verify the full motion and outcome in the minutes.</p>');
@@ -351,6 +368,10 @@ function profile() {
   if (!member) { $('profile').innerHTML=''; return; }
   const person=people[member];
   const rows=meetings.filter(m=>m.votes?.[member]);
+  if (!rows.length) {
+    $('profile').innerHTML='<p class="note">No verified votes are available for this official. <button data-member="">Clear official</button></p>';
+    return;
+  }
   const votes=rows.flatMap(m=>m.votes[member]);
   const buttons=['','Yes','No'].map(value=>'<button data-choice="'+value+'" aria-pressed="'+(choice===value)+'">'+
     (value||'All')+' · '+votes.filter(([,v])=>!value||v===value).length+'</button>').join('');
@@ -359,9 +380,15 @@ function profile() {
   const supplemental=!current.q && !choice && !current.from && !current.to && current.period==='history' &&
     [...issueIndex.values()].find(item=>!item.guide?.indexedVotes && item.guide?.members.includes(member));
   $('profile').innerHTML='<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
-    '<p>'+esc(areaName(person.area))+' City Council · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
+    '<p>'+esc(areaName(person.area))+' City Council'+(office(person)?' · '+office(person):'')+'</p>'+
+    (person.councilSource?'<p>'+link('City directory',person.councilSource)+
+      (day(person.attendanceDay) && person.attendanceSource?' · '+
+        link('Attendance on '+stamp(person.attendanceDay),person.attendanceSource+'#page=1'):'')+'</p>':'')+
+    '<p>Recorded votes · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
     '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>'+
     '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p>'+
+    (person.voteThrough?'<p>For 2027 meetings through '+esc(stamp(person.voteThrough))+
+      ', we match each named vote to the attendance list. Later meetings require a new roster check.</p>':'')+
     profileDecisions(member,choice)+
     (example?guideProfile(example,member,'Explore both votes on '+example.name+' · '+example.guide.title):'')+
     (supplemental?'<div>'+issueLink(supplemental.area,supplemental.slug,
@@ -524,6 +551,11 @@ function showRecord(m,tokens) {
   else if (verifiedDecisions(m).length) html+='<p class="note">Only exact matches show a result. An item without a verified outcome may still have been decided.</p>';
   else if (!awaitingMinutes(m)) html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
   if (m.minutes && !m.motions.length) html+='<p>Minutes are linked. No motion excerpts are available for this record.</p>';
+  if (m.minutesDraft) html+='<p class="note">These minutes are marked as a draft. Individual votes are withheld.</p>';
+  else if (m.date>='2027-01-01' && m.motions.length && !m.votes &&
+      ['co-city-salida','co-city-pueblo'].includes(m.area)) {
+    html+='<p class="note">We couldn’t verify individual votes for this meeting. Open the minutes for the recorded result.</p>';
+  }
   if (m.trinidadChecked && m.minutes) {
     html+='<p class="note">Trinidad lists this PDF as minutes. MeetingWatch hasn’t verified formal approval. '+
       'Last checked '+esc(stamp(m.trinidadChecked))+'.</p>';

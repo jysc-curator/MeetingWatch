@@ -54,11 +54,9 @@ class Document:
 
 def attendance_names(text):
     """Cross-check against this meeting's signed-in roster, including remote attendees."""
-    match = re.search(r"\bD\. ROLL CALL Council Members Present: (.{1,300}?)\. "
-                      r"Council Members Present via Zoom: (.{1,300}?)\. Council Members Absent: None\.", text[:1400])
-    if not match:
+    names, absent = rollcalls.pueblo_attendance(text)
+    if absent:
         return set()
-    names = [name.strip() for group in match.groups() if group != "None" for name in group.split(",")]
     if len(names) != 7 or not all(re.fullmatch(r"[A-Za-z'-]+(?: [A-Za-z'-]+)+", n) for n in names):
         return set()
     return set(names)
@@ -186,7 +184,7 @@ def identify_motions(doc, day, decisions):
     """
     area = "co-city-pueblo"
     names = attendance_names(doc.text)
-    if day[:4] != "2026" or names != set(rollcalls.ROSTERS[area]):
+    if not names or names != set(rollcalls.roster_on(area, day)):
         return
     roster = {n.split()[-1] for n in names}
     items = dict(sections(doc))
@@ -215,7 +213,7 @@ def identify_motions(doc, day, decisions):
         i, page, text = found[0]
         evidence = rollcalls.without_break(text, page)
         if (page not in d["minutesPages"] or not body.endswith(evidence + suffix)
-                or len(rollcalls.parse(area, day, evidence)) != 7):
+                or len(rollcalls.parse(area, day, evidence, present=names)) != 7):
             continue
         d["_proof"] = (digest, i)
 

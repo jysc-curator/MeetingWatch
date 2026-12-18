@@ -306,7 +306,10 @@ th:first-child,td:first-child{text-align:left}
 .person-card .switch{width:max-content;margin:14px 0}
 .person-card .bar{flex-wrap:wrap;gap:5px}
 .person{padding:13px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
-.person span{margin-left:auto;color:var(--quiet);font-weight:400}
+.person small{display:block;font-size:13px;color:var(--quiet);font-weight:400;margin-top:3px}
+.person span{margin-left:auto;color:var(--quiet);font-weight:400;white-space:nowrap}
+.person-card a{display:inline-flex;align-items:center;gap:4px;text-decoration:underline;text-underline-offset:3px}
+.person-card a svg{width:14px;height:14px}
 .actions{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:14px}
 .watch{border-top:1px solid var(--line);margin-top:22px}
 .watch h3 button{color:var(--teal);overflow-wrap:anywhere;max-width:100%}
