@@ -121,6 +121,7 @@ def check(browser, width):
     check_commissioners(page, payload)
     check_manitou(page, payload)
     check_chaffee(page, payload)
+    check_trinidad_profiles(page, payload)
     check_documents(page, payload)
     check_issues(page, payload)
     check_explanation(page, payload)
@@ -303,6 +304,40 @@ def check_chaffee(page, payload):
     page.click('.chaffee-call a[href*="pt-wood"]')
     page.wait_for_selector("#profile .handoff")
     assert "reelection" in page.inner_text("#profile")
+    payload.update(before)
+
+
+def check_trinidad_profiles(page, payload):
+    from scripts import trinidad_votes as tv
+
+    before = payload.copy()
+    roster = tv.profiles()
+    item = json.loads(tv.EVIDENCE.read_bytes())["2020-02-18"]
+    m = dict(payload["meetings"][0], area=tv.AREA, city="Trinidad", date="2020-02-18",
+             session=tv.city.MEETING_TYPE, source=tv.city.BASE_PAGE_URL+"2020.php",
+             trinidadChecked="2026-12-14", minutes=item["minutes"], motions=[])
+    tv.publish(m, [item], roster)
+    payload.update(areas={tv.AREA: dict(city=m["city"], kind="city", state="CO", zone="America/Denver")},
+                   meetings=[m], people=roster, upcoming=[])
+    page.goto(SITE)
+    page.click("#officials")
+    page.wait_for_selector(".person")
+    assert page.locator("#content .person").count() == 7
+    page.click('button[data-member$="-aaron-williamson"]')
+    assert "2020 oath minutes" in page.inner_text("#profile")
+    page.click('#profile [data-choice="No"]')
+    page.click("#results [data-open]")
+    assert "Williamson made the motion" in page.inner_text(".trinidad-call")
+    assert page.locator(".trinidad-call a").count() == 2
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('.trinidad-call a[href*="franklin-shew"]')
+    page.wait_for_selector("#profile .handoff")
+    assert "Yes · 1" in page.inner_text("#profile")
+    page.goto(SITE+"?member="+tv.MEMBERS["Michaels"]+"#profile")
+    page.wait_for_selector("#profile .person-card")
+    assert "January 2028" in page.inner_text("#profile")
+    assert "No named votes indexed" in page.inner_text("#profile")
+    assert not page.locator("#profile [data-choice]").count()
     payload.update(before)
 
 

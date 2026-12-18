@@ -92,6 +92,7 @@ def test_link_without_motions_needs_an_actual_failed_attempt():
 def test_rosters_are_inclusive_and_alert_sixty_days_before_expiry():
     assert monitor.ROSTERS[regions.MANITOU.key] == "2028-01-03"
     assert monitor.ROSTERS[regions.CHAFFEE.key] == "2027-01-11"
+    assert monitor.ROSTERS[monitor.TRINIDAD] == "2027-12-31"
     for key, end in monitor.ROSTERS.items():
         cutoff = date.fromisoformat(end)
         for left, codes in ((61, []), (60, ["roster"]), (0, ["roster"]), (-1, ["expired"])):

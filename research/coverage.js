@@ -207,7 +207,7 @@ function renderCoverage(tools) {
     '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools?'':collectionChecks())+
     '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools?' aria-current="page"':'')+'>Meeting records</a>'+
     '<a href="?view=coverage&amp;show=tools"'+(tools?' aria-current="page"':'')+'>Research tools</a></div>'+
-    '<p class="coverage-note">'+(tools?'Counts include past and upcoming records. Named votes count individual yes or no votes, including procedural motions. Chaffee County excludes unnamed unanimous votes. Manitou Springs includes named dissents only.':
+    '<p class="coverage-note">'+(tools?'Named votes count individual choices linked to profiles, including procedural motions. Trinidad includes earlier terms. Chaffee County excludes unnamed unanimous votes. Manitou Springs includes named dissents only.':
     'The date range and first four counts cover past meetings. Upcoming listings are grouped by agenda status.')+
     ' Select a number to explore. Zero means no matching records are shown here.</p>'+
     coverageTable(rows,tools)+

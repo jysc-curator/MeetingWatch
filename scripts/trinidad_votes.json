@@ -1,0 +1,137 @@
+{
+  "2020-02-18": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2020/Minutes/CC%20Minutes%202.18.20.pdf?t=202211271858230",
+    "sha256": "389cfb10fc93a83aa465dbdfa9bbdbb0a2bd768ecf5981f58f589e4f1a99cbb6",
+    "page": 2,
+    "endPage": 2,
+    "quote": "A motion to approve the first reading was made by Councilmember Williamson and seconded by Councilmember Shew. […] The following vote was cast: AYE – Goodall, Griego, Mattie, Shew; NAY – Ogletree, Williamson and Rico.",
+    "title": "Council meeting rules · First reading",
+    "yes": [
+      "Goodall",
+      "Griego",
+      "Mattie",
+      "Shew"
+    ],
+    "no": [
+      "Ogletree",
+      "Williamson",
+      "Rico"
+    ],
+    "note": "Williamson made the motion. The roll call lists his vote as No."
+  },
+  "2020-03-03": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2020/Minutes/CC%20Minutes%203.3.20.pdf?t=202211271905360",
+    "sha256": "314baaea37f25e7555b66edab1e467b3d7fdd8fb2ca18624df6fff084930e6af",
+    "page": 2,
+    "endPage": 2,
+    "quote": "Councilmember Shew motion to approve the second reading of an ordinance repealing and re-enacting Section 2-15(6) of Chapter 2, Administration, Article 3, of the Trinidad Municipal Code, regarding Council meetings and Councilmember Williamson seconded the motion. Council held more discussion regarding the ordinance. The following vote was cast: AYE – Griego, Mattie, Shew; NAY – Goodall, Ogletree, Williamson and Rico.",
+    "title": "Council meeting rules · Second reading",
+    "yes": [
+      "Griego",
+      "Mattie",
+      "Shew"
+    ],
+    "no": [
+      "Goodall",
+      "Ogletree",
+      "Williamson",
+      "Rico"
+    ]
+  },
+  "2020-04-21": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2020/Minutes/CC%20Minutes%204.21.20.pdf?t=202211271906440",
+    "sha256": "5e6d3d2fdf48fa7eb9dbdd137a058a9a28605dda4a5ca5b0683156922b8a919d",
+    "page": 2,
+    "endPage": 2,
+    "quote": "A motion to approve the Resolution adopting an office “Position Statement” concerning the continued operation of local marijuana businesses was made by Councilmember Shew and seconded by Councilmember Ogletree. The motion carried with all Council members voting aye except Councilmember Williamson who cast a dissenting vote.",
+    "title": "Statement on continued operation of local marijuana businesses",
+    "yes": [],
+    "no": [
+      "Williamson"
+    ]
+  },
+  "2021-07-20": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2021/Minutes/CC%20Minutes%207.20.21.pdf?t=202211271834530",
+    "sha256": "94fe4a54d09e8806dd86e4a887ec48ccff379f83f1494061bdbf5f9bfe6b68ea",
+    "page": 2,
+    "endPage": 2,
+    "quote": "Councilmember Williamson moved to table the request and Councilmember Ogletree seconded the motion. Upon roll call vote the following vote was cast: Aye – DeBono, Goodall, Ogletree, Shew, Williamson […] Nay – Griego, Rico",
+    "title": "Table the Bella Luna revocable permit request",
+    "yes": [
+      "DeBono",
+      "Goodall",
+      "Ogletree",
+      "Shew",
+      "Williamson"
+    ],
+    "no": [
+      "Griego",
+      "Rico"
+    ],
+    "note": "The vote concerned postponing the request. The original motion to approve it was separately withdrawn."
+  },
+  "2022-04-19": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2022/Minutes/CC%20Minutes%204.19.22.pdf?t=202211271801090",
+    "sha256": "ea6a5ab1fe0fa08e156f554cf033728e04330377c541f10218c3e76f90da1483",
+    "page": 4,
+    "endPage": 4,
+    "quote": "A motion to approve the first reading of an ordinance amending Chapter 3, Alcoholic Beverages, of the Code of Ordinance of the City of Trinidad regarding Alcohol Beverage Festivals, and setting a hearing date for consideration of said ordinance – 6:00 p.m. on May 3, 2022, was made by Councilmember Shew and seconded by Councilmember DeBono. Councilmembers and Mayor Rico cast the following vote Aye – DeBono, Griego, Shew, Rico Nay – Ogletree, Thurman, Williamson.",
+    "title": "Alcohol beverage festivals · First reading and hearing date",
+    "yes": [
+      "DeBono",
+      "Griego",
+      "Shew",
+      "Rico"
+    ],
+    "no": [
+      "Ogletree",
+      "Thurman",
+      "Williamson"
+    ]
+  },
+  "2022-05-03": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2022/Minutes/CC%20Minutes%205.3.22.pdf?t=202211271803510",
+    "sha256": "5f9bffcc575730cb0648118a2f95d60bddb42f521ad27e7af16f98ebe4da287e",
+    "page": 2,
+    "endPage": 2,
+    "quote": "A motion to approve the second reading of an ordinance amending Chapter 3, Alcoholic Beverages, of the Code of Ordinance of the City of Trinidad regarding Alcohol Beverage Festivals was made by Councilmember Griego and seconded by Councilmember Shew. Roll call was taken on the motion as follows: Aye – DeBono, Griego, Shew, Rico; Nay – Ogletree, Thurman, and Williamson. (ORD. NO. 3037)",
+    "title": "Alcohol beverage festivals · Second reading of Ordinance 3037",
+    "yes": [
+      "DeBono",
+      "Griego",
+      "Shew",
+      "Rico"
+    ],
+    "no": [
+      "Ogletree",
+      "Thurman",
+      "Williamson"
+    ]
+  },
+  "2023-06-06": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2023/Minutes/CC%20Minutes%206.6.23.pdf?t=202307191216030",
+    "sha256": "ce7e6a1c0c66b95c42722d93fe91add5c48a5490f718df9cd6fe40ad5804b163",
+    "page": 1,
+    "endPage": 2,
+    "quote": "Councilmember Griego moved on the consent agenda as follows: […] Councilmember Shew seconded the motion. The motion carried with all Council members voting aye except for Councilmember Williamson who cast a dissenting vote.",
+    "title": "Consent agenda · June 6, 2023",
+    "yes": [],
+    "no": [
+      "Williamson"
+    ],
+    "note": "This was a single vote on the consent agenda. The Fox West Theatre change orders had been removed."
+  },
+  "2024-05-21": {
+    "minutes": "https://cms2.revize.com/revize/trinidadco/Document%20Center/Agenda%20%26%20Minutes/Government/2024/Minutes/CC%20Minutes%205.21.24.pdf?t=202406061856380",
+    "sha256": "dc8ef6e6e37991e99e0ffbdbeaad28b4a73287cd43cea2a40e284cc22c1c197b",
+    "page": 2,
+    "endPage": 2,
+    "quote": "A motion to approve the Resolution supporting a grant application to DOLA’s Local Planning Capacity Grant Program for increased capacity within the City Planning Department with a focus on affordable housing was made by Councilmember Ogletree and seconded by Councilmember Trujillo. […] The motion carried with all Councilmembers voting aye except for Councilmember Shew who cast a dissenting vote. (RESOL. NO. 1663)",
+    "title": "Apply for a planning grant focused on affordable housing",
+    "yes": [],
+    "no": [
+      "Shew"
+    ],
+    "note": "Resolution 1663 supported a grant application for planning staff or consulting capacity."
+  }
+}

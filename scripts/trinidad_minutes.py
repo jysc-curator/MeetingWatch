@@ -13,6 +13,7 @@ from scraper import trinidad_regular as city
 from scraper.main import _meeting_key
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
+from scripts import trinidad_votes
 
 
 FIRST_YEAR = 2020
@@ -131,8 +132,11 @@ def read_record(job, today, fetch):
     if not text:
         return None
     pages = verified_pages(date.fromisoformat(day), text)
-    return dict(url=url, checked=today.isoformat(), sha256=sha256(text.encode()).hexdigest(),
-                motions=list(excerpts(pages)) if pages else None)
+    record = dict(url=url, checked=today.isoformat(), sha256=sha256(text.encode()).hexdigest(),
+                  motions=list(excerpts(pages)) if pages else None)
+    if pages and day >= trinidad_votes.START:
+        record["namedVotes"] = trinidad_votes.extract(day, pages)
+    return record
 
 
 def refresh(db, today, *, listing=city.fetch_year_page, fetch=fetch_minutes, first=FIRST_YEAR, checks=None):

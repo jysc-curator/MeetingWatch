@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from scraper.main import RETENTION_DAYS
-from scripts import alamosa_minutes, chaffee, county_minutes, county_votes, manitou, regions, rollcalls
+from scripts import alamosa_minutes, chaffee, county_minutes, county_votes, manitou, regions, rollcalls, trinidad_votes
 
 VIEW = "https://jysc-curator.github.io/MeetingWatch/research/?view=coverage"
 REGIONAL = {a.key for a in regions.ADDITIONAL}
@@ -14,7 +14,7 @@ ALAMOSA = regions.CORE["Alamosa"].key
 COUNTY = regions.CORE["El Paso County"].key
 TRINIDAD = regions.CORE["Trinidad"].key
 ROSTERS = {**rollcalls.THROUGH, COUNTY: county_votes.THROUGH, manitou.AREA: manitou.THROUGH,
-           chaffee.AREA: chaffee.THROUGH}
+           chaffee.AREA: chaffee.THROUGH, TRINIDAD: trinidad_votes.THROUGH}
 WINDOWS = {
     rollcalls.SALIDA: RETENTION_DAYS, rollcalls.PUEBLO: RETENTION_DAYS,
     COUNTY: county_minutes.WINDOW.days, ALAMOSA: alamosa_minutes.WINDOW_DAYS,

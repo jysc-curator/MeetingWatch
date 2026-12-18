@@ -96,6 +96,44 @@ function discoveryText(text,t) {
 const commissionerArea='co-county-el-paso-county';
 const chaffeeArea='co-county-chaffee-county';
 const manitouArea='co-city-manitou-springs';
+const trinidadArea='co-city-trinidad';
+function validTrinidadVotes(m) {
+  const check=m.trinidadVotes, roster=Object.keys(people).filter(id=>people[id].area===trinidadArea);
+  if (!check || m.draft || m.unconfirmed || m.status!=='Scheduled' || !day(m.date) ||
+      m.session!=='City Council Regular Meeting' || !day(m.trinidadChecked) || m.trinidadChecked<=m.date ||
+      check.record!==m.id || check.day!==m.date || check.checked!==m.trinidadChecked ||
+      m.source!=='https://www.trinidad.co.gov/government/agendas___minutes/'+m.date.slice(0,4)+'.php' ||
+      check.minutes!==m.minutes || !/^https:\/\/cms2\.revize\.com\/revize\/trinidadco\/[^?#]+\.pdf(?:\?t=\d+)?$/i.test(m.minutes) ||
+      roster.length!==7 || !Array.isArray(check.items) || !check.items.length) return false;
+  const expected=new Map(), positions=new Set();
+  for (const item of check.items) {
+    const i=item?.index;
+    if (!Number.isInteger(i) || positions.has(i) || !Number.isInteger(item.page) || item.page<1 ||
+        ![item.page,item.page+1].includes(item.endPage) || m.motions[i]?.[0]!==item.page ||
+        typeof item.quote!=='string' || item.quote!==m.motions[i][1] ||
+        !Array.isArray(item.yes) || !Array.isArray(item.no) || !item.no.length || !item.linked) return false;
+    positions.add(i);
+    const names=[...item.yes,...item.no];
+    if (new Set(names).size!==names.length) return false;
+    if (item.yes.length) {
+      const groups=item.quote.match(/\b(?:Aye|AYE) [–-] (.+?)(?:;| \[…\])? (?:Nay|NAY) [–-] ([A-Za-z, '–-]+)(?:\.|$)/);
+      const surnames=s=>s.match(/\b[A-Z][a-zA-Z'-]*\b/g)||[];
+      if (names.length!==7 || !groups || JSON.stringify(surnames(groups[1]))!==JSON.stringify(item.yes) ||
+          JSON.stringify(surnames(groups[2]))!==JSON.stringify(item.no)) return false;
+    } else if (names.length!==1 || item.quote.match(/except (?:for )?(?:Councilmember|Mayor) (\w+) who cast a dissenting vote\./)?.[1]!==item.no[0]) return false;
+    const linked=Object.entries(item.linked);
+    if (!linked.length) return false;
+    for (const [last,id] of linked) {
+      if (!names.includes(last) || !roster.includes(id) || people[id].name.split(' ').at(-1)!==last ||
+          !day(people[id].voteFrom) || !day(people[id].voteThrough) ||
+          m.date<people[id].voteFrom || m.date>people[id].voteThrough) return false;
+      if (!expected.has(id)) expected.set(id,[]);
+      expected.get(id).push([i,item.yes.includes(last)?'Yes':'No']);
+    }
+  }
+  return Object.keys(m.votes).length===expected.size && [...expected].every(([id,v])=>
+    JSON.stringify(m.votes[id])===JSON.stringify(v));
+}
 function validChaffeeVotes(m) {
   const check=m.chaffeeRollCalls, roster=commissioners(chaffeeArea);
   if (!check || m.draft || m.unconfirmed || m.status!=='Scheduled' || !day(m.date) ||
@@ -187,6 +225,7 @@ function validVotingRecord(m) {
   if (m.minutesDraft || m.upcoming) return false;
   if (m.area===commissionerArea) return validCountyVotes(m);
   if (m.area===chaffeeArea) return validChaffeeVotes(m);
+  if (m.area===trinidadArea) return validTrinidadVotes(m);
   if (m.area===manitouArea) return validDissents(m);
   if (m.date?.startsWith('2026-')) return true;
   const check=m.voteCheck;
@@ -220,6 +259,8 @@ function makeIndex(m,upcoming) {
     // Exact issue matching and change detection use the original passage only.
     entry.search=plain(entry.text);
     if (!entry.topics) entry.discovery=(entry.item?'item ':'')+discoveryText(entry.text);
+    const caption=trinidadCall(m,entry)?.title;
+    if (caption) entry.discovery+=' '+plain(caption);
   }
   const featured=entries.flatMap(e=>e.topics||[]);
   return {...m, featured:featured.length?featured:undefined, upcoming, entries,
@@ -345,6 +386,25 @@ function badges(m) {
   if (!m.entries.length && m.status!=='Canceled') tags+='<span class="tag muted">'+(m.agenda||m.minutes?'Links only':'Schedule only')+'</span>';
   return '<div class="tags">'+tags+'</div>';
 }
+function trinidadCall(m,item) {
+  if (m.area===trinidadArea && m.votes && item.type==='minutes')
+    return m.trinidadVotes.items.find(row=>row.index===item.index);
+}
+function trinidadPanel(m,item) {
+  const call=trinidadCall(m,item);
+  if (!call) return '';
+  const name=last=>{
+    const id=call.linked[last];
+    return id?'<a href="?member='+encodeURIComponent(id)+'#profile">'+esc(people[id].name)+'</a>':esc(last);
+  };
+  const group=(choice,names)=>'<div><b>'+choice+'</b><span>'+names.map(name).join(', ')+'</span></div>';
+  const next=call.endPage!==call.page?'<span class="page-link">'+link('PDF p. '+call.endPage,m.minutes+'#page='+call.endPage)+'</span>':'';
+  return next+'<div class="county-call trinidad-call"><b>'+(call.yes.length?'Council roll call':'Named dissent')+'</b>'+
+    (call.yes.length?group('Yes',call.yes):'')+group('No',call.no)+
+    (call.note?'<small>'+esc(call.note)+'</small>':'')+
+    '<small>'+(call.yes.length?'Names follow the minutes. Links open current profiles.':
+      'The minutes identify the dissenter. No other votes are assigned.')+'</small></div>';
+}
 function chaffeeCall(m,item) {
   if (m.area===chaffeeArea && m.votes && item.type==='minutes')
     return m.chaffeeRollCalls.items.find(row=>row.index===item.index);
@@ -363,6 +423,8 @@ function chaffeePanel(m,item) {
     '<small>Checked '+stamp(m.chaffeeRollCalls.checked)+'. These choices apply only to this motion.</small></div>';
 }
 function countyResult(m,item) {
+  const council=trinidadCall(m,item);
+  if (council) return council.yes.length?' · '+council.yes.length+' yes, '+council.no.length+' no':' · Carried with dissent';
   const call=chaffeeCall(m,item);
   if (call) return call.outcome==='failed'?' · Failed · 2 yes, 1 no · Unanimity required':
     call.outcome==='nonvoter'?' · Carried 2–0 · One did not vote':' · Carried 2–1';
@@ -395,9 +457,9 @@ function countyVoteLink(m,item) {
     '. These votes concern the motion as presented.</small></details>';
 }
 function story(m,item, tokens, length) {
-  const title=chaffeeCall(m,item)?.title;
+  const title=(chaffeeCall(m,item)||trinidadCall(m,item))?.title;
   return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item)+countyResult(m,item):'Agenda')+
-    '</strong>'+(title && !tokens.length?esc(title):excerpt(item.text,tokens,length))+'</p>';
+    '</strong>'+(title && (!tokens.length || m.area===trinidadArea)?marked(title,tokens):excerpt(item.text,tokens,length))+'</p>';
 }
 function contextLink(m,entry,detail=false) {
   const decision=motionDecision(m,entry)+proposalOutcome(m,entry,detail);
@@ -486,6 +548,7 @@ function cityOptions(found) {
   }
 }
 function office(person) {
+  if (person.area===trinidadArea) return esc(person.seat)+' · Term ends at the first meeting in January '+esc(person.termEndYear);
   if (person.area===manitouArea && day(person.termEnd))
     return esc(person.seat)+' · Term ends '+stamp(person.termEnd);
   if ([commissionerArea,chaffeeArea].includes(person.area) && day(person.transition))
@@ -498,22 +561,41 @@ function officials(place) {
     if (typeof place==='string' && area!==place) continue;
     const county=area===commissionerArea || area===chaffeeArea;
     const ids=county?commissioners(area):Object.keys(people).filter(id=>people[id].area===area)
-      .sort((a,b)=>area===manitouArea?people[a].order-people[b].order:people[a].name.localeCompare(people[b].name));
+      .sort((a,b)=>[manitouArea,trinidadArea].includes(area)?people[a].order-people[b].order:people[a].name.localeCompare(people[b].name));
     if (!ids.length) continue;
     html+='<h3>'+esc(areaName(area))+(county?' Commissioners':' City Council')+'</h3>';
     if (area===chaffeeArea) html+='<p class="note">Only named votes count. Most county motions record a unanimous result without naming each voter.</p>';
+    if (area===trinidadArea) html+='<p class="note">Current seats and selected historical votes. Earlier terms are included where the minutes identify the member. Missing votes do not mean someone was absent.</p>';
     if (area===commissionerArea) html+='<p class="note">Roster checked '+stamp(people[ids[0]].rosterAsOf)+
       '. See Districts 1 and 5 for the January 2027 transition.</p>';
     if (area===manitouArea) html+='<p class="note">Named dissents only. The minutes often give just a tally, so these counts cannot show a member’s overall voting pattern.</p>';
     for (const id of ids) {
       const count=meetings.reduce((n,m)=>n+(m.votes?.[id]?.length||0),0);
       const seat=office(people[id]);
-      const label=area===manitouArea?(count?plural(count,'dissent'):'None indexed'):plural(count,'vote');
+      const label=area===manitouArea?(count?plural(count,'dissent'):'None indexed'):
+        area===trinidadArea && !count?'None indexed':plural(count,'vote');
       html+='<button class="person" data-member="'+esc(id)+'"><b>'+esc(people[id].name)+
         (seat?'<small>'+seat+'</small>':'')+'</b><span>'+label+'</span>'+icon('arrow')+'</button>';
     }
   }
   dialog(html+'<p class="note">Only individually documented votes appear here. Missing votes do not indicate absence or abstention. Always verify the full motion and outcome in the minutes.</p>');
+}
+function trinidadInfo(person) {
+  const latest=meetings.find(m=>m.area===trinidadArea && m.trinidadChecked && m.minutes);
+  const phrase=(person.seat==='Mayor'?'Mayor ':'Councilmember ')+person.name.split(' ').at(-1);
+  const mentions=meetings.some(m=>m.area===trinidadArea && m.motions.some(([,q])=>q.includes(phrase)));
+  return '<p>Trinidad City Council · '+office(person)+'</p>'+
+    '<p>Current term began January '+esc(person.termStartYear)+' · Roster checked '+stamp(person.rosterAsOf)+'</p>'+
+    '<p>'+link('City directory',person.councilSource)+' · '+
+    link(person.termStartYear===2026?'2026 incoming agenda':'2024 oath minutes',person.termSource+'#page=1')+
+    (person.earlierSource?' · '+link('2020 oath minutes',person.earlierSource+'#page=1'):'')+'</p>'+
+    '<p class="handoff">'+(latest?'The latest Trinidad minutes in Research are from '+stamp(latest.date)+'. ':'')+
+    (latest && Number(latest.date.slice(0,4))<person.termStartYear?'This term began after those minutes.':
+      (person.earlierSource?'Totals include named votes from earlier service. ':'')+
+      'Making or seconding a motion does not establish how someone voted.')+'</p>'+
+    '<p>'+(mentions?'<a href="?area='+trinidadArea+'&amp;motions=1&amp;q='+encodeURIComponent('"'+phrase+'"')+
+      '">Search mentions of “'+esc(phrase)+'” '+icon('arrow')+'</a> · ':'')+
+    '<a href="?area='+trinidadArea+'&amp;agendas=1">Browse Trinidad agendas '+icon('arrow')+'</a></p>';
 }
 function manitouProfile(person,count) {
   const search='?area='+manitouArea+'&amp;motions=1&amp;q='+encodeURIComponent(person.name.split(' ').at(-1));
@@ -565,7 +647,8 @@ function profile() {
     return;
   }
   const county=person.area===commissionerArea || person.area===chaffeeArea;
-  if (!rows.length && !county) {
+  const trinidad=person.area===trinidadArea;
+  if (!rows.length && !county && !trinidad) {
     $('profile').innerHTML='<p class="note">No verified votes are available for this official. <button data-member="">Clear official</button></p>';
     return;
   }
@@ -577,16 +660,17 @@ function profile() {
   const supplemental=!current.q && !choice && !current.from && !current.to && current.period==='history' &&
     [...issueIndex.values()].find(item=>!item.guide?.indexedVotes && item.guide?.members.includes(member));
   $('profile').innerHTML='<div class="person-card"><div class="bar"><h2>'+esc(person.name)+'</h2><button data-member="">Clear official</button></div>'+
-    (county?commissionerInfo(person):'<p>'+esc(areaName(person.area))+' City Council'+(office(person)?' · '+office(person):'')+'</p>')+
-    (person.councilSource?'<p>'+link('City directory',person.councilSource)+
+    (trinidad?trinidadInfo(person):county?commissionerInfo(person):'<p>'+esc(areaName(person.area))+' City Council'+(office(person)?' · '+office(person):'')+'</p>')+
+    (person.councilSource && !trinidad?'<p>'+link('City directory',person.councilSource)+
       (day(person.attendanceDay) && person.attendanceSource?' · '+
         link('Attendance on '+stamp(person.attendanceDay),person.attendanceSource+'#page=1'):'')+'</p>':'')+
     (rows.length?'<p>Recorded votes · '+stamp(rows.at(-1).date)+' – '+stamp(rows[0].date)+'</p>'+
-    '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>':'<p>No verified votes available for this official.</p>')+
-    (person.area===chaffeeArea?'<p>Only explicit Yes and No votes count. Most minutes report a unanimous result without naming voters. These totals cannot show an overall voting pattern.</p>':
+    '<div class="switch" role="group" aria-label="Recorded vote">'+buttons+'</div>':trinidad?'<p>No named votes indexed for this member.</p>':'<p>No verified votes available for this official.</p>')+
+    (trinidad?(rows.length?'<p>Only named choices count. For a named dissent, the majority stays unassigned.</p>':''):
+    person.area===chaffeeArea?'<p>Only explicit Yes and No votes count. Most minutes report a unanimous result without naming voters. These totals cannot show an overall voting pattern.</p>':
     county?'<p>Totals include only named Yes and No votes on indexed motions. Open a meeting and expand Commissioner votes to check all five names, including absences and abstentions. A Yes on a motion to deny supports denial.</p>':
     '<p>Totals cover all indexed roll calls for this official. Search within the motions below. A vote on an amendment may differ from the final decision.</p>')+
-    (!county && person.voteThrough?'<p>For 2027 meetings through '+esc(stamp(person.voteThrough))+
+    (!county && !trinidad && person.voteThrough?'<p>For 2027 meetings through '+esc(stamp(person.voteThrough))+
       ', we match each named vote to the attendance list. Later meetings require a new roster check.</p>':'')+
     profileDecisions(member,choice)+
     (example?guideProfile(example,member,'Explore both votes on '+example.name+' · '+example.guide.title):'')+
@@ -692,15 +776,16 @@ function render() {
   const n=matches.length, total=Math.max(1,Math.ceil(n/perPage)), timeline=s.mode==='timeline';
   s.page=Math.min(s.page,total);
   const slice=matches.slice((s.page-1)*perPage,s.page*perPage);
-  $('count').textContent=plural(n,'meeting');
+  const trinidadEmpty=!n && people[s.member]?.area===trinidadArea && !upcoming && !(s.from && s.to && s.from>s.to);
+  $('count').textContent=trinidadEmpty?'Named votes':plural(n,'meeting');
   const dissentOnly=people[s.member]?.area===manitouArea;
   $('description').textContent=s.q?'Results for “'+s.q+'”':n?stamp(first)+(first===last?'':' – '+stamp(last)):
-    dissentOnly?'No matching dissents':'No records in this range';
+    trinidadEmpty?'Trinidad City Council':dissentOnly?'No matching dissents':'No records in this range';
   $('context').innerHTML=timeline && n?'<p class="note">'+(tokens.length?
     'This timeline groups mentions by meeting date. Check the original documents to confirm that items concern the same case. A motion may cover only one step.':
     'Search for a project, topic or ordinance number to narrow this timeline.')+'</p>':'';
   $('context').insertAdjacentHTML('beforeend',featuredSummary(s,matches)+relatedDecisions(s,tokens));
-  if (!upcoming && s.area==='co-city-trinidad') {
+  if (!upcoming && s.area===trinidadArea && !s.member) {
     const latest=meetings.find(m=>m.area===s.area && m.trinidadChecked && m.minutes);
     $('context').insertAdjacentHTML('beforeend','<p class="note">'+
       (latest?'The latest Trinidad minutes in Research are from '+esc(stamp(latest.date))+'. ':'')+
@@ -709,6 +794,10 @@ function render() {
   $('results').className=timeline && n?'chronology':'';
   $('results').innerHTML=n?slice.map(x=>card(x,tokens)).join(''):
     upcoming && !(s.from && s.to && s.from>s.to)?emptySchedule(s):
+    trinidadEmpty?
+      '<div class="empty"><h3>Check the official record</h3><p>For missing minutes, contact the '+trinidadClerk()+
+      '. Some minutes list only a council result.</p>'+
+      '<a href="?area='+trinidadArea+'&amp;minutes=1">Browse Trinidad minutes '+icon('arrow')+'</a></div>':
     dissentOnly && !(s.from && s.to && s.from>s.to)?
       '<div class="empty"><h3>No named dissents in this selection</h3><p>Check motion excerpts and the original minutes for other activity.</p>'+
       '<a href="?area='+manitouArea+'&amp;minutes=1">Browse Manitou Springs minutes '+icon('arrow')+'</a></div>':
@@ -785,6 +874,7 @@ function showRecord(m,tokens) {
     const ref=e.text.match(/\b(?:ordinance|resolution)\s+(?:no\.?\s*)?\d{4}-\d{1,5}\b/i) ||
       (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
     const t=e.topic;
+    const caption=(chaffeeCall(m,e)||trinidadCall(m,e))?.title;
     html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes'+(countyResult(m,e)||' · motion')+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
       (e.item?(e===selected?'<b>Item '+esc(e.item)+'</b>':
         '<a class="item-link" href="'+esc(proposalUrl(m,e.item))+'">Item '+esc(e.item)+icon('arrow')+'</a>'):'')+
@@ -792,8 +882,9 @@ function showRecord(m,tokens) {
       (t?'<h4>'+marked(t.headline,tokens)+'</h4>'+topicSummary(t,tokens,true)+
         (t.shared?'<p class="note">Several topics cite this same passage. Check the full agenda for the details of this item.</p>':'')+
         '<div class="topic-label">Agenda excerpt</div>':'')+
-      (chaffeeCall(m,e)?.title?'<h4>'+esc(chaffeeCall(m,e).title)+'</h4>':'')+
-      marked(e.text,tokens)+countyVoteLink(m,e)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+dissentLinks(m,e)+chaffeePanel(m,e)+
+      (caption?'<h4>'+marked(caption,tokens)+'</h4>':'')+
+      marked(e.text,tokens)+countyVoteLink(m,e)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
+      dissentLinks(m,e)+chaffeePanel(m,e)+trinidadPanel(m,e)+
       (t?.page && m.agenda?'<span class="page-link">'+link('Agenda p. '+t.page,m.agenda.split('#')[0]+'#page='+t.page)+'</span>':'')+
       '<div>'+contextLink(m,e,true)+'</div>'+supportingPanel(m,e,true);
     if (t && !e.issue) html+='<form class="mentions" data-area="'+esc(m.area)+'">'+

@@ -16,7 +16,7 @@ from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
 from scripts import (alamosa_minutes, chaffee, county_minutes, county_votes, manitou, pueblo_decisions, regions, rollcalls,
-                     supporting_documents, trinidad_minutes)
+                     supporting_documents, trinidad_minutes, trinidad_votes)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -408,6 +408,14 @@ def main():
             supporting_documents.attach(db, result, now)
         rollcalls.attach(result)
         if args.regions:
+            try:
+                trinidad_votes.attach(db, result)
+            except Exception as exc:
+                for m in result["meetings"]:
+                    if m["area"] == trinidad_votes.AREA:
+                        m.pop("votes", None)
+                        m.pop("trinidadVotes", None)
+                print(f"::warning::Trinidad voting records unavailable ({type(exc).__name__})")
             # Keep the meeting, result and source link if individual names cannot be verified.
             db.execute("SAVEPOINT county_votes")
             try:

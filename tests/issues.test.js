@@ -816,3 +816,29 @@ test('Chaffee checks the exact result, eligible commissioner districts, motion p
   e.roster.c0.voteThrough='2026-06-15';
   assert.equal(e.validVotingRecord(m),false);
 });
+
+test('Trinidad binds named votes to the checked minutes, original term and exact choices',()=>{
+  const e=setup(), area='co-city-trinidad';
+  e.roster=Object.fromEntries(['Michaels','Peters','Ruscetti','Shew','Trujillo','Vanore','Williamson'].map((name,i)=>
+    ['c'+i,{name,area,voteFrom:[3,6].includes(i)?'2020-01-07':'2026-01-07',voteThrough:'2027-12-31'}]));
+  vm.runInContext('people=roster',e);
+  const date='2023-06-06',id='deadbeef12345678',checked='2026-12-17';
+  const source='https://www.trinidad.co.gov/government/agendas___minutes/2023.php';
+  const minutes='https://cms2.revize.com/revize/trinidadco/Minutes.pdf?t=2345';
+  const quote='The motion carried with all Council members voting aye except Councilmember Williamson who cast a dissenting vote.';
+  const m={id,area,date,source,minutes,session:'City Council Regular Meeting',status:'Scheduled',trinidadChecked:checked,
+    motions:[[1,quote]],votes:{c6:[[0,'No']]},trinidadVotes:{record:id,day:date,minutes,checked,
+      items:[{index:0,page:1,endPage:2,quote,yes:[],no:['Williamson'],linked:{Williamson:'c6'}}]}};
+  assert.ok(e.validVotingRecord(m));
+  for (const edit of [r=>delete r.trinidadVotes,r=>r.draft=true,r=>r.minutesDraft=true,r=>r.upcoming=true,
+    r=>r.unconfirmed=true,r=>r.source+='2',r=>r.minutes+='2',r=>r.id='changed',r=>r.trinidadChecked='2026-12-18',
+    r=>r.motions[0][1]='replacement',r=>r.votes.c3=[[0,'Yes']],r=>r.votes.c6=[[0,'Yes']],
+    r=>r.trinidadVotes.items[0].no=['Shew'],r=>r.trinidadVotes.items[0].linked.Williamson='c0',
+    r=>r.trinidadVotes.items[0].endPage=3]) {
+    const row=structuredClone(m);
+    edit(row);
+    assert.equal(e.validVotingRecord(row),false);
+  }
+  e.roster.c6.voteFrom='2024-01-03';
+  assert.equal(e.validVotingRecord(m),false);
+});
