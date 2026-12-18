@@ -358,7 +358,7 @@ Pueblo and Salida have independently indexed agenda excerpts. Match the city, me
 
 In [Research](https://jysc-curator.github.io/MeetingWatch/research/), choose [Supporting documents](https://jysc-curator.github.io/MeetingWatch/research/?view=documents). Filter by jurisdiction and open a file or select the headline for agenda context. City links open a full PDF. Use the packet page shown if your viewer opens on the first page.
 
-The [coverage notes](docs/SUPPORTING_DOCUMENTS.md) describe automatic county discovery, selected city packet pages, the Colorado Springs gap and when a link is withheld. These documents describe proposals. Use the separate minutes and vote records to verify an outcome.
+[Salida’s directory](https://jysc-curator.github.io/MeetingWatch/research/?view=documents&area=co-city-salida) automatically matches numbered council proposals to staff reports, proposed ordinances, resolutions and selected exhibits. For example, open [First and D](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=bdadd20ba7406a12&item=9) for the property location, proposed text and legal description. [Coverage notes](docs/SUPPORTING_DOCUMENTS.md#phase-56--salida-packet-automation) explain how the archive handles amended agendas, replacement packets and ambiguous pages. These documents describe proposals. Use the separate minutes and vote records to verify an outcome.
 
 ### Salida council decisions
 
@@ -427,6 +427,8 @@ The [pre-minutes-coverage-20261217 tag](https://github.com/jysc-curator/MeetingW
 The [pre-county-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-minutes-20261217) preserves the release before El Paso County online minutes. To stop county collection, revert the county minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive. Existing public meeting links still work.
 
 The [pre-trinidad-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-trinidad-minutes-20261217) preserves the El Paso County release. To roll back the Trinidad collection and reader changes, revert the Trinidad minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive database and existing feeds.
+
+The [pre-salida-packets-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-salida-packets-20261218) preserves the site before automatic Salida packet matching. Revert the Salida packet commit on public main with `[no-paid-ai]` in the subject. Leave the database in place. The next archive build returns to the reviewed packet links and keeps votes, old URLs and watchlists.
 
 The [pre-salida-decisions-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-salida-decisions-20261218) preserves the release before Salida decisions. Revert the Salida release commit on public main with `[no-paid-ai]` in the subject. Keep the archive database. The previous preview ignores the new Salida watch key. Existing meeting, issue, Pueblo and county watches stay intact.
 

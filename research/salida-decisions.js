@@ -1,6 +1,7 @@
 'use strict';
 
 const salidaCouncil='co-city-salida';
+const salidaTopicMatches=(topic,label)=>topic.agenda_item===label || topic.agenda_item==='Consent Agenda item '+label;
 const salidaLabels={first:'First reading passed',second:'Approved on second reading',amended:'Approved with changes',resolution:'Approved'};
 const rentalMotion='moved to approve Ordinance 2026-22 approving Amendment 1 regarding the residency requirement and removing Amendment 2 regarding the active use requirement. The motion was seconded by Council Member Fontanta.';
 
@@ -66,7 +67,7 @@ function salidaResult(m,d) {
     amended?'Council kept the stronger proof of Chaffee County residency and dropped the proposed minimum number of rental nights. All six members voted on one motion.':
     d.stage==='second'?'Council approved the ordinance on second reading.':'Council approved the resolution.';
   const e=entries[0];
-  if (e && (!e.topics || (e.topics.length===1 && !e.topics[0].shared && e.topics[0].agenda_item===d.item))) e.item=d.item;
+  if (e && (!e.topics || (e.topics.length===1 && !e.topics[0].shared && salidaTopicMatches(e.topics[0],d.item)))) e.item=d.item;
   return {...d,title,summary,number,yes:d.rollCall.yes.length,no:d.rollCall.no.length};
 }
 
@@ -89,25 +90,27 @@ function salidaSteps(slug,exclude) {
       esc(resultLabel(d)).replace('–','&#8288;–&#8288;')+'</span>'+icon('arrow')+'</a>').join(' ');
 }
 
-function rentalContext(m,d) {
+function rentalContext(m,d,panel='') {
   const packet=salidaFile(m.salidaReview.files['Agenda Packet'])+'#page=';
   if (d.stage==='first') return '<h3>What was still open</h3><p>The proposal covered proof of residency and a minimum number of rental nights. This vote scheduled a hearing on both changes.</p>'+
-    link('First-reading packet pp. 33–34',packet+33,'file');
+    (panel || link('First-reading packet pp. 33–34',packet+33,'file'));
   return '<section class="rental-changes"><h3>What changed for applicants?</h3>'+
     '<p><strong>Kept · Proof of residency.</strong> Staff described a change from two of four proofs to identification, voter or vehicle registration and tax records showing a primary residence. Staff said this covered new licenses and renewals outside the Mixed-Use Downtown, Highway and Central districts.</p>'+
     '<p><strong>Removed · Annual rental minimum.</strong> The draft introduction said 10 nights. The staff memo and proposed rule said 12. Council removed the entire active-use amendment, so this vote imposed neither minimum.</p>'+
-    '<div class="source-links">'+link('Staff memo p. 49',packet+49,'file')+link('Draft introduction p. 55',packet+55,'file')+
-    link('Proposed wording p. 56',packet+56,'file')+'</div><p class="check-date">The minutes record one vote on both changes. They give no separate tally for either amendment.</p></section>';
+    (panel || '<div class="source-links">'+link('Staff memo p. 49',packet+49,'file')+link('Draft introduction p. 55',packet+55,'file')+
+    link('Proposed wording p. 56',packet+56,'file')+'</div>')+'<p class="check-date">The minutes record one vote on both changes. They give no separate tally for either amendment.</p></section>';
 }
 
 function salidaDetail(m,d) {
   const steps=salidaSteps(d.number,m), proposal=m.entries.find(e=>e.item===d.item);
+  const panel=proposal?supportingPanel(m,proposal,true):'';
   return '<div class="decision-detail"><p class="topic-label">Salida City Council</p>'+decisionInfo(m,d)+
     '<h2 id="heading">'+esc(d.title)+'</h2><p>'+esc(d.summary)+'</p>'+decisionPages(m,d)+
     (steps?'<h3>Other reading</h3>'+steps:'')+
-    (d.number==='ordinance-2026-22'?rentalContext(m,d):'')+
+    (d.number==='ordinance-2026-22'?rentalContext(m,d,panel):'')+
     namedVotes(m,d)+'<h3>Motion and roll call</h3><p>'+esc(d.motion)+'</p>'+
     '<h3>On the agenda</h3><p>'+esc(d.proposal)+'</p>'+
+    (d.number==='ordinance-2026-22'?'':panel)+
     (m.agenda!==salidaFile(m.salidaReview.files.Agenda)?'<p class="check-date">The agenda link uses the city’s current PDF for this meeting.</p>':'')+
     '<p class="check-date">City files checked '+stamp(m.salidaReview.checkedAt.slice(0,10))+' (UTC). Check the signed text and later changes for current rules.</p>'+
     '<div class="actions"><button id="watch-decision" class="primary"></button>'+

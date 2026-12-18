@@ -196,18 +196,6 @@ PACKETS = {
             (472, "Lease template · 449 Skyway Street"),
             (497, "Proposed edits · 430 Skyway Street"),
             (523, "Proposed edits · 449 Skyway Street")])}),
-    "bdadd20ba7406a12": dict(
-        city="Salida", day="2026-12-15", event=659, original=1485, agenda=1485, packet=1487,
-        digest="154d26599db98c23e049d92d7f1320380343c610e7b52472fa862e6c1c0853ec",
-        items={
-            "6": ("7baeb51611e76559", [(24, "Council action form · Co-response program"),
-                                       (25, "Memorandum of understanding")]),
-            "7": ("6564fd918d892072", [(33, "Council action form · South Ark"),
-                                       (35, "Proposed Ordinance 2026-26")]),
-            "9": ("fbdea23676d1737c", [(49, "Council action form and property map · First and D"),
-                                       (53, "Proposed Ordinance 2026-28"), (56, "Legal description of the property")]),
-            "10": ("ab9aa4d6ab77970a", [(173, "Council action form · Police training"),
-                                        (174, "Proposed Resolution 2026-37"), (176, "Senate Bill 25-310")])}),
     "e4c519a3f1499321": dict(
         city="Salida", day="2026-12-14", event=661, original=1483, agenda=1483, packet=1484,
         digest="ebea0fe27e751f2362fe8b60a7ff7fae310044035141412e0eabe6aa33b43675",
@@ -298,5 +286,3 @@ def attach(db, payload, now):
             print(f"Supporting documents withheld for {m.get('id')} ({type(exc).__name__})")
         if spec and "supporting" not in m:
             db.execute("DELETE FROM research_packets WHERE digest=?", (spec["digest"],))
-    print("Supporting documents", sum(len(g["files"]) for m in records
-                                       for g in m.get("supporting", {}).get("items", [])), "links")

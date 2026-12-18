@@ -1,12 +1,38 @@
 'use strict';
 
+function currentSalidaPacket(m,s) {
+  const id=x=>Number.isSafeInteger(x) && x>0 && x<1e9;
+  if (m.area!==salidaCouncil || m.session!=='City Council Meeting' || m.agendaUnavailable || m.cityNotice ||
+      !id(s.event) || !id(s.currentAgenda) || !id(s.packet) || s.currentAgenda===s.packet ||
+      !id(s.pages) || s.pages>750 || !id(s.agendaPages) || s.agendaPages>12 || s.agendaPages>=s.pages ||
+      m.source!=='https://salidaco.portal.civicclerk.com/event/'+s.event+'/overview/files' ||
+      !/^https:\/\/salidaco\.api\.civicclerk\.com\/v1\/Meetings\/GetMeetingFileStream\(fileId=[1-9]\d{0,8},plainText=false\)$/.test(m.agenda) ||
+      !recentCheck(s.listedAt,2) || !recentCheck(s.checkedAt,7)) return false;
+  // A replacement can appear between the packet and decision checks.
+  const files=m.salidaReview?.files;
+  return !files || (files.Agenda===s.currentAgenda && files['Agenda Packet']===s.packet);
+}
+
+function salidaDocumentGroup(m,s,g) {
+  if (!/^[1-9]\d?$/.test(g.label) || !Number.isInteger(g.agendaPage) ||
+      g.agendaPage<1 || g.agendaPage>s.agendaPages || !Number.isInteger(g.start) || !Number.isInteger(g.end) ||
+      g.start<=s.agendaPages || g.end>s.pages || g.start>g.end ||
+      (m.upcoming?m.featured?.filter(t=>salidaTopicMatches(t,g.label)).length!==1:
+        m.agendaItems.filter(t=>t.startsWith(g.label+'. ')).length!==1) ||
+      s.items.some(x=>x && x!==g && x.start<=g.end && x.end>=g.start)) return false;
+  return g.files[0]?.page===g.start && g.files.every((f,i)=>Number.isInteger(f?.page) &&
+    f.page>=g.start && f.page<=g.end && (i===0 || f.page>g.files[i-1].page));
+}
+
 // Construct only official destinations. Never interpolate an attachment URL
 // supplied by the county page or trust a topic's position after a refresh.
 function supportingGroups(m) {
   const s=m.supporting;
-  if (!s || !$('freshness').hidden || !recentCheck(s.checkedAt,2) || m.status!=='Scheduled' ||
+  if (!s || !$('freshness').hidden || m.status!=='Scheduled' ||
       m.unconfirmed || m.draft || m.archived || !m.agenda || s.agenda!==m.agenda || typeof m.source!=='string' ||
       s.record!==m.id || s.date!==m.date || s.source!==m.source || !Array.isArray(s.items)) return [];
+  const automatic=Object.hasOwn(s,'currentAgenda') || Object.hasOwn(s,'listedAt');
+  if (!(automatic?currentSalidaPacket(m,s):recentCheck(s.checkedAt,2))) return [];
   const county=m.area==='co-county-el-paso-county';
   const slug=({'co-city-pueblo':'puebloco','co-city-salida':'salidaco'})[m.area];
   const valid=n=>Number.isSafeInteger(n) && n>0 && n<1e9;
@@ -22,8 +48,11 @@ function supportingGroups(m) {
     const entries=m.entries.filter(e=>e.type==='agenda' && e.text===g.passage);
     if (entries.length!==1) continue;
     const entry=entries[0], topic=entry.topics?.[0];
+    if (automatic && (!salidaDocumentGroup(m,s,g) || (topic && !salidaTopicMatches(topic,g.label)))) continue;
     if (county) {
       if (!valid(g.item) || !topic || topic.shared || topic.key!==g.topic || entry.topics.length!==1) continue;
+    } else if (automatic && m.upcoming) {
+      if (!topic || topic.shared || topic.key!==g.topic || entry.topics.length!==1) continue;
     } else if (!entry.text.startsWith(g.label+(slug==='salidaco'?'. ':' ')) ||
         (topic && (topic.shared || entry.topics.length!==1 || topic.passage!==g.passage))) continue;
     const files=[];
@@ -36,7 +65,10 @@ function supportingGroups(m) {
         files.push({title:f.title,url:base+'(fileId='+s.packet+',plainText=false)#page='+f.page,detail:'Packet p. '+f.page});
       }
     }
-    if (files.length) groups.push({entry,files,label:g.label,topic,official:county?portal+'agendaitem/details/'+g.item:'',
+    if (files.length && (!automatic || files.length===g.files.length)) groups.push({entry,files,label:g.label,topic,
+      agenda:automatic?salidaFile(s.currentAgenda)+'#page='+g.agendaPage:'',
+      revised:automatic && m.agenda!==salidaFile(s.currentAgenda),
+      official:county?portal+'agendaitem/details/'+g.item:'',
       path:county?'?period=all&record='+m.id+'&topic='+topic.key:proposalUrl(m,g.label)});
   }
   return groups;
@@ -55,9 +87,22 @@ function supportingPanel(m,e,detail=false) {
   const label='Supporting documents ('+g.files.length+')';
   if (!detail) return '<a class="doc-shortcut" href="'+esc(g.path)+'">'+icon('file')+label+icon('arrow')+'</a>';
   return '<section class="doc-panel"><div class="bar"><b>'+label+'</b>'+
-    (g.official?link('County item '+g.label,g.official):'')+'</div>'+documentLinks(g)+
+    (g.official?link('County item '+g.label,g.official):g.agenda?link(g.revised?'Updated agenda':'Agenda item '+g.label,g.agenda):'')+'</div>'+
+    (g.agenda?'<small>These are proposal materials. Council can change the wording before voting.</small>':'')+documentLinks(g)+
     (g.official?'':'<small>These links open the full packet. If it opens at the beginning, use the page number shown.</small>')+
     '</section>';
+}
+
+function packetOutcome(m,g,decision) {
+  if (!g.agenda) return '';
+  if (decision) return '<a class="decision-path" href="'+esc(decisionUrl(m,decision))+'">'+
+    esc(resultLabel(decision))+' · View motion and votes'+icon('arrow')+'</a>';
+  const slug=g.entry.issue;
+  const guide=slug && issueIndex.get(m.area+'/'+slug)?.guide;
+  if (guide?.steps?.some(step=>step.id===m.id) && guide.topics?.some(t=>t.id==='decision'))
+    return '<a class="decision-path" href="?area='+m.area+'&amp;issue='+esc(slug)+
+      '&amp;guide=decision">What did council vote on?'+icon('arrow')+'</a>';
+  return '';
 }
 function renderDocuments(area) {
   document.title='Supporting documents · MeetingWatch Research';
@@ -73,11 +118,14 @@ function renderDocuments(area) {
     groups.map(g=>{
       const decision=proposalDecision(m,g.entry);
       const name=decision?.title || headings[m.id]?.[g.label] || g.topic?.headline || g.entry.text;
-      return '<article><div class="topic-label">Item '+esc(g.label)+' · '+(g.official?'County files':'City packet')+'</div>'+
-        '<h3><a href="'+esc(g.path)+'">'+esc(name)+icon('arrow')+'</a></h3>'+documentLinks(g)+'</article>';
+      const ref=g.agenda && g.entry.text.match(/^\d+\. ((?:Ordinance|Resolution) \d{4}-\d+)/)?.[1];
+      return '<article><div class="topic-label">Item '+esc(g.label)+' · '+(g.official?'County files':g.agenda?'Proposal materials':'City packet')+
+        (ref && !name.includes(ref)?' · '+esc(ref):'')+'</div>'+
+        '<h3><a href="'+esc(g.path)+'">'+esc(name)+icon('arrow')+'</a></h3>'+packetOutcome(m,g,decision)+
+        (g.revised?'<div class="source-links">'+link('Updated city agenda',g.agenda)+'</div>':'')+documentLinks(g)+'</article>';
     }).join('')+'</div></section>').join('');
   $('documents-view').innerHTML='<div class="hero"><div class="wrap"><div class="topic-label">Research · Selected agenda items</div>'+
-    '<h1>Supporting documents</h1><p>Open a file or jump to the cited packet page. Select a headline to see the proposal and any verified outcome.</p>'+
+    '<h1>Supporting documents</h1><p>Open the cited packet page or select a headline for the full proposal. Check the motion and votes to see what happened.</p>'+
     '<div class="doc-filters" aria-label="Filter by jurisdiction">'+['',...choices].map(id=>
       '<a href="?view=documents'+(id?'&amp;area='+encodeURIComponent(id):'')+'"'+(id===area?' aria-current="page"':'')+'>'+
       (id?esc(areas[id].city):'All places')+'</a>').join('')+'</div></div></div>'+

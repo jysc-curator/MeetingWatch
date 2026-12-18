@@ -204,7 +204,8 @@ function issueEvent({m,hits},step) {
     '<div class="tags">'+(step && !step.motion?'<span class="tag">'+esc(step.stage)+'</span>':issueBadges(m))+'</div></div>'+
     hits.map(e=>'<div class="evidence"><div class="bar"><strong>'+esc(step && e.type==='minutes'?
       step.stage+' · '+step.result:issueStage(e).join(' · '))+'</strong>'+
-      '<span class="source-links">'+issueSource(m,e)+'</span></div><p>'+esc(e.text)+'</p></div>').join('')+
+      '<span class="source-links">'+issueSource(m,e)+'</span></div><p>'+esc(e.text)+'</p>'+
+      (m.area===salidaCouncil && e.type==='agenda'?supportingPanel(m,e):'')+'</div>').join('')+
     '<button data-open="'+m.id+'">Full meeting record '+icon('arrow')+'</button></article>';
 }
 function comparePanels(left,right,revision=false) {

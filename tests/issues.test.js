@@ -742,6 +742,62 @@ test('packet links belong to a single current city passage and a numeric page',(
   assert.equal(e.supportingGroups(m).length,0);
 });
 
+function packetFixture() {
+  const {e,index,fresh}=salidaFixture(), m=index(), now=new Date().toISOString();
+  const passage=m.agendaItems[0];
+  const group={position:0,label:'8',passage,start:49,end:58,agendaPage:2,
+    files:[{page:49,title:'Action form'},{page:55,title:'Proposed ordinance'},{page:56,title:'Proposed code changes'}]};
+  const s=m.supporting={record:m.id,date:m.date,source:m.source,agenda:m.agenda,packet:1414,event:643,
+    checkedAt:now,listedAt:now,currentAgenda:1413,pages:65,agendaPages:3,items:[group]};
+  return {e,m,s,group,fresh};
+}
+
+test('Salida packet links use the current agenda, bound pages and separate vote',()=>{
+  const {e,m,group,fresh}=packetFixture();
+  const [g]=e.supportingGroups(m);
+  assert.ok(g.revised && g.agenda.endsWith('fileId=1413,plainText=false)#page=2'));
+  assert.equal(g.files.length,3);
+  assert.match(g.files[1].url,/fileId=1414,plainText=false\)#page=55$/);
+  const [decision]=e.verifiedDecisions(m);
+  assert.match(e.packetOutcome(m,g,decision),/Approved with changes 6–0/);
+  assert.match(e.salidaDetail(m,decision),/Updated agenda/);
+  group.files[1].page=59;
+  assert.equal(e.supportingGroups(m).length,0);
+  assert.equal(e.verifiedDecisions(m).length,1);
+  group.files[1].page=55;
+  fresh.hidden=false;
+  assert.equal(e.supportingGroups(m).length,0);
+});
+
+test('Salida packet links reject mismatches and ambiguous destinations',()=>{
+  for (const edit of [
+    ({s})=>s.listedAt='2020-01-01',({s})=>s.checkedAt='2020-01-01',
+    ({s})=>s.packet=1234,({s})=>s.event=644,({s})=>s.currentAgenda=999,
+    ({group})=>group.agendaPage=4,({group})=>group.files[1].page=49,({group})=>group.end=66,
+    ({m})=>m.agendaItems.push('8. Another title'),({m})=>m.draft=true,
+    ({s,group})=>s.items.push({...group,label:'9',position:1,start:55})
+  ]) {
+    const fixture=packetFixture();
+    edit(fixture);
+    assert.equal(fixture.e.supportingGroups(fixture.m).length,0,String(edit));
+  }
+});
+
+test('upcoming Salida cards need a single matching topic even with a separate item number',()=>{
+  const {e,m,group}=packetFixture();
+  const evidence=group.passage.slice(3);
+  group.topic='a'.repeat(16);
+  group.passage=m.agendaItems[0]=m.entries[0].text=evidence;
+  m.upcoming=true;
+  m.featured=m.entries[0].topics=[{key:group.topic,agenda_item:'8'}];
+  assert.equal(e.supportingGroups(m).length,1);
+  m.featured[0].shared=true;
+  assert.equal(e.supportingGroups(m).length,0);
+  m.featured[0].shared=false;
+  m.featured[0].agenda_item='9';
+  assert.equal(e.supportingGroups(m).length,0);
+});
+
 test('county links cannot migrate to a shared headline or a different state',()=>{
   const e=setup();
   e.document={getElementById:()=>({hidden:true})};
