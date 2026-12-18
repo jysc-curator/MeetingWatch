@@ -73,32 +73,27 @@ def _find_location(soup: BeautifulSoup) -> Optional[str]:
     return None
 
 
-def _find_agenda_href(soup: BeautifulSoup) -> Optional[str]:
-    # Priority order: explicit "Agenda" link, then any /file/getfile/<id> link
-    # AgendaSuite often renders as: <a aria-label="Agenda" href="/iip/elpaso/file/getfile/50721">...</a>
-    # or a table row with text "Agenda" and a PDF icon in the Download column.
-    # 1) aria/label/text contains "Agenda"
-    for a in soup.find_all("a"):
-        label = (a.get("aria-label") or "") + " " + _text(a)
-        if re.search(r"\bagenda\b", label, re.I):
-            href = a.get("href") or ""
-            if "/file/getfile/" in href:
-                return urljoin(BASE, href)
-
-    # 2) attachments table rows
-    for tr in soup.select("table tr"):
-        row_text = _text(tr)
-        if re.search(r"\bagenda\b", row_text, re.I):
-            a = tr.find("a", href=True)
-            if a and "/file/getfile/" in a["href"]:
-                return urljoin(BASE, a["href"])
-
-    # 3) any getfile link as a fallback
-    a = soup.find("a", href=re.compile(r"/file/getfile/"))
-    if a:
-        return urljoin(BASE, a.get("href") or "")
-
+def _public_file(a) -> Optional[str]:
+    url = urljoin(BASE, a.get("href") or "")
+    labels = " ".join([a.get("aria-label", ""), a.get("title", ""), _text(a.find_parent("tr") or a)])
+    if (re.fullmatch(re.escape(BASE) + r"/file/getfile/[1-9]\d{0,8}", url)
+            and not re.search(r"\b(private|minutes|confidential)\b", labels, re.I)):
+        return url
     return None
+
+
+def _find_agenda_href(soup: BeautifulSoup) -> Optional[str]:
+    # A meeting can have a Private minutes download and no public agenda.
+    links = set()
+    for a in soup.select("a[href]"):
+        label = (a.get("aria-label") or _text(a)).strip().lower()
+        row = a.find_parent("tr")
+        first = row.find("td") if row else None
+        if label == "agenda" or (first and re.fullmatch(
+                r"agenda|informal meeting agenda(?: \(jail\))?", _text(first), re.I)):
+            if url := _public_file(a):
+                links.add(url)
+    return links.pop() if len(links) == 1 else None
 
 
 def _extract_supporting_documents(soup: BeautifulSoup, agenda_href: Optional[str]) -> List[Dict[str, str]]:
@@ -110,11 +105,8 @@ def _extract_supporting_documents(soup: BeautifulSoup, agenda_href: Optional[str
         a = tr.find("a", href=True)
         if not a:
             continue
-        href = a.get("href") or ""
-        if "/file/getfile/" not in href:
-            continue
-        abs_url = urljoin(BASE, href)
-        if abs_url == agenda_abs:
+        abs_url = _public_file(a)
+        if not abs_url or abs_url == agenda_abs:
             continue
 
         row_text = _text(tr)

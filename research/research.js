@@ -18,7 +18,7 @@ function link(name, url, symbol='external') {
 }
 function sources(m) {
   return '<div class="source-links">'+link('Agenda',m.agenda,'file')+
-    link(m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
+    link(m.countySession?'County minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
     (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+'</div>';
 }
@@ -76,12 +76,13 @@ function legacyCity(city) {
 }
 function title(m) {
   return areaName(m.area)+(areas[m.area].kind==='county'?' Commissioners':' City Council')+
+    (m.countySession && m.countySession!=='Board'?' · '+m.countySession:'')+
     (/work session/i.test(m.session)?' · Work session':/special/i.test(m.session)?' · Special meeting':'');
 }
 function when(m) {
   const zone=areas[m.area].zone;
   const suffix=zone==='America/Denver'?'MT':zone==='America/Chicago'?'CT':'local';
-  return stamp(m.date)+((m.upcoming || m.archived) && m.time?' · '+m.time+' '+suffix:'');
+  return stamp(m.date)+((m.upcoming || m.archived || m.countySession) && m.time?' · '+m.time+' '+suffix:'');
 }
 function discoveryText(text,t) {
   const value=t?plain([text,t.agenda_item,t.headline,t.action,t.why_it_matters].join(' ')):plain(text);
@@ -227,8 +228,18 @@ function badges(m) {
   if (!m.entries.length && m.status!=='Canceled') tags+='<span class="tag muted">'+(m.agenda||m.minutes?'Links only':'Schedule only')+'</span>';
   return '<div class="tags">'+tags+'</div>';
 }
+function countyResult(m,item) {
+  if (item.type!=='minutes' || !m.countyVotes?.[item.index]) return '';
+  const status=item.text.match(/MOTION (?:CARRIED TO DENY|CARRIED|DENIED)$/);
+  return status?' · M'+status[0].slice(1).toLowerCase():'';
+}
+function countyVoteLink(m,item) {
+  const id=m.countyVotes?.[item.index];
+  if (item.type!=='minutes' || !Number.isSafeInteger(id) || id<1) return '';
+  return '<span class="page-link">'+link('Voting details','https://www.agendasuite.org/iip/elpaso/voting/details/'+id)+'</span>';
+}
 function story(m,item, tokens, length) {
-  return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item):'Agenda')+
+  return '<p class="story '+item.type+'"><strong>'+(item.type==='minutes'?'Minutes'+(item.page?' · p. '+item.page:'')+voteLabel(m,item)+countyResult(m,item):'Agenda')+
     '</strong>'+excerpt(item.text,tokens,length)+'</p>';
 }
 function contextLink(m,entry,detail=false) {
@@ -489,7 +500,7 @@ function showRecord(m,tokens) {
   const entries=active.concat(displayed.filter(e=>!active.includes(e)));
   let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+timing(m)+badges(m)+sources(m);
   html+=decisionPath(m);
-  if (m.agenda && m.source && !m.unconfirmed) html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
+  if (m.agenda && m.source && !m.unconfirmed && m.minutes!==m.source+'#minutes') html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
   if (m.upcoming && stageNote(m)) html+='<p class="note">'+esc(stageNote(m))+'</p>';
   else if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
   if (m.archived) html+='<p>Selected evidence comes from an archived MyTown agenda.</p>';
@@ -504,6 +515,11 @@ function showRecord(m,tokens) {
   else if (verifiedDecisions(m).length) html+='<p class="note">Only exact matches show a result. An item without a verified outcome may still have been decided.</p>';
   else if (!awaitingMinutes(m)) html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
   if (m.minutes && !m.motions.length) html+='<p>Minutes are linked. No motion excerpts are available for this record.</p>';
+  if (m.countySession && m.minutes) {
+    html+='<p class="note">Open County minutes and choose <strong>Show minutes</strong> if the agenda appears. '+
+      'These are the county’s item results. MeetingWatch hasn’t verified approval of the written minutes. '+
+      'Last checked '+esc(stamp(m.countyChecked))+'.</p>';
+  }
   if (!m.upcoming && m.area==='co-county-el-paso-county' && !m.minutes && m.status==='Scheduled') {
     html+='<p class="note">Looking for minutes? Open '+countyMinutesSearch()+
       ', check Minutes and search for “Commissioners” around '+esc(stamp(m.date))+
@@ -516,14 +532,14 @@ function showRecord(m,tokens) {
     const ref=e.text.match(/\b(?:ordinance|resolution)\s+(?:no\.?\s*)?\d{4}-\d{1,5}\b/i) ||
       (m.area==='co-city-manitou-springs' && e.text.match(/\bOrdinance No\. \d{4}\b/i));
     const t=e.topic;
-    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes · motion'+voteLabel(m,e):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
+    html+='<div class="excerpt '+e.type+'"><div class="bar"><strong>'+(vote?'Minutes'+(countyResult(m,e)||' · motion'+voteLabel(m,e)):'Agenda · proposal'+(t?.agenda_item?' · '+esc(t.agenda_item):''))+'</strong>'+
       (e.item?(e===selected?'<b>Item '+esc(e.item)+'</b>':
         '<a class="item-link" href="'+esc(proposalUrl(m,e.item))+'">Item '+esc(e.item)+icon('arrow')+'</a>'):'')+
       (ref?'<button data-trace="'+esc(ref[0])+'">Trace '+esc(ref[0])+' '+icon('arrow')+'</button>':'')+'</div>'+
       (t?'<h4>'+marked(t.headline,tokens)+'</h4>'+topicSummary(t,tokens,true)+
         (t.shared?'<p class="note">Several topics cite this same passage. Check the full agenda for the details of this item.</p>':'')+
         '<div class="topic-label">Agenda excerpt</div>':'')+
-      marked(e.text,tokens)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
+      marked(e.text,tokens)+countyVoteLink(m,e)+(vote && e.page && m.minutes?'<span class="page-link">'+link('PDF p. '+e.page,m.minutes+'#page='+e.page)+'</span>':'')+
       (t?.page && m.agenda?'<span class="page-link">'+link('Agenda p. '+t.page,m.agenda.split('#')[0]+'#page='+t.page)+'</span>':'')+
       '<div>'+contextLink(m,e,true)+'</div>'+supportingPanel(m,e,true);
     if (t && !e.issue) html+='<form class="mentions" data-area="'+esc(m.area)+'">'+

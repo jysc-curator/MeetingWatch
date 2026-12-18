@@ -148,6 +148,9 @@ jobs:
       - name: Check Alamosa signed public minutes
         run: python -m scripts.alamosa_minutes
 
+      - name: Check El Paso County public meeting results
+        run: python -m scripts.county_minutes
+
       - name: Upload data artifact
         uses: actions/upload-artifact@v7
         with:
