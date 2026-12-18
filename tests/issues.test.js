@@ -789,3 +789,30 @@ test('Manitou names require a matching record, full roster, exact motion, page a
   e.roster.c5.voteThrough='2026-11-01';
   assert.equal(e.validVotingRecord(m),false);
 });
+
+test('Chaffee checks the exact result, eligible commissioner districts, motion pages and nonvoter',()=>{
+  const e=setup(),area='co-county-chaffee-county';
+  e.roster=Object.fromEntries(['Lucrezi','Armstrong','Wood'].map((name,i)=>
+    ['c'+i,{area,name,district:i+1,voteFrom:'2026-01-01',voteThrough:'2027-01-11'}]));
+  vm.runInContext('people=roster',e);
+  const source='https://chaffeecoco.portal.civicclerk.com/event/21/overview/files';
+  const minutes='https://chaffeecoco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=89,plainText=false)';
+  const quote='The motion carried unanimously with Commissioners Armstrong and Lucrezi voting FOR the motion. Commissioner Wood did not vote because he was ineligible.';
+  const id='abcdef1234567890',date='2026-06-16';
+  const m={id,area,date,source,minutes,status:'Scheduled',session:'Board of County Commissioners',
+    motions:[[4,quote]],votes:{c0:[[0,'Yes']],c1:[[0,'Yes']]},
+    chaffeeRollCalls:{record:id,day:date,source,minutes,checked:'2026-06-20',
+      items:[{index:0,page:4,endPage:5,quote,choices:'YYX',outcome:'nonvoter'}]}};
+  assert.ok(e.validVotingRecord(m));
+  for (const edit of [r=>r.votes.c2=[[0,'No']],r=>r.draft=true,r=>r.unconfirmed=true,
+    r=>r.minutesDraft=true,r=>r.id='changed',r=>r.motions[0][0]=3,r=>r.motions[0][1]='Changed',
+    r=>r.minutes+='#other',r=>r.source+='1',r=>delete r.chaffeeRollCalls,
+    r=>r.chaffeeRollCalls.items[0].choices='YXY',r=>r.chaffeeRollCalls.items[0].outcome='carried',
+    r=>r.chaffeeRollCalls.items[0].endPage=7,r=>r.chaffeeRollCalls.checked=date]) {
+    const row=structuredClone(m);
+    edit(row);
+    assert.equal(e.validVotingRecord(row),false);
+  }
+  e.roster.c0.voteThrough='2026-06-15';
+  assert.equal(e.validVotingRecord(m),false);
+});

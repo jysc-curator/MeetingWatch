@@ -1,9 +1,7 @@
 """Named dissents from Manitou Springs City Council minutes. Never reconstruct a majority."""
 from collections import Counter
-from datetime import date, timedelta
-import json
+from datetime import date
 import re
-from time import monotonic
 
 from scripts import regions
 
@@ -132,11 +130,7 @@ def eligible(m, today):
             or not START <= m["date"] <= THROUGH or m["date"] >= today.isoformat()
             or any(m.get(k) for k in ("draft", "minutesDraft", "unconfirmed"))):
         return False
-    event = re.fullmatch(r"https://manitouspringsco\.portal\.civicclerk\.com/event/([1-9]\d*)/overview/files",
-                         m.get("source") or "")
-    doc = re.search(r"fileId=([1-9]\d*)", m["minutes"])
-    return (event and regions.identity(f"{AREA}:civic:{event[1]}") == m["id"]
-            and doc and m["minutes"] == regions.document_url(regions.MANITOU, doc[1]))
+    return regions.verified_event(regions.MANITOU, m)
 
 
 def publish(m, results, checked):
@@ -161,36 +155,8 @@ def publish(m, results, checked):
 
 def attach(db, payload, today, *, checks=None, read=regions.fetch_minutes, budget=28):
     payload["people"].update(profiles())
-    db.execute("""CREATE TABLE IF NOT EXISTS manitou_dissents(
-                  record TEXT PRIMARY KEY, binding TEXT, checked TEXT, results TEXT)""")
+    for m, results, checked in regions.review_minutes(
+            db, regions.MANITOU, payload, today, eligible, review, checks, read, budget):
+        publish(m, results, checked)
     records = [m for m in payload["meetings"] if m["area"] == AREA]
-    counts = Counter(m.get("minutes") for m in records)
-    deadline = monotonic() + 95
-    for m in sorted(records, key=lambda row: row["date"], reverse=True):
-        if not eligible(m, today) or counts[m["minutes"]] != 1:
-            continue
-        state = (checks or {}).get(m["id"], {})
-        if state.get("minutes") in ("unreadable", "mismatch"):
-            db.execute("DELETE FROM manitou_dissents WHERE record=?", (m["id"],))
-            continue
-        binding = json.dumps([1, m["date"], m["session"], m["time"], m["source"], m["minutes"]])
-        row = db.execute("SELECT checked, results FROM manitou_dissents WHERE record=? AND binding=?",
-                         (m["id"], binding)).fetchone()
-        # Recheck recent files weekly. Keep the dated result after the calendar window closes.
-        end = min(today, date.fromisoformat(m["date"]) + timedelta(days=regions.LOOKBACK_DAYS))
-        if row and end - timedelta(days=6) <= date.fromisoformat(row[0]) <= today:
-            publish(m, json.loads(row[1]), row[0])
-            continue
-        if budget <= 0 or monotonic() >= deadline:
-            continue
-        budget -= 1
-        text, error = read(m["minutes"])
-        if error or not text:
-            db.execute("DELETE FROM manitou_dissents WHERE record=?", (m["id"],))
-            state["minutes"] = "incomplete"
-            continue
-        results = review(m, text)
-        db.execute("INSERT OR REPLACE INTO manitou_dissents VALUES(?,?,?,?)",
-                   (m["id"], binding, today.isoformat(), json.dumps(results)))
-        publish(m, results, today.isoformat())
     print("Manitou Springs named dissents", sum(len(v) for m in records for v in m.get("votes", {}).values()))

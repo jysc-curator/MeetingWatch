@@ -120,6 +120,7 @@ def check(browser, width):
     check_schedule(page, payload)
     check_commissioners(page, payload)
     check_manitou(page, payload)
+    check_chaffee(page, payload)
     check_documents(page, payload)
     check_issues(page, payload)
     check_explanation(page, payload)
@@ -272,6 +273,36 @@ def check_manitou(page, payload):
     assert "No named dissents indexed" in page.inner_text("#profile")
     assert page.locator("#profile a[href*='3474']").get_attribute("href").endswith("#page=3")
     assert "Jan 4, 2028" in page.inner_text("#profile")
+    payload.update(before)
+
+
+def check_chaffee(page, payload):
+    from scripts import chaffee as ch, regions
+
+    before = payload.copy()
+    m = dict(payload["meetings"][0], area=ch.AREA, city="Chaffee County", date="2026-12-08",
+             session="Board of County Commissioners", motions=[],
+             source="https://chaffeecoco.portal.civicclerk.com/event/17/overview/files",
+             minutes=regions.document_url(regions.CHAFFEE, 22))
+    quote = ("Commissioners Wood and Armstrong voted FOR the motion. Commissioner Lucrezi voted AGAINST "
+             "the motion. The motion did not pass because any decision is required to be unanimous.")
+    ch.publish(m, [dict(quote=quote, page=2, endPage=2, choices="NYY", outcome="failed")], "2026-12-14")
+    payload.update(areas={ch.AREA: dict(city=m["city"], kind="county", state="CO", zone="America/Denver")},
+                   meetings=[m], people=ch.profiles(), upcoming=[])
+    page.goto(SITE)
+    page.click("#officials")
+    page.wait_for_selector(".person")
+    assert page.locator("#content .person").count() == 3
+    page.click('button[data-member$="-gina-lucrezi"]')
+    assert "District 1" in page.inner_text("#profile")
+    page.click('#profile [data-choice="No"]')
+    assert "unanimity required" in page.inner_text("#results").lower()
+    page.click("#results [data-open]")
+    assert "David Armstrong, P. T. Wood" in page.inner_text(".chaffee-call")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('.chaffee-call a[href*="pt-wood"]')
+    page.wait_for_selector("#profile .handoff")
+    assert "reelection" in page.inner_text("#profile")
     payload.update(before)
 
 

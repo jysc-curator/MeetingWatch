@@ -4,7 +4,9 @@ IDs include the state and authority type. Time zones belong to jurisdictions,
 since a single state can span multiple time zones.
 """
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from collections import Counter
+from time import monotonic
 import hashlib
 import json
 import re
@@ -116,6 +118,52 @@ def event_record(area, event):
 def document_url(area, key, text=False):
     return (f"https://{area.portal}.api.civicclerk.com/v1/Meetings/"
             f"GetMeetingFileStream(fileId={key},plainText={str(text).lower()})")
+
+
+def verified_event(area, m):
+    """Require both the archived event identity and the county or city PDF endpoint."""
+    event = re.fullmatch(rf"https://{re.escape(area.portal)}\.portal\.civicclerk\.com/event/([1-9]\d*)/overview/files",
+                         m.get("source") or "")
+    doc = re.search(r"fileId=([1-9]\d*)", m["minutes"])
+    return (event and identity(f"{area.key}:civic:{event[1]}") == m["id"]
+            and doc and m["minutes"] == document_url(area, doc[1]))
+
+
+def review_minutes(db, area, payload, today, eligible, review, checks, read, budget):
+    """Reuse dated findings for unchanged CivicClerk documents, with a per-area work limit."""
+    table = {MANITOU: "manitou_dissents", CHAFFEE: "chaffee_votes"}[area]
+    db.execute(f"""CREATE TABLE IF NOT EXISTS {table}(
+                  record TEXT PRIMARY KEY, binding TEXT, checked TEXT, results TEXT)""")
+    records = [m for m in payload["meetings"] if m["area"] == area.key]
+    counts = Counter(m.get("minutes") for m in records)
+    deadline = monotonic() + 95
+    for m in sorted(records, key=lambda row: row["date"], reverse=True):
+        if not eligible(m, today) or counts[m["minutes"]] != 1:
+            continue
+        state = (checks or {}).get(m["id"], {})
+        if state.get("minutes") in ("unreadable", "mismatch"):
+            db.execute(f"DELETE FROM {table} WHERE record=?", (m["id"],))
+            continue
+        binding = json.dumps([1, m["date"], m["session"], m["time"], m["source"], m["minutes"]])
+        row = db.execute(f"SELECT checked, results FROM {table} WHERE record=? AND binding=?",
+                         (m["id"], binding)).fetchone()
+        # Recheck recent files weekly. Keep the dated result after the calendar window closes.
+        end = min(today, date.fromisoformat(m["date"]) + timedelta(days=LOOKBACK_DAYS))
+        if row and end - timedelta(days=6) <= date.fromisoformat(row[0]) <= today:
+            yield m, json.loads(row[1]), row[0]
+            continue
+        if budget <= 0 or monotonic() >= deadline:
+            continue
+        budget -= 1
+        text, error = read(m["minutes"])
+        if error or not text:
+            db.execute(f"DELETE FROM {table} WHERE record=?", (m["id"],))
+            state["minutes"] = "incomplete"
+            continue
+        results = review(m, text)
+        db.execute(f"INSERT OR REPLACE INTO {table} VALUES(?,?,?,?)",
+                   (m["id"], binding, today.isoformat(), json.dumps(results)))
+        yield m, results, today.isoformat()
 
 
 def read_file(area, url, cache):

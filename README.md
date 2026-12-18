@@ -196,6 +196,10 @@ The regular archive run reuses dated checks and reads up to 32 public voting pag
 
 In [Research](https://jysc-curator.github.io/MeetingWatch/research/), open **Officials** and choose a member of the Manitou Springs City Council. Try [Julie Wolfe](https://jysc-curator.github.io/MeetingWatch/research/?member=co-city-manitou-springs-julie-wolfe#profile). Open the May 5 meeting, follow the page 8 citation and select Judith Chandler to see her profile. The city often gives a tally without naming the majority. Research shows **named dissents only**. Each profile also offers a search for mentions, including making or seconding a motion. [Roster, terms and evidence](docs/MANITOU.md).
 
+### Chaffee County commissioner profiles
+
+Open [Gina Lucrezi’s No votes](https://jysc-curator.github.io/MeetingWatch/research/?member=co-county-chaffee-county-gina-lucrezi&choice=No#profile) and look at the February 3 setback motion. The county says it failed even with two votes in favor because that decision required unanimity. Select **View record** to check the motion and page citation, then follow another commissioner’s name. [P. T. Wood’s profile](https://jysc-curator.github.io/MeetingWatch/research/?member=co-county-chaffee-county-pt-wood#profile) links separately to a library board appointment on which he did not vote. [County sources and attribution rules](docs/CHAFFEE.md).
+
 ## Automated coverage checks
 
 Open **Collection checks** in [Research coverage](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage) to inspect the affected meetings and public sources. After each successful site run, the existing [archive workflow](https://github.com/jysc-curator/MeetingWatch/actions/workflows/archive.yml) adds a summary and groups new findings by jurisdiction and type. The first report establishes the baseline. Unchanged findings stay visible without another monitor warning. A new age band triggers a fresh warning. These are GitHub Actions annotations. No email, new job, external request or AI call is added.
@@ -380,7 +384,7 @@ Use **Save search** to follow a topic, jurisdiction or official. Existing matche
 
 Searches, alert history and preferences live in this browser's site storage. Clearing it removes them. The browser checks the public archive when you visit and every 15 minutes while open, subject to browser throttling. Desktop alerts require an explicit opt-in on a supported browser. There is no email delivery, cross-device sync or background service. Queries appear in URLs and can be part of browsing history or hosting logs. No personal search terms are needed to fetch the shared index.
 
-**Officials** covers [El Paso County commissioners](docs/COMMISSIONERS.md), selected council roll calls in Pueblo and Salida, and [Manitou Springs council members](docs/MANITOU.md). Choose a member to see the seat, term information and sources. Use Yes and No filters where both choices are indexed. Manitou Springs lists named dissents only. Check the motion, amendments and surrounding minutes before describing a position or final outcome.
+**Officials** covers commissioners in [El Paso County](docs/COMMISSIONERS.md) and [Chaffee County](docs/CHAFFEE.md), selected council roll calls in Pueblo and Salida, and [Manitou Springs council members](docs/MANITOU.md). Choose a member to see the seat, term information and sources. Use Yes and No filters where both choices are indexed. Manitou Springs lists named dissents only. Check the motion, amendments and surrounding minutes before describing a position or final outcome.
 
 The [roster evidence and review dates](docs/COUNCIL_TERMS.md) explain the 2027 transition. MeetingWatch keeps 2026 votes under the original rules. For meetings in 2027, the archive checks full names in the same minutes before assigning a named vote. Current checks extend through October 31 for Salida and December 31 for Pueblo. After each cutoff the system holds new names pending verification. Draft minutes, absences, unrecognized names and inconsistent counts can prevent attribution. Motion excerpts remain searchable independently.
 
@@ -401,6 +405,8 @@ The [pre-minutes-coverage-20261217 tag](https://github.com/jysc-curator/MeetingW
 The [pre-county-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-minutes-20261217) preserves the release before El Paso County online minutes. To stop county collection, revert the county minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive. Existing public meeting links still work.
 
 The [pre-trinidad-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-trinidad-minutes-20261217) preserves the El Paso County release. To roll back the Trinidad collection and reader changes, revert the Trinidad minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive database and existing feeds.
+
+The [pre-chaffee-officials-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-chaffee-officials-20261218) preserves the release before Chaffee County profiles. Revert the profile commit on public main with `[no-paid-ai]` in the subject. Let the normal archive run refresh the index and the next site run update the bundled copy. Keep the database and readers’ saved searches.
 
 The [pre-manitou-officials-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-manitou-officials-20261217) preserves the release before Manitou Springs profiles. Revert the profile commit on public main with `[no-paid-ai]` in the subject. Allow the regular archive run to regenerate Research and the next site run to copy the backup. Keep the archive database, including the optional Manitou cache, and readers’ watchlists.
 

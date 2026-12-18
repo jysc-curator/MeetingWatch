@@ -15,7 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
-from scripts import (alamosa_minutes, county_minutes, county_votes, manitou, pueblo_decisions, regions, rollcalls,
+from scripts import (alamosa_minutes, chaffee, county_minutes, county_votes, manitou, pueblo_decisions, regions, rollcalls,
                      supporting_documents, trinidad_minutes)
 
 SCHEMA = """
@@ -421,14 +421,15 @@ def main():
                 print(f"::warning::County roll calls unavailable ({type(exc).__name__})")
             finally:
                 db.execute("RELEASE county_votes")
-            try:
-                manitou.attach(db, result, today, checks=checks["regional"])
-            except Exception as exc:
-                for m in result["meetings"]:
-                    if m["area"] == manitou.AREA:
-                        m.pop("votes", None)
-                        m.pop("manitouDissents", None)
-                print(f"::warning::Manitou Springs dissents unavailable ({type(exc).__name__})")
+            for collector, field in ((manitou, "manitouDissents"), (chaffee, "chaffeeRollCalls")):
+                try:
+                    collector.attach(db, result, today, checks=checks["regional"])
+                except Exception as exc:
+                    for m in result["meetings"]:
+                        if m["area"] == collector.AREA:
+                            m.pop("votes", None)
+                            m.pop(field, None)
+                    print(f"::warning::{collector.AREA} votes unavailable ({type(exc).__name__})")
         if args.regions and args.active:
             # A reporting problem must never prevent publication of the archive.
             try:
