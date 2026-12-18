@@ -66,7 +66,37 @@ def test_denied_motion_with_three_for_keeps_official_outcome_and_votes(db):
     assert result["motions"][0][1].endswith("MOTION DENIED")
     assert [result["votes"][key][0][1] for key in cv.profiles()] == ["No", "Yes", "No", "Yes", "Yes"]
     assert result["countyRollCalls"]["201"]["checked"] == TODAY.isoformat()
+    assert "countyDecisions" not in result
     assert run(db, meeting(), read=lambda u: pytest.fail())["votes"] == result["votes"]
+
+
+@pytest.mark.parametrize("status,choices,accepted", [
+    ("MOTION CARRIED TO DENY", "YNYYN", True), ("MOTION CARRIED", "YYYAS", True),
+    ("MOTION DENIED", "NNNYY", True), ("MOTION CARRIED", "YNNNY", False),
+    ("MOTION CARRIED TO DENY", "YYNAA", False), ("MOTION DENIED", "YYNNA", False),
+    ("MOTION CARRIED", "YYNNY", True)])
+def test_decisions_use_reported_action_and_full_ballot(db, status, choices, accepted):
+    evidence = [[101, "1/2026", [choices.count(c) for c in "YNS"]]]
+    m = meeting(motions=[[None, "7. Appoint a trustee. " + status]], _countyEvidence=evidence,
+                countyNumbers={"201": "26-235"})
+    result = run(db, m, read=lambda _: page(choices))
+    assert ("countyDecisions" in result) == accepted
+    if accepted:
+        d = result["countyDecisions"]
+        assert d["record"] == m["id"] and d["source"] == m["source"] and d["agenda"] == m["agenda"]
+        assert d["items"] == [dict(vote=201, item="7", itemId=101, reference="1/2026", code="26-235",
+                                   subject="Appoint a trustee.", status=status, choices=choices)]
+
+
+def test_decisions_hold_changed_or_unavailable_votes_without_network_work(db):
+    def current(**fields):
+        return meeting(motions=[[None, "5.d. Appoint a trustee. MOTION CARRIED"]], **fields)
+
+    assert "countyDecisions" in run(db, current())
+    assert "countyDecisions" in run(db, current(), budget=0)
+    assert "countyDecisions" not in run(db, current(_countyEvidence=[[102, "1/2026", [3, 2, 0]]]), budget=0)
+    assert "countyDecisions" not in run(db, current(), read=lambda _: page("NYNYY", "Different subject."))
+    assert "countyDecisions" not in run(db, current(), current(id="another"))
 
 
 @pytest.mark.parametrize("choices", ["YYAYS", "YYRYS"])

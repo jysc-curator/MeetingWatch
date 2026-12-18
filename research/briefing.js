@@ -18,6 +18,15 @@ function briefSource(label,url,page) {
 function briefDecision(m,d) {
   const ballot=decisionBallot(m,d);
   const dissent=ballot?.no.map(id=>people[id].name);
+  if (m.area===commissionerArea) {
+    const names=group=>group.map(id=>people[id].name).join(', ');
+    return {id:m.id+':decision:'+d.number,m,group:'decisions',label:resultLabel(d),headline:d.title,
+      body:(d.request?d.request+' ':'')+d.summary+' The county reports this online. Approval of written minutes remains unverified.',
+      measure:measureLabel(d)+(d.file?' · '+d.file:''),
+      vote:[['Yes',ballot.yes],['No',ballot.no],['Abstained',ballot.abstained],['Recused',ballot.recused],
+        ['Absent',ballot.absent]].filter(([,ids])=>ids.length).map(([label,ids])=>label+' — '+names(ids)).join(' · '),
+      path:decisionUrl(m,d),sources:countySources(m,d).map(([label,url])=>briefSource(label,url))};
+  }
   const sources=d.minutesPages.map(page=>briefSource('Minutes',m.minutes,page));
   return {id:m.id+':decision:'+d.number,m,group:'decisions',label:'Approved '+d.yes+'–'+d.no,
     headline:d.title,body:briefShort(d.summary,240),measure:d.measure+' '+d.number+' · Item '+d.item,
@@ -107,7 +116,7 @@ function briefingData() {
     if (w.version>indexedAt) { waiting.add(w); continue; }
     const pending=new Set(w.pending);
     if (w.scope.mode==='decisions') {
-      if (w.scope.decisionDate && meetings.some(m=>m.area==='co-city-pueblo' &&
+      if (decisionArea(w.scope)===puebloCouncil && w.scope.decisionDate && meetings.some(m=>m.area==='co-city-pueblo' &&
           m.date===w.scope.decisionDate && m.decisionStatus==='pending')) pendingDates.add(w.scope.decisionDate);
       if (w.scope.record && !verifiedDecisions(meetings.find(m=>m.id===w.scope.record))
         .some(d=>String(d.number)===w.scope.decision)) waiting.add(w);

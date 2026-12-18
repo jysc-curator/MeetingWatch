@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal,URL});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','documents','briefing','coverage','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','decisions','documents','briefing','coverage','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -777,6 +777,90 @@ test('coverage separates calendar-only records, votes, motions and held links fr
   assert.equal(r.decisions,0);
   assert.equal(r.documents,0);
   assert.equal(e.coverageTable([r],true).match(/>Held</g).length,2);
+});
+
+function countyOutcomeFixture() {
+  const e=setup(),area='co-county-el-paso-county',id='a'.repeat(16),date='2026-07-23',checked='2026-12-18';
+  const source='https://www.agendasuite.org/iip/elpaso/meeting/details/2706';
+  const agenda='https://www.agendasuite.org/iip/elpaso/file/getfile/54524';
+  const subject='Test rezoning (Parcel No. 6115011001) (P-26-001)',choices='YNYYN',time='9:00 AM';
+  const item={vote:8518,item:'7',itemId:9350,reference:'439/2026',status:'MOTION CARRIED TO DENY',choices,subject};
+  const row={area,id,date,status:'Scheduled',source,agenda,session:'Board of County Commissioners',time,
+    minutes:source+'#minutes',countySession:'Land use',countyChecked:checked,agendaItems:['7. '+subject],
+    motions:[[null,'7. '+subject+' '+item.status]],countyVotes:[8518],
+    countyRollCalls:{8518:{index:0,checked,tally:[3,2,0],choices}},
+    countyDecisions:{record:id,date,session:'Land use',time,agenda,source,checked,items:[item]},
+    votes:Object.fromEntries([...choices].map((value,i)=>['c'+i,[[0,value==='Y'?'Yes':'No']]]))};
+  const fresh={hidden:true};
+  e.document={getElementById:()=>fresh};
+  e.roster=Object.fromEntries(Array.from({length:5},(_,i)=>
+    ['c'+i,{name:'Example '+i,area,district:i+1,voteThrough:'2027-01-11'}]));
+  vm.runInContext('people=roster; areas={"co-county-el-paso-county":{city:"El Paso County",kind:"county"}}; indexedAt=Date.now()',e);
+  const index=()=>{
+    e.indexed=e.makeIndex(structuredClone(row),false);
+    vm.runInContext('meetings=[indexed]',e);
+    return e.indexed;
+  };
+  return {e,row,item,index,area,fresh};
+}
+
+test('county results join only matching public records, votes and proposals',()=>{
+  const {e,row,index,fresh}=countyOutcomeFixture(),m=index();
+  const [d]=e.verifiedDecisions(m);
+  assert.equal(e.proposalDecision(m,m.entries[0]),d);
+  assert.equal(vm.runInContext('resultLabel',e)(d),'Request denied 3–2');
+  assert.equal(d.file,'P-26-001');
+  assert.equal(d.parcel,'6115011001');
+  assert.equal(e.decisionVote(m,d,'c0'),'Yes');
+  assert.equal(e.decisionVote(m,d,'c1'),'No');
+  const brief=e.briefDecision(m,d);
+  assert.match(brief.label,/Request denied/);
+  assert.match(brief.body,/supported denial/);
+  assert.equal(brief.sources.length,3);
+  assert.match(brief.sources[0].url,/agendaitem\/details\/9350$/);
+  assert.match(brief.sources[2].url,/voting\/details\/8518$/);
+  for (const change of [r=>r.id+='x',r=>r.time='8:00 AM',r=>r.countySession='Board',r=>r.unconfirmed=true,
+    r=>r.draft=true,r=>r.minutesDraft=true,r=>r.archived=true,r=>r.status='Canceled',r=>r.agenda+='0',
+    r=>r.motions[0][1]+=' changed',r=>r.countyVotes[0]=999,r=>delete r.votes,r=>r.countyRollCalls[8518].tally=[2,3,0],
+    r=>r.countyDecisions.items[0].choices='YYNYN',r=>r.countyDecisions.items[0].status='MOTION CARRIED',
+    r=>r.countyDecisions.items[0].itemId='../bad',r=>r.countyDecisions.items.push({...r.countyDecisions.items[0]})]) {
+    const copy=structuredClone(row);
+    change(copy);
+    assert.equal(e.verifiedDecisions(e.makeIndex(copy,false)).length,0);
+  }
+  assert.equal(e.verifiedDecisions(e.makeIndex(row,true)).length,0);
+  row.agendaItems.push(row.agendaItems[0]);
+  const repeated=index();
+  assert.equal(e.proposalDecision(repeated,repeated.entries[0]),undefined);
+  fresh.hidden=false;
+  assert.equal(e.verifiedDecisions(m).length,0);
+  fresh.hidden=true;
+  vm.runInContext('indexedAt-=3*86400000',e);
+  assert.equal(e.verifiedDecisions(m).length,0);
+});
+
+test('county decision watches isolate Pueblo, hold conflicts and report a change of action at the same tally',()=>{
+  const {e,row,item,index,area}=countyOutcomeFixture();
+  index();
+  const make=filters=>({scope:e.decisionScope({q:'',member:'',choice:'',split:true,decisionDate:'',...filters}),seen:{},pending:[]});
+  const city=make({}),county=make({area});
+  assert.equal(e.decisionRows(city).size,0);
+  assert.equal(e.decisionRows(county).size,1);
+  assert.equal(e.compareWatch(county,true),0);
+  const replace=status=>{
+    row.motions[0][1]='7. '+item.subject+' '+status;
+    item.status=status;
+    index();
+  };
+  replace('MOTION DENIED');
+  assert.equal(e.decisionRows(county).size,0);
+  assert.equal(e.compareWatch(county,false),0);
+  assert.equal(Object.keys(county.seen).length,1);
+  replace('MOTION CARRIED');
+  assert.equal(e.compareWatch(county,false),1);
+  assert.equal(e.compareWatch(county,false),0);
+  assert.match(e.decisionNotices(county,0),/Motion passed 3–2/);
+  assert.equal(e.decisionRows(city).size,0);
 });
 
 test('county names need the five districts, matching link, vote groups, count and eligible date',()=>{

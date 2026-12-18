@@ -56,6 +56,15 @@ def test_uses_county_wording_even_if_counts_would_suggest_otherwise(status):
     assert "votes" not in result and "decisionReview" not in result
 
 
+def test_optional_county_decision_number_uses_matching_minutes_only():
+    with_number = HTML.replace("</span></div><div>", "</span> Decision number 26-235</div><div>")
+    result = inspect(with_number)
+    assert result["countyNumbers"] == {"342": "26-235"}
+    assert result["_countyEvidence"] == inspect(HTML)["_countyEvidence"]
+    assert "countyNumbers" not in inspect(HTML)
+    assert "countyVotes" not in inspect(with_number.replace("26-235", "26-235 and 26-236"))
+
+
 @pytest.mark.parametrize("bad", [
     HTML.replace("Show minutes", "Private minutes"),
     HTML.replace('id="minutes"', 'id="minutes" hidden'),

@@ -111,7 +111,7 @@ def rows(section):
     return {k: (label, ref, d, a) for k, label, ref, d, a in items if labels[label] == ids[k] == 1}
 
 
-def motions(agenda, minutes):
+def motions(agenda, minutes, numbers=None):
     proposals = rows(agenda)
     counts = Counter(a.get("href") for a in minutes.select('a[aria-label="Voting details"]'))
     for key, (label, ref, description, actions) in rows(minutes).items():
@@ -131,8 +131,9 @@ def motions(agenda, minutes):
                 continue
             subject = text(proposal)
             # Some entries append a decision number. Require an exact description on both tabs.
-            if text(description) != subject + " " + status and not re.fullmatch(
-                    re.escape(subject + " " + status) + r" Decision number \d{2}-\d{1,5}", text(description)):
+            verified = re.fullmatch(re.escape(subject + " " + status) +
+                                    r"(?: Decision number (\d{2}-\d{1,5}))?", text(description))
+            if not verified:
                 continue
             # Keep individual taxpayer cases and contact information off the search index.
             if not 8 <= len(subject) <= 2000 or re.search(
@@ -140,6 +141,8 @@ def motions(agenda, minutes):
                     subject, re.I):
                 continue
             tally = [int(line.split(": ")[1]) for line in lines[2:]]
+            if numbers is not None and verified[1]:
+                numbers[str(vote_id)] = verified[1]
             yield [None, f"{label} {subject} {status}"], vote_id, [key, ref, tally]
         except (KeyError, ValueError):
             continue
@@ -172,8 +175,12 @@ def inspect(html, source, day, clock, *, expected=None, agenda=None, cover=cover
                    "display:none" in n.get("style", "").replace(" ", "").lower()
                    for n in (minutes, button)) or button.has_attr("disabled")):
         return result
-    matches = list(motions(one(page.select("#agenda")), minutes))
+    numbers = {}
+    matches = list(motions(one(page.select("#agenda")), minutes, numbers))
     if matches:
+        # Keep the optional decision number separate from the original roll-call binding.
+        if numbers:
+            result["countyNumbers"] = numbers
         result.update(minutes=source+"#minutes", motions=[m for m, _, _ in matches],
                       countyVotes=[v for _, v, _ in matches],
                       _countyEvidence=[e for _, _, e in matches])
@@ -227,6 +234,18 @@ def refresh(records, today, *, search=calendar, read=download, cover=cover_text)
             yield record, result
 
 
+def repair_page_break(m):
+    """July 23, item 7. The printed page 2 footer falls immediately before 7.56 acres."""
+    if (m["id"] != "23b0e772b6d34cfe" or m["date"] != "2026-07-23"
+            or m["agenda"] != COUNTY + "/file/getfile/54524" or m.get("featured")):
+        return
+    for i, passage in enumerate(m.get("agendaItems", [])):
+        if sha256(passage.encode()).hexdigest() == "daf5925dfc93f7e4b51573d26c5dc2590261625f31d6641a56c1ad02bf4b1f4f":
+            fixed = passage.replace("of 2 7.56 acres", "of 7.56 acres")
+            if any(q.startswith(fixed.removesuffix("…")) for _, q in m["motions"]):
+                m["agendaItems"][i] = fixed
+
+
 def attach(db, payload, today, *, checks=None, **options):
     # Retain a historical snapshot after the rolling check window. Bind it to the
     # original meeting rather than changing keys, URLs or other archived evidence.
@@ -260,6 +279,7 @@ def attach(db, payload, today, *, checks=None, **options):
             continue
         m.update(json.loads(row[1]))
         m["countyChecked"] = row[0]
+        repair_page_break(m)
     print("El Paso County online minutes", sum(bool(m["minutes"]) for m, _ in records),
           "motion excerpts", sum(len(m["motions"]) for m, _ in records))
 

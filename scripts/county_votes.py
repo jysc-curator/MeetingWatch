@@ -95,7 +95,32 @@ def candidates(payload, today):
             binding = [m["id"], m["date"], m["time"], m["source"], m["agenda"], m["countySession"],
                        vid, motion, evidence[i], NAMES]
             digest = sha256(json.dumps(binding, separators=(",", ":")).encode()).hexdigest()
-            yield vid, (m, i, digest, match[1], evidence[i][2])
+            yield vid, (m, i, digest, match[1], evidence[i])
+
+
+def outcome(m, vid, i, subject, evidence, choices):
+    """Publish a reported motion result only when the agenda, minutes and roll call agree."""
+    item_id, ref, (yes, no, _) = evidence
+    label, _, tail = m["motions"][i][1].partition(" ")
+    status = tail.removeprefix(subject + " ")
+    if (not re.fullmatch(r"\d{1,3}(?:\.(?:[a-z]{1,3}|\d{1,3})){0,2}\.", label)
+            or type(item_id) is not int or not 0 < item_id < 10**9 or not re.fullmatch(r"\d{1,6}/\d{4}", ref)
+            or status not in county.RESULTS or " MOTION " in subject
+            or not re.fullmatch(re.escape(COUNTY) + r"/file/getfile/[1-9]\d{0,8}", m.get("agenda") or "")
+            or m.get("archived") or m["countyChecked"] <= m["date"]):
+        return
+    # Never decide a disputed result from a tally. Require a majority of all five seats.
+    if (no if status == "MOTION DENIED" else yes) < 3:
+        return
+    result = dict(vote=vid, item=label[:-1], itemId=item_id, reference=ref, subject=subject,
+                  status=status, choices=choices)
+    code = m.get("countyNumbers", {}).get(str(vid))
+    if code and re.fullmatch(r"\d{2}-\d{1,5}", code):
+        result["code"] = code
+    review = m.setdefault("countyDecisions", dict(
+        record=m["id"], date=m["date"], session=m["countySession"], time=m["time"],
+        agenda=m["agenda"], source=m["source"], checked=m["countyChecked"], items=[]))
+    review["items"].append(result)
 
 
 def initialize(db):
@@ -133,7 +158,8 @@ def attach(db, payload, today, *, read=fetch, budget=BUDGET):
         if monotonic() >= deadline:
             break
         vid = -negative
-        m, _, binding, subject, tally = jobs[vid]
+        m, _, binding, subject, evidence = jobs[vid]
+        tally = evidence[2]
         try:
             html = read(COUNTY + "/voting/details/" + str(vid))
         except (OSError, ValueError, requests.RequestException):
@@ -150,18 +176,22 @@ def attach(db, payload, today, *, read=fetch, budget=BUDGET):
                    (vid, binding, today.isoformat(), choices))
         cache[vid] = binding, today, choices
 
-    for vid, (m, i, binding, _, tally) in jobs.items():
+    for vid, (m, i, binding, subject, evidence) in jobs.items():
         if vid not in cache:
             continue
         saved, checked, choices = cache[vid]
         end = min(today, date.fromisoformat(m["date"]) + county.WINDOW)
+        tally = evidence[2]
         if (saved != binding or not agrees(choices, tally) or checked > today
                 or checked < end - timedelta(days=MAX_AGE)):
             continue
         m.setdefault("countyRollCalls", {})[str(vid)] = dict(index=i, checked=checked.isoformat(),
                                                             choices=choices, tally=tally)
+        outcome(m, vid, i, subject, evidence, choices)
         for key, code in zip(roster, choices):
             if code in "YN":
                 m.setdefault("votes", {}).setdefault(key, []).append([i, "Yes" if code == "Y" else "No"])
+    print("El Paso County motion results", sum(len(m.get("countyDecisions", {}).get("items", []))
+                                              for m in payload["meetings"]))
     print("El Paso County voting pages matched",
           sum(len(m.get("countyRollCalls", {})) for m in payload["meetings"]), "of", len(jobs))

@@ -316,8 +316,13 @@ function makeIndex(m,upcoming) {
     if (caption) entry.discovery+=' '+plain(caption);
   }
   const featured=entries.flatMap(e=>e.topics||[]);
-  return {...m, featured:featured.length?featured:undefined, upcoming, entries,
+  const indexed={...m, featured:featured.length?featured:undefined, upcoming, entries,
     meta:plain([title(m),m.date,m.session,m.status,stamp(m.date)].join(' '))};
+  if (m.area===commissionerArea) {
+    indexed.outcomes=countyDecisions(indexed);
+    indexCountyProposals(indexed);
+  }
+  return indexed;
 }
 function matchesText(text,needed) {
   return needed.every(t=>includesTerm(text,t));
@@ -345,7 +350,7 @@ function read() {
   const state=states.includes(p.get('state'))?p.get('state'):'';
   const area=cities.includes(p.get('area'))?p.get('area'):legacyCity(p.get('city'));
   const member=Object.hasOwn(people,p.get('member')) && (mode!=='decisions' ||
-    people[p.get('member')].area==='co-city-pueblo')?p.get('member'):'';
+    people[p.get('member')].area===decisionArea({area}))?p.get('member'):'';
   return {q:(p.get('q')||'').trim().slice(0,160),area:!state||areas[area]?.state===state?area:'',
     from:day(p.get('from')),to:day(p.get('to')),mode,period,state,member,
     choice:member && !dissentAreas.includes(people[member].area) && ['Yes','No'].includes(p.get('choice'))?p.get('choice'):'',
@@ -939,7 +944,8 @@ function showRecord(m,tokens) {
   const matched=search(m,tokens);
   const displayed=displayEntries(m.entries);
   const selected=current.topic?displayed.find(e=>e.topic?.key===current.topic):
-    current.item && displayed.find(e=>e.item===current.item || filesFor(m,e)?.label===current.item);
+    current.item && (displayed.find(e=>e.item===current.item || filesFor(m,e)?.label===current.item) ||
+      (m.area===commissionerArea && displayed.find(e=>e.type==='minutes' && e.text.startsWith(current.item+'. '))));
   const filtered=matched && (matched.needed.length||current.member||current.issue);
   const active=selected?[selected]:filtered?displayed.filter(e=>matched.hits.includes(e.original||e) &&
     (!e.topic || matchesText(e.topic.search,matched.needed))):[];

@@ -47,6 +47,7 @@ h1,#heading{font:normal clamp(39px,4.1vw,58px)/1.1 Georgia,serif;letter-spacing:
 .decision-layout{display:grid;grid-template-columns:244px minmax(0,1fr);gap:44px;align-items:start;padding:32px 0}
 #decision-filters{display:grid;gap:16px;position:sticky;top:18px}
 #decision-filters label{font-weight:600}
+#decision-filters .decision-place{grid-column:1/-1}
 #decision-filters label:has(input[type=search]),#decision-filters label:has(select){display:grid;gap:6px}
 #decision-filters input[type=search],#decision-filters select{width:100%;font-weight:400;background:white;border:1px solid #b3c4bb;border-radius:6px;padding:11px}
 #decision-filters button{color:white;background:var(--teal);padding:10px 18px;border-radius:6px}
@@ -90,6 +91,14 @@ h1,#heading{font:normal clamp(39px,4.1vw,58px)/1.1 Georgia,serif;letter-spacing:
 .ballot-row{display:grid;grid-template-columns:60px 1fr;gap:8px;border-top:1px solid #cfdfd7;padding:8px 0 4px;font-size:14px}
 .ballot-row strong{padding-top:4px;color:var(--teal)}
 .ballot-row:last-child strong{color:#874319}
+.county-ballot .ballot-row{grid-template-columns:96px 1fr}
+.county-request summary{cursor:pointer;color:var(--teal);font-weight:600}
+.county-request p{font-size:15px;line-height:1.55}
+.parcel-links{margin:16px 0}
+.parcel-links p{font-size:14px;color:var(--quiet)}
+.parcel-links a{display:block;padding:10px 0;border-top:1px solid var(--line);font-size:15px;font-weight:600}
+.parcel-links svg{vertical-align:middle;margin-left:6px}
+#more-decisions{display:flex;margin:20px auto;padding:12px 18px}
 .ballot-row div{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;min-height:30px}
 .ballot-row a{padding:4px 0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#98b5aa}
 .motion-decision{margin-top:10px;max-width:100%;overflow-wrap:anywhere}

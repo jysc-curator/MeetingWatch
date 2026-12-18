@@ -112,7 +112,7 @@ function jurisdictionCoverage(id) {
     topics:rows.reduce((n,m)=>n+(m.featured?.length||0),0),
     decisions:past.reduce((n,m)=>n+verifiedDecisions(m).length,0),
     documents:rows.flatMap(supportingGroups).reduce((n,g)=>n+g.files.length,0),
-    hasDecisions:past.some(m=>m.decisionReview?.decisions?.length),
+    hasDecisions:past.some(m=>m.decisionReview?.decisions?.length || m.countyDecisions?.items?.length),
     hasFiles:rows.some(m=>m.supporting?.items?.length)};
 }
 
@@ -129,7 +129,7 @@ function coverageTable(rows,tools) {
     const query='?area='+encodeURIComponent(r.id);
     const path={past:query,agendas:query+'&agendas=1',minutes:query+'&minutes=1',motions:query+'&motions=1',
       future:query+'&period=upcoming',topics:query+'&featured=1&period=all',documents:query+'&view=documents',
-      decisions:'?view=decisions'}[k] || (Object.hasOwn(agendaStages,k)?query+'&period=upcoming&stage='+k:'');
+      decisions:decisionHome(r.id)}[k] || (Object.hasOwn(agendaStages,k)?query+'&period=upcoming&stage='+k:'');
     const name=' aria-label="'+esc(areaName(r.id)+' · '+label+' · '+n)+'"';
     const held=(k==='decisions' && r.hasDecisions)||(k==='documents' && r.hasFiles);
     const content=n===0?(held?'<span class="coverage-held">Held</span>':'<span class="coverage-zero">0</span>'):

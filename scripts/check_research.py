@@ -47,7 +47,7 @@ def check(browser, width):
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
         if name not in {"research.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
-                        "zoning.js", "spending.js", "decisions.js", "research.css", "range.svg", "index.html"}:
+                        "zoning.js", "spending.js", "county-decisions.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
@@ -119,6 +119,7 @@ def check(browser, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     check_schedule(page, payload)
     check_commissioners(page, payload)
+    check_county_decisions(page, payload)
     check_manitou(page, payload)
     check_alamosa(page, payload)
     check_springs(page, payload)
@@ -245,6 +246,40 @@ def check_commissioners(page, payload):
     page.click('.county-call a[href*="lauren-nelson"]')
     page.wait_for_selector("#profile .handoff")
     assert "Yolanda L. Avila" in page.inner_text("#profile")
+    payload.update(before)
+
+
+def check_county_decisions(page, payload):
+    from datetime import datetime, timezone
+    from scripts import county_votes as cv
+
+    before = payload.copy()
+    roster = cv.profiles()
+    source = cv.county.DETAIL+"17"
+    subject = "Example rezoning request (Parcel No. 6115011001) (P-26-001)"
+    choices, tally = "YNYYN", [3, 2, 0]
+    m = dict(id="c"*16, area=CO, city="El Paso County", date="2026-07-23", time="9:00 AM",
+             status="Scheduled", session=cv.county.BOARD, countySession="Land use", countyChecked="2026-12-14",
+             source=source, minutes=source+"#minutes", agenda=cv.COUNTY+"/file/getfile/123",
+             agendaItems=["7. "+subject], motions=[[None, "7. "+subject+" MOTION CARRIED TO DENY"]],
+             countyVotes=[23], countyRollCalls={"23": dict(checked="2026-12-14", index=0, tally=tally, choices=choices)},
+             votes={key: [[0, "Yes" if c == "Y" else "No"]] for key, c in zip(roster, choices)})
+    cv.outcome(m, 23, 0, subject, [101, "439/2026", tally], choices)
+    payload.update(meetings=[m], people=roster, upcoming=[], indexedAt=datetime.now(timezone.utc).isoformat())
+    page.goto(SITE+"?view=decisions&area="+CO+"&split=1&date="+m["date"])
+    page.click('[data-decision="23"]')
+    assert "Request denied 3–2" in page.inner_text("#detail")
+    assert "A Yes vote supported denial" in page.inner_text("#detail")
+    assert page.locator(".county-ballot .ballot-row a").count() == 5
+    assert page.locator('#detail a[href$="/agendaitem/details/101"]').count() == 1
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click(".back-proposal")
+    page.click('.excerpt.agenda a[href*="decision=23"]')
+    page.wait_for_selector(".county-ballot")
+    page.click("#close")
+    page.select_option("#decision-area", "co-city-pueblo")
+    assert not page.locator(".decision-card").count()
+    assert not page.is_checked("#split-votes") and not page.input_value("#decision-date")
     payload.update(before)
 
 

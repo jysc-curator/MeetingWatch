@@ -466,7 +466,7 @@ def main():
                 db.execute("ROLLBACK TO county_votes")
                 for m in result["meetings"]:
                     if m["area"] == county_votes.AREA:
-                        for field in ("_countyEvidence", "votes", "countyRollCalls"):
+                        for field in ("_countyEvidence", "votes", "countyRollCalls", "countyDecisions"):
                             m.pop(field, None)
                 print(f"::warning::County roll calls unavailable ({type(exc).__name__})")
             finally:

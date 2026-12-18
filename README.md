@@ -360,6 +360,12 @@ In [Research](https://jysc-curator.github.io/MeetingWatch/research/), choose [Su
 
 The [coverage notes](docs/SUPPORTING_DOCUMENTS.md) describe automatic county discovery, selected city packet pages, the Colorado Springs gap and when a link is withheld. These documents describe proposals. Use the separate minutes and vote records to verify an outcome.
 
+### El Paso County decisions
+
+Choose [El Paso County decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county) in Research. Try the [July and December votes on parcel 6115011001](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county&q=6115011001). Open a result for the exact wording, each commissioner’s vote and links to the county item, online minutes and voting details. A successful motion to deny means the request was denied. A failed motion alone leaves the underlying question open.
+
+Filter by date, case, official, Yes or No, or **Split votes only**. Choose **Watch decisions** for the selected search or **Watch this decision** for a single action. Leave the date open to see future matches. County and Pueblo watches stay separate. Results appear in the [newsroom briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) with their sources. [Verification rules and limitations](docs/COMMISSIONERS.md#decisions-and-voting).
+
 ### Pueblo council decisions
 
 Open [November 23 agenda item R11](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=R11) to see the proposal for hangar leases at 430 and 449 Skyway Street. **View decision and votes** opens Ordinance 11323 and its roll call. **View agenda item R11** returns to the original proposal. To share another proposal, open its numbered item link and choose **Copy link**. A meeting awaiting minutes offers a link to follow decisions for that date. An item with no verified outcome may still have been decided.
@@ -418,7 +424,9 @@ The [pre-county-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWat
 
 The [pre-trinidad-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-trinidad-minutes-20261217) preserves the El Paso County release. To roll back the Trinidad collection and reader changes, revert the Trinidad minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive database and existing feeds.
 
-The [pre-springs-officials-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-springs-officials-20261218) preserves the previous Research release. Revert the Colorado Springs profiles commit on public main with `[no-paid-ai]` and let the normal archive run rebuild the index. Keep the database. Older readers ignore the recap cache.
+The [pre-county-decisions-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-decisions-20261218) preserves the release before county decisions. Revert the county decisions commit on public main with `[no-paid-ai]`. Keep the archive database and let the normal job rebuild the index. The previous preview ignores the separate county decision watches and retains existing Pueblo watches.
+
+The [pre-springs-officials-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-springs-officials-20261218) preserves the release before Colorado Springs profiles. Revert the Colorado Springs profiles commit on public main with `[no-paid-ai]` and let the normal archive run rebuild the index. Keep the database. Older readers ignore the recap cache.
 
 The [pre-alamosa-officials-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-alamosa-officials-20261218) preserves the release before Alamosa profiles. Revert the profile commit on public main with `[no-paid-ai]` and keep the archive. The restored September agenda stays in the history under its original meeting ID.
 
