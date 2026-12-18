@@ -151,6 +151,9 @@ jobs:
       - name: Check El Paso County public meeting results
         run: python -m scripts.county_minutes
 
+      - name: Check recent Trinidad council minutes
+        run: python -m scripts.trinidad_minutes
+
       - name: Upload data artifact
         uses: actions/upload-artifact@v7
         with:

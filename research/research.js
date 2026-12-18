@@ -16,9 +16,12 @@ function link(name, url, symbol='external') {
   if (!url || !/^https:\/\//i.test(url)) return '';
   return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+icon(symbol)+'</a>';
 }
+function trinidadClerk() {
+  return link('Trinidad City Clerk','https://www.trinidad.co.gov/services/city_clerk/index.php');
+}
 function sources(m) {
   return '<div class="source-links">'+link('Agenda',m.agenda,'file')+
-    link(m.countySession?'County minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
+    link(m.countySession?'County minutes':m.trinidadChecked?'Council minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
     (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+'</div>';
 }
@@ -469,6 +472,12 @@ function render() {
     'This timeline groups mentions by meeting date. Check the original documents to confirm that items concern the same case. A motion may cover only one step.':
     'Search for a project, topic or ordinance number to narrow this timeline.')+'</p>':'';
   $('context').insertAdjacentHTML('beforeend',featuredSummary(s,matches)+relatedDecisions(s,tokens));
+  if (!upcoming && s.area==='co-city-trinidad') {
+    const latest=meetings.find(m=>m.area===s.area && m.trinidadChecked && m.minutes);
+    $('context').insertAdjacentHTML('beforeend','<p class="note">'+
+      (latest?'The latest Trinidad minutes in Research are from '+esc(stamp(latest.date))+'. ':'')+
+      'Some meetings have only an agenda. For missing minutes, check with the '+trinidadClerk()+'.</p>');
+  }
   $('results').className=timeline && n?'chronology':'';
   $('results').innerHTML=n?slice.map(x=>card(x,tokens)).join(''):
     upcoming && !(s.from && s.to && s.from>s.to)?emptySchedule(s):
@@ -515,6 +524,14 @@ function showRecord(m,tokens) {
   else if (verifiedDecisions(m).length) html+='<p class="note">Only exact matches show a result. An item without a verified outcome may still have been decided.</p>';
   else if (!awaitingMinutes(m)) html+='<p class="note">Agendas describe proposals. Motion excerpts may cover procedural votes, amendments or several items together. Verify the surrounding text and final outcome in the original minutes.</p>';
   if (m.minutes && !m.motions.length) html+='<p>Minutes are linked. No motion excerpts are available for this record.</p>';
+  if (m.trinidadChecked && m.minutes) {
+    html+='<p class="note">Trinidad lists this PDF as minutes. MeetingWatch hasn’t verified formal approval. '+
+      'Last checked '+esc(stamp(m.trinidadChecked))+'.</p>';
+  } else if (!m.upcoming && m.area==='co-city-trinidad' && !m.minutes && m.status==='Scheduled') {
+    html+='<p class="note">We haven’t found matching minutes. An agenda item to approve minutes doesn’t tell us how the council voted. '+
+      'Check with the '+trinidadClerk()+' or see the '+link('records request instructions',
+        'https://www.trinidad.co.gov/services/city_clerk/request_for_records.php')+'.</p>';
+  }
   if (m.countySession && m.minutes) {
     html+='<p class="note">Open County minutes and choose <strong>Show minutes</strong> if the agenda appears. '+
       'These are the county’s item results. MeetingWatch hasn’t verified approval of the written minutes. '+

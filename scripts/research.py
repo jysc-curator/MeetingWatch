@@ -15,7 +15,8 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import fetch_minutes
-from scripts import alamosa_minutes, county_minutes, pueblo_decisions, regions, rollcalls, supporting_documents
+from scripts import (alamosa_minutes, county_minutes, pueblo_decisions, regions, rollcalls,
+                     supporting_documents, trinidad_minutes)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -384,6 +385,8 @@ def main():
                 finally:
                     db.execute("RELEASE refresh")
         result = export(db, today)
+        if args.regions:
+            trinidad_minutes.attach(db, result, today)
         active = json.loads(args.active.read_bytes()) if args.active else None
         regions.attach(db, result, active, now, unavailable)
         if args.regions:
