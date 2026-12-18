@@ -16,7 +16,7 @@ from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import capture, fetch_minutes
 from scripts import (alamosa_minutes, alamosa_votes, chaffee, county_minutes, county_votes, manitou,
-                     pueblo_decisions, regions, rollcalls, salida_decisions, salida_packets, springs_votes,
+                     pueblo_decisions, pueblo_packets, regions, rollcalls, salida_decisions, salida_packets, springs_votes,
                      supporting_documents, trinidad_minutes, trinidad_votes)
 
 SCHEMA = """
@@ -437,10 +437,11 @@ def main():
             pueblo_decisions.attach(result)
             pueblo_decisions.refresh(db, result, now)
             supporting_documents.attach(db, result, now)
-            try:
-                salida_packets.attach(db, result, now)
-            except Exception as exc:
-                print(f"::warning::Salida supporting pages unavailable ({type(exc).__name__})")
+            for city, packets in (("Salida", salida_packets), ("Pueblo", pueblo_packets)):
+                try:
+                    packets.attach(db, result, now)
+                except Exception as exc:
+                    print(f"::warning::{city} supporting pages unavailable ({type(exc).__name__})")
             print("Supporting documents", sum(len(g["files"]) for m in result["upcoming"] + result["meetings"]
                                               for g in m.get("supporting", {}).get("items", [])), "links")
         rollcalls.attach(result)

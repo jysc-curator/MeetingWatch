@@ -659,6 +659,9 @@ th:first-child,td:first-child{text-align:left}
 .doc-panel .bar{flex-wrap:wrap}
 .doc-panel small,.doc-links small{color:var(--quiet);font-size:13px;font-weight:400}
 .doc-links{margin-top:12px}
+.doc-links .topic-label{margin:17px 0 5px;color:var(--teal)}
+.packet-update{margin:10px 0 6px;padding:10px 14px;border-left:3px solid var(--teal);background:var(--pale);font-size:15px;line-height:1.5}
+.packet-update a{text-decoration:underline;text-underline-offset:2px}
 .doc-links a{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:10px 0;border-top:1px solid var(--line);font-weight:600;font-size:15px;overflow-wrap:anywhere}
 .doc-links svg:last-child{width:14px;color:var(--quiet)}
 .doc-links a:last-child{padding-bottom:5px}

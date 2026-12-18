@@ -1,23 +1,13 @@
 """Find proposal pages in bookmarked Salida City Council packets, independently of votes."""
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date
 from hashlib import sha256
-from io import BytesIO
-import json
 import re
-from time import monotonic
 
-from pdfminer.high_level import extract_text
-from pdfminer.layout import LAParams
-from pdfminer.pdfdocument import PDFDocument
-from pdfminer.pdfpage import PDFPage
-from pdfminer.pdfparser import PDFParser
-from pdfminer.pdftypes import resolve1
-
+from scripts.civic_packets import outline, read_pages, refresh, slots
 from scraper import civic
 from scripts import regions, salida_decisions as city, supporting_documents as docs
 
-MAX_PAGES = 750
 WINDOW = 12
 MAX_ITEMS = 12
 EVENT = re.compile(r"https://salidaco\.portal\.civicclerk\.com/event/([1-9]\d{0,8})/overview/files")
@@ -68,69 +58,6 @@ def candidate(m):
         return int(match[1])
 
 
-def binding(m, row):
-    if (row.get("isDeleted") or row.get("isPublished") != "Published" or row.get("eventName") != m["session"]
-            or row.get("startDateTime", "")[:10] != m["date"] or row.get("eventDate", "")[:10] != m["date"]):
-        raise ValueError("Meeting changed")
-    result = []
-    for role in ("Agenda", "Agenda Packet"):
-        f, = [f for f in row["publishedFiles"] if f["type"] == role]
-        n = f["fileId"]
-        if (type(n) is not int or not 0 < n < 10**9 or f.get("isDeleted")
-                or re.search(r"\b(?:draft|cancelled|canceled|withdrawn)\b", f.get("name") or "", re.I)):
-            raise ValueError("Unpublished file")
-        result.append((n, f.get("publishOn"), f.get("url"), f.get("name")))
-    if result[0][0] == result[1][0]:
-        raise ValueError("Conflicting document IDs")
-    return result
-
-
-def outline(raw):
-    """Use internal GoTo destinations only. Resolve physical PDF pages, never exhibit numbering."""
-    if not raw.startswith(b"%PDF-"):
-        raise ValueError("Missing packet")
-    doc = PDFDocument(PDFParser(BytesIO(raw)))
-    pages = {}
-    for i, page in enumerate(PDFPage.create_pages(doc), 1):
-        if i > MAX_PAGES or page.pageid in pages:
-            raise ValueError("Unsupported page tree")
-        pages[page.pageid] = i
-    entries = []
-    for level, title, dest, action, _ in doc.get_outlines():
-        if len(entries) >= 500:
-            raise ValueError("Oversized outline")
-        if dest is None:
-            go = resolve1(action)
-            if getattr(go.get("S"), "name", "") != "GoTo":
-                raise ValueError("External bookmark")
-            dest = go["D"]
-        target = resolve1(dest)
-        p = pages[target[0].objid]
-        entries.append((level, " ".join(title.replace("\x00", " ").replace("\u200b", "").split()), p))
-    return len(pages), entries
-
-
-def slots(entries, total, front):
-    """An item and its first attachment must point at the same distinct page."""
-    spans = []
-    owner = None
-    for level, title, p in entries:
-        if level <= 2:
-            owner = None
-            if level == 2 and p > front:
-                spans.append((title, p, []))
-                owner = spans[-1][2]
-        elif level == 3 and owner is not None:
-            owner.append(p)
-    starts = [p for _, p, _ in spans] + [total+1]
-    if starts != sorted(set(starts)):
-        raise ValueError("Overlapping packet items")
-    for (title, start, children), stop in zip(spans, starts[1:]):
-        if (children and children[0] == start and children == sorted(set(children))
-                and children[-1] < stop):
-            yield title, start, stop
-
-
 def locate(agenda, text, label):
     """Reject repeated numbers and passages cut short by a PDF page break."""
     pattern = r"(?<!\S)" + label + r"\. "
@@ -169,17 +96,9 @@ def proposals(m, agenda, original, entries, total, extras):
         page = locate(agenda, text, label)
         if not page or not locate(original, text, label):
             continue
-        for title, start, stop in windows:
+        for title, start, stop, _ in windows:
             if title.startswith(label+". ") and len(title) >= 24 and text.startswith(title):
                 yield i, label, page, start, stop
-
-
-def read_pages(raw, wanted):
-    text = extract_text(BytesIO(raw), page_numbers=[p-1 for p in sorted(wanted)], laparams=LAParams(boxes_flow=None))
-    pages = text.removesuffix("\f").split("\f")
-    if len(pages) != len(wanted):
-        raise ValueError("Uncertain PDF page boundaries")
-    return dict(zip(sorted(wanted), (" ".join(t.split()) for t in pages)))
 
 
 def documents(day, passage, pages):
@@ -257,8 +176,6 @@ def check(m, files, read):
 
 
 def attach(db, payload, now, *, calendar=city.listing, read=city.read_pdf):
-    """Re-list every run and share small, time-limited matches across archive builds."""
-    db.execute("CREATE TABLE IF NOT EXISTS salida_packets(event INTEGER PRIMARY KEY, binding TEXT, checked TEXT, result TEXT)")
     meetings, active = {}, {}
     upcoming = {m["id"] for m in payload["upcoming"]}
     for m in payload["upcoming"] + payload["meetings"]:
@@ -271,56 +188,5 @@ def attach(db, payload, now, *, calendar=city.listing, read=city.read_pdf):
             active[m["id"]] = original, topics
         if event := candidate(m):
             meetings[event] = m if event not in meetings else None
-    ids = sorted((k for k in meetings if meetings[k]), key=lambda k: meetings[k]["date"], reverse=True)
-    deadline, budget = monotonic()+90, 8
-    due = []
-    for pos in range(0, len(ids), 8):
-        if monotonic() >= deadline:
-            break
-        batch = ids[pos:pos+8]
-        try:
-            rows = calendar(batch)
-        except Exception as exc:
-            print(f"::warning::Salida packet listing unavailable ({type(exc).__name__})")
-            continue
-        for event in batch:
-            m = meetings[event]
-            try:
-                row, = [r for r in rows if r.get("id") == event]
-                files = binding(m, row)
-                key = sha256(json.dumps([1, files, m["date"], m["agenda"], m["agendaItems"]]).encode()).hexdigest()
-                saved = db.execute("SELECT checked,result FROM salida_packets WHERE event=? AND binding=?",
-                                   (event, key)).fetchone()
-                due.append((saved[0] if saved else "", event, files, key, saved))
-            except (KeyError, ValueError, TypeError, AttributeError):
-                db.execute("DELETE FROM salida_packets WHERE event=?", (event,))
-    count = 0
-    for _, event, files, key, saved in sorted(due, key=lambda row: row[0]):
-        m = meetings[event]
-        try:
-            recent = m["date"] >= (now-timedelta(days=45)).date().isoformat()
-            checked = datetime.fromisoformat(saved[0]) if saved else None
-            age = now-checked if checked else None
-            if age is not None and timedelta() <= age < timedelta(days=1 if recent else 5):
-                result = json.loads(saved[1])
-            elif budget and monotonic() < deadline:
-                budget -= 1
-                result = check(m, files, read)
-                checked = now
-                db.execute("INSERT OR REPLACE INTO salida_packets VALUES (?,?,?,?)",
-                           (event, key, now.isoformat(), json.dumps(result)))
-            else:
-                continue
-            if m["id"] in active:
-                m, topics = active[m["id"]]
-                result["items"] = [dict(g, passage=m["agendaItems"][g["position"]], topic=topics[g["position"]])
-                                   for g in result["items"] if g["position"] in topics]
-            if result["items"]:
-                m["supporting"] = dict(record=m["id"], date=m["date"], source=m["source"], agenda=m["agenda"],
-                                      event=event, currentAgenda=files[0][0], packet=files[1][0],
-                                      listedAt=now.isoformat(), checkedAt=checked.isoformat(), **result)
-                count += len(result["items"])
-        except Exception as exc:
-            db.execute("DELETE FROM salida_packets WHERE event=?", (event,))
-            print(f"::warning::Salida packet withheld for event {event} ({type(exc).__name__})")
-    print("Matched Salida packet items", count)
+    refresh(db, meetings, active, now, city="Salida", session="City Council Meeting",
+            calendar=calendar, read=read, check=check, limit=8, max_days=5)

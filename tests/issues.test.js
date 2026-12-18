@@ -742,6 +742,45 @@ test('packet links belong to a single current city passage and a numeric page',(
   assert.equal(e.supportingGroups(m).length,0);
 });
 
+test('Pueblo keeps later signed evidence separate from the earlier vote and withdraws it on replacement',()=>{
+  const e=setup(), fresh={hidden:true}, now=new Date().toISOString();
+  e.document={getElementById:()=>fresh};
+  const make=(id,date,event,agenda,packet,label,start)=>{
+    const passage=label+' An Ordinance approving Hangar Lease Agreement templates at 430 and 449 Skyway Street';
+    const m={id,area:pueblo,session:'Council Meeting',date,status:'Scheduled',
+      source:'https://puebloco.portal.civicclerk.com/event/'+event+'/overview/files',
+      agenda:'https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+(agenda-1)+',plainText=false)',
+      agendaItems:[passage],entries:[{type:'agenda',text:passage}]};
+    const files=[{page:start,title:'Background paper'},{page:start+5,title:'Signed tally'},{page:start+6,title:'Veto letter'},
+      {page:start+9,title:'Lease template · 430 Skyway Street'},{page:start+35,title:'Lease template · 449 Skyway Street'},
+      {page:start+60,title:'Proposed edits · 430 Skyway Street'}];
+    m.supporting={record:id,date,source:m.source,agenda:m.agenda,packet,event,currentAgenda:agenda,
+      checkedAt:now,listedAt:now,pages:670,agendaPages:5,items:[{label,position:0,passage,files,start,end:start+110,agendaPage:4}]};
+    return m;
+  };
+  const nov=make('172d5997ac201232','2026-11-23',1691,7450,7464,'R11',437);
+  const dec=make('e7c31b498d70e074','2026-12-14',1680,7483,7486,'S1',340);
+  e.records=[nov,dec];
+  vm.runInContext('meetings=records',e);
+  const panel=()=>e.supportingPanel(nov,nov.entries[0],true);
+  assert.match(panel(),/readopted it 6–1/);
+  assert.match(panel(),/fileId=7486,plainText=false\)#page=345/);
+  assert.match(panel(),/fileId=7450,plainText=false\)#page=4/);
+  assert.match(panel(),/430 Skyway Street.*Proposed edits.*449 Skyway Street/);
+  assert.equal(dec.decisionReview,undefined);
+  dec.supporting.listedAt='2020-01-01';
+  assert.doesNotMatch(panel(),/6–1/);
+  dec.supporting.listedAt=now;
+  dec.supporting.packet=7484;
+  assert.doesNotMatch(panel(),/6–1/);
+  assert.match(panel(),/fileId=7464/);
+  nov.decisionReview={files:{Agenda:7451}};
+  assert.equal(panel(),'');
+  nov.decisionReview.files.Agenda=7450;
+  nov.supporting.items[0].end=455;
+  assert.equal(panel(),'');
+});
+
 function packetFixture() {
   const {e,index,fresh}=salidaFixture(), m=index(), now=new Date().toISOString();
   const passage=m.agendaItems[0];

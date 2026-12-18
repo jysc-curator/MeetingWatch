@@ -186,16 +186,6 @@ def county(m, deadline):
 # Reviewed CivicClerk page destinations, keyed to the archived passage and
 # exact packet bytes. Printed page numbers inside exhibits can start over.
 PACKETS = {
-    "172d5997ac201232": dict(
-        city="Pueblo", day="2026-11-23", event=1691, original=7439, agenda=7450, packet=7464,
-        digest="37ae270d50dda71cd42c4d5775ff68045262feac4e11fe733e23e80d8c9eae4d",
-        items={"R11": ("7391a69426f031cb", [
-            (437, "Background paper for the proposed ordinance"),
-            (445, "Schedule A · Direct hangar leases"),
-            (446, "Lease template · 430 Skyway Street"),
-            (472, "Lease template · 449 Skyway Street"),
-            (497, "Proposed edits · 430 Skyway Street"),
-            (523, "Proposed edits · 449 Skyway Street")])}),
     "e4c519a3f1499321": dict(
         city="Salida", day="2026-12-14", event=661, original=1483, agenda=1483, packet=1484,
         digest="ebea0fe27e751f2362fe8b60a7ff7fae310044035141412e0eabe6aa33b43675",
