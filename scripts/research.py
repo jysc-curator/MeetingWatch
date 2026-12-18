@@ -14,9 +14,9 @@ import requests
 
 from scraper import civic
 from scraper.utils import now_mt
-from scripts.archive_history import fetch_minutes
-from scripts import (alamosa_minutes, chaffee, county_minutes, county_votes, manitou, pueblo_decisions, regions, rollcalls,
-                     supporting_documents, trinidad_minutes, trinidad_votes)
+from scripts.archive_history import capture, fetch_minutes
+from scripts import (alamosa_minutes, alamosa_votes, chaffee, county_minutes, county_votes, manitou,
+                     pueblo_decisions, regions, rollcalls, supporting_documents, trinidad_minutes, trinidad_votes)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -214,6 +214,34 @@ def update(db, today, reader, limit=None, *, checks=None):
     return added
 
 
+def recover_alamosa_agenda(db, now, read=fetch_minutes):
+    """Resolve the one September placeholder against the city's reviewed regular meeting."""
+    day, session = "2026-09-16", alamosa_votes.SESSION
+    host = alamosa_minutes.HOST
+    placeholder = host + "/Portal/MeetingSchedule.aspx#nolink-2026-09-16-city-council-regular-meeting"
+    rows = db.execute("""SELECT meeting_key,record_json FROM meetings
+        WHERE city='Alamosa' AND meeting_date=? AND session=?""", (day, session)).fetchall()
+    if len(rows) != 1 or rows[0][0] != f"alamosa:{day}:{session}":
+        return
+    prior = json.loads(rows[0][1])
+    if (prior.get("source") != placeholder or prior.get("status") != "Scheduled"
+            or any(prior.get(k) for k in ("url", "agenda_url", "minutes_url", "agenda_is_draft",
+                                          "stale_from_previous_run", "agenda_briefing"))):
+        return
+    url = host + "/document/23779/?printPdf=true&lastModified=639250932804100000"
+    text, _ = read(url)
+    row = dict(city="Alamosa", session=session, meeting_date=day, scheduled_time="07:00 PM", agenda_url=url)
+    items = extracts(row, text)
+    if not items or "ALAMOSA CITY COUNCIL City Council Regular Meeting Agenda" not in normalize(text[:250]):
+        return
+    stamp = now.isoformat()
+    prior.update(source=host + "/Portal/MeetingInformation.aspx?Org=Cal&id=168",
+                 start_time_local=row["scheduled_time"], agenda_url=url)
+    capture(db, prior, stamp, "Alamosa regular meeting index")
+    db.execute("INSERT OR IGNORE INTO research_agendas VALUES (?,?,?,?,?,?,?)",
+               (rows[0][0], day, session, url, digest(text), stamp, json.dumps(items)))
+
+
 def safe_url(url):
     if not url or any(c in url for c in "\r\n\t\\"):
         return None
@@ -396,6 +424,8 @@ def main():
                     print(f"::warning::{area.name} refresh incomplete ({type(exc).__name__})")
                 finally:
                     db.execute("RELEASE refresh")
+        if args.regions:
+            recover_alamosa_agenda(db, now)
         result = export(db, today)
         if args.regions:
             trinidad_minutes.attach(db, result, today, checks=checks["trinidad"])
@@ -408,6 +438,14 @@ def main():
             supporting_documents.attach(db, result, now)
         rollcalls.attach(result)
         if args.regions:
+            try:
+                alamosa_votes.attach(db, result, today, args.active)
+            except Exception as exc:
+                for m in result["meetings"]:
+                    if m["area"] == alamosa_votes.AREA:
+                        m.pop("votes", None)
+                        m.pop("alamosaDissents", None)
+                print(f"::warning::Alamosa voting records unavailable ({type(exc).__name__})")
             try:
                 trinidad_votes.attach(db, result)
             except Exception as exc:

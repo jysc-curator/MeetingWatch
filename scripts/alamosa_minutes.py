@@ -113,7 +113,7 @@ def motions(text):
 WINDOW_DAYS = 180
 
 
-def discover(rows, today, page, fetch, get=requests.get, *, checks=None):
+def discover(rows, today, page, fetch, get=requests.get, *, checks=None, reviews=None):
     """Limit historical checks per deployment. A failed check cannot erase a prior link."""
     checked = 0
     for row in sorted(rows, key=lambda m: m["date"], reverse=True):
@@ -141,12 +141,21 @@ def discover(rows, today, page, fetch, get=requests.get, *, checks=None):
             clock = public_clock(page, row, url)
             if row.get("start_time_local") and row["start_time_local"].lstrip("0") != clock.lstrip("0"):
                 raise ValueError("Meeting time changed")
-            if not valid_minutes(dict(row, start_time_local=clock), fetch(url)[0]):
+            text = fetch(url)[0]
+            if not valid_minutes(dict(row, start_time_local=clock), text):
                 raise ValueError("Minutes did not match")
             row["minutes_url"] = url
             if checks is not None:
                 checks[row["source"]] = "linked"
-            yield dict(row, start_time_local=clock)
+            matched = dict(row, start_time_local=clock)
+            if reviews is not None:
+                # Keep derived evidence out of public card rows. Reuse the PDF just verified.
+                try:
+                    from scripts.alamosa_votes import observation
+                    reviews.append(observation(matched, text))
+                except Exception as exc:
+                    print(f"::warning::Alamosa {row['date']} vote check incomplete ({type(exc).__name__})")
+            yield matched
         except Exception as exc:
             if checks is not None:
                 checks[row["source"]] = "incomplete"
@@ -179,12 +188,14 @@ def refresh(folder, channel=None):
             page = browser.new_page()
             page.set_default_timeout(8000)
             checks = {}
-            updates = list(discover(recent + older, now_mt().date(), page, fetch_minutes, checks=checks))
+            reviews = []
+            updates = list(discover(recent + older, now_mt().date(), page, fetch_minutes,
+                                    checks=checks, reviews=reviews))
         finally:
             browser.close()
     # Only the archive job needs the extra matches beyond the public card window.
     extra = [m for m in updates if m["source"] not in existing]
-    artifact = dict(generated_at_utc=feed["generated_at_utc"], meetings=extra, checks=checks)
+    artifact = dict(generated_at_utc=feed["generated_at_utc"], meetings=extra, checks=checks, reviews=reviews)
     (folder / "alamosa-minutes.json").write_text(json.dumps(artifact), encoding="utf8")
     temp = folder / "history.updated"
     temp.write_text(json.dumps(feed, indent=2) + "\n", encoding="utf8")

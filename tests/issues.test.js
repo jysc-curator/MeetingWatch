@@ -790,6 +790,38 @@ test('Manitou names require a matching record, full roster, exact motion, page a
   assert.equal(e.validVotingRecord(m),false);
 });
 
+test('Alamosa requires a signed revision, consecutive pages and an unambiguous named dissent',()=>{
+  const e=setup(),area='co-city-alamosa';
+  e.roster=Object.fromEntries(['Michael Carson','Jan Vigil','Jackie Vigil','Liz Hensley','Ty Coleman','Mark Martinez','Dawn Krebs']
+    .map((name,i)=>['c'+i,{area,name,voteFrom:'2026-01-01',voteThrough:'2027-10-31'}]));
+  vm.runInContext('people=roster',e);
+  const host='https://cityofalamosa.community.diligentoneplatform.com';
+  const source=host+'/Portal/MeetingInformation.aspx?Org=Cal&id=177';
+  const minutes=host+'/document/26511/?lastModified=639330654084100000';
+  const id='abcdef012345abcd',date='2026-11-18';
+  function record(person,speaker) {
+    const quote='Example motion. Carried 5 to 1 with Councilor '+speaker+' casting the no vote.';
+    return {id,area,source,date,minutes,signedMinutes:true,session:'City Council Regular Meeting',status:'Scheduled',
+      motions:[[2,quote]],votes:{[person]:[[0,'No']]},alamosaDissents:{record:id,day:date,source,minutes,
+      checked:'2026-12-18',items:[{page:2,endPage:3,index:0,quote,members:[person]}]}};
+  }
+  assert.ok(e.validVotingRecord(record('c1','Jan Vigil')));
+  assert.ok(e.validVotingRecord(record('c2','Jackie Vigil')));
+  assert.equal(e.validVotingRecord(record('c2','Vigil')),false);
+  assert.equal(e.validVotingRecord(record('c2','Carson')),false);
+  const m=record('c0','Carson');
+  assert.ok(e.validVotingRecord(m));
+  for (const edit of [r=>r.minutesDraft=true,r=>r.source+='9',r=>r.signedMinutes=false,r=>r.draft=true,
+    r=>r.minutes+='#other',r=>r.session='City Council Work Session',r=>r.motions[0][0]=1,
+    r=>r.alamosaDissents.items[0].endPage=4,r=>r.votes.c3=[[0,'Yes']],r=>r.votes.c0=[[0,'Yes']]]) {
+    const row=structuredClone(m);
+    edit(row);
+    assert.equal(e.validVotingRecord(row),false);
+  }
+  e.roster.c0.voteThrough='2026-11-17';
+  assert.equal(e.validVotingRecord(m),false);
+});
+
 test('Chaffee checks the exact result, eligible commissioner districts, motion pages and nonvoter',()=>{
   const e=setup(),area='co-county-chaffee-county';
   e.roster=Object.fromEntries(['Lucrezi','Armstrong','Wood'].map((name,i)=>

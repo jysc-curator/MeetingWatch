@@ -120,6 +120,7 @@ def check(browser, width):
     check_schedule(page, payload)
     check_commissioners(page, payload)
     check_manitou(page, payload)
+    check_alamosa(page, payload)
     check_chaffee(page, payload)
     check_trinidad_profiles(page, payload)
     check_documents(page, payload)
@@ -274,6 +275,37 @@ def check_manitou(page, payload):
     assert "No named dissents indexed" in page.inner_text("#profile")
     assert page.locator("#profile a[href*='3474']").get_attribute("href").endswith("#page=3")
     assert "Jan 4, 2028" in page.inner_text("#profile")
+    payload.update(before)
+
+
+def check_alamosa(page, payload):
+    from scripts import alamosa_minutes as am, alamosa_votes as av
+
+    before = payload.copy()
+    m = dict(payload["meetings"][0], area=av.AREA, city="Alamosa", session=av.SESSION, signedMinutes=True,
+             source=am.HOST+"/Portal/MeetingInformation.aspx?Org=Cal&id=77", motions=[],
+             minutes=am.HOST+"/document/1122/?lastModified=639330654084100000")
+    quote = "Example motion. Carried 5 to 1 with Councilor Carson casting the no vote."
+    av.publish(m, [dict(page=2, endPage=3, members=[av.IDS["Michael Carson"]], quote=quote)], "2026-12-15")
+    payload.update(areas={av.AREA: dict(city=m["city"], kind="city", state="CO", zone="America/Denver")},
+                   meetings=[m], people=av.profiles(), upcoming=[])
+    url = SITE+"?member="+av.IDS["Michael Carson"]+"#profile"
+    page.goto(url)
+    page.wait_for_selector("#profile .person-card")
+    assert "1 named dissent" in page.inner_text("#profile")
+    assert not page.locator("#profile [data-choice]").count()
+    page.click("#results [data-open]")
+    assert page.locator(".dissent-links a").inner_text() == "Michael Carson"
+    assert page.locator(".page-link a").count() == 2
+    assert page.locator(".page-link a").last.get_attribute("href") == m["minutes"]+"#page=3"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for change in (dict(minutesDraft=True), dict(signedMinutes=False), dict(minutes=m["minutes"]+"0"),
+                   dict(motions=[[2, quote.replace("Carson", "Vigil")]])):
+        payload["meetings"] = [dict(m, **change)]
+        page.goto(url)
+        page.wait_for_selector("#profile .person-card")
+        assert "No named dissents indexed" in page.inner_text("#profile")
+        assert "Browse Alamosa minutes" in page.inner_text("#results")
     payload.update(before)
 
 
