@@ -321,7 +321,7 @@ function makeIndex(m,upcoming) {
   if (m.area===commissionerArea) {
     indexed.outcomes=countyDecisions(indexed);
     indexCountyProposals(indexed);
-  }
+  } else if (m.area===salidaCouncil) indexed.outcomes=salidaDecisions(indexed);
   return indexed;
 }
 function matchesText(text,needed) {

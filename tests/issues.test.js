@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal,URL});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','decisions','documents','briefing','coverage','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','salida-decisions','decisions','documents','briefing','coverage','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -17,6 +17,66 @@ const salida='co-city-salida';
 const chaffee='co-county-chaffee-county';
 const pueblo='co-city-pueblo';
 const ref=setup().issueReference;
+
+function salidaFixture() {
+  const e=setup(), id='0292e9735b1fd1f9', date='2026-09-01', now=new Date().toISOString();
+  const file=vm.runInContext('salidaFile',e);
+  const names=['Alisa Pappenfort','Suzanne Fontana','Aaron Stephens','Wayles Martin','Shelley Schreiner','Joey Rovinsky'];
+  const ids=names.map(n=>salida+'-'+n.toLowerCase().replaceAll(' ','-'));
+  const motion=vm.runInContext('rentalMotion',e)+' Voting Yea: '+names.map(n=>'Council Member '+n.split(' ')[1]).join(', ')+' MOTION PASSED';
+  const proposal='8. Ordinance 2026-22 Rentals. Second reading and public hearing';
+  const item={item:'8',measure:'Ordinance',ref:'2026-22',stage:'amended',proposal,agendaPages:[2],minutesPages:[2],
+    motion,rollCall:{motion:0,yes:ids,no:[]}};
+  const row={area:salida,id,date,session:'City Council Meeting',status:'Scheduled',source:'https://salidaco.portal.civicclerk.com/event/643/overview/files',
+    minutes:file(1419),agenda:file(1402),agendaItems:[proposal],motions:[[2,motion]],votes:Object.fromEntries(ids.map(i=>[i,[[0,'Yes']]])),
+    salidaReview:{event:643,record:id,day:date,checkedAt:now,listedAt:now,archiveAgenda:file(1402),
+      files:{Agenda:1413,Minutes:1419,'Agenda Packet':1414},items:[item]}};
+  const fresh={hidden:true};
+  e.document={getElementById:()=>fresh};
+  e.roster=Object.fromEntries(ids.map((id,i)=>[id,{area:salida,name:names[i]}]));
+  vm.runInContext('people=roster;areas={"co-city-salida":{city:"Salida",kind:"city"}};indexedAt=Date.now()',e);
+  const index=()=>{
+    e.indexed=e.makeIndex(structuredClone(row),false);
+    vm.runInContext('meetings=[indexed]',e);
+    return e.indexed;
+  };
+  return {e,row,item,index,ids,fresh};
+}
+
+test('Salida keeps one combined decision and links the revised agenda for both votes and watches',()=>{
+  const {e,index,ids,fresh}=salidaFixture(),m=index(),[d]=e.verifiedDecisions(m);
+  assert.equal(e.proposalDecision(m,m.entries[0]),d);
+  assert.equal(e.decisionVote(m,d,ids[0]),'Yes');
+  assert.match(e.salidaDetail(m,d),/neither minimum/);
+  const brief=e.briefDecision(m,d);
+  assert.equal(brief.label,'Approved with changes 6–0');
+  assert.ok(brief.path.includes('area=co-city-salida') && brief.path.endsWith('decision=ordinance-2026-22'));
+  assert.match(brief.sources[1].url,/fileId=1413,plainText=false\)#page=2$/);
+  const w={scope:e.decisionScope({area:salida,q:'ordinance 2026-22'}),seen:{},pending:[]};
+  assert.equal(e.decisionRows(w).size,1);
+  assert.equal(e.decisionRows({...w,scope:{...w.scope,area:''}}).size,0);
+  assert.equal(e.decisionRows({...w,scope:{...w.scope,q:'resolution 2026-22'}}).size,0);
+  assert.equal(e.compareDecisionWatch(w,true),0);
+  fresh.hidden=false;
+  assert.equal(e.decisionRows(w).size,0);
+  fresh.hidden=true;
+  assert.equal(e.compareDecisionWatch(w,false),0);
+});
+
+test('Salida hides broken reading, file, roll call and record bindings',()=>{
+  for (const edit of [
+    ({row})=>row.minutesDraft=true,({row})=>row.salidaReview.record='wrong',
+    ({row})=>row.agendaItems[0]+=' changed',({row})=>row.salidaReview.files['Agenda Packet']=999,
+    ({row})=>row.salidaReview.checkedAt='2020-01-01',({row})=>row.salidaReview.listedAt='2020-01-01',
+    ({row})=>row.motions[0][0]=3,({row,ids})=>row.votes[ids[0]][0][1]='No',
+    ({item})=>item.stage='second',({item})=>item.rollCall.yes.pop(),
+    ({row,item})=>row.salidaReview.items.push({...item}),({row,item})=>item.motion=row.motions[0][1].replace('removing','keeping')
+  ]) {
+    const sample=salidaFixture();
+    edit(sample);
+    assert.equal(sample.e.verifiedDecisions(sample.index()).length,0,String(edit));
+  }
+});
 
 test('Colorado Springs binds dissent to the city recap and keeps it out of minutes and verified decisions',()=>{
   const e=setup(), area='co-city-colorado-springs';

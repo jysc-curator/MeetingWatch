@@ -295,6 +295,7 @@ function renderIssue(s) {
     '<div class="bar"><h1>'+esc(item.name)+'</h1><div class="actions">'+controls+'</div></div>'+
     '<p>'+(guide?'<strong>'+esc(final.result)+' · '+stamp(final.date)+'</strong> '+esc(guide.summary):subjectLine(item))+'</p></div></div>'+
     '<div class="wrap issue-layout"><div id="issue-warning"></div><div id="issue-alert"></div>'+
+    (item.area===salidaCouncil?salidaSteps(s.issue):'')+
     (guide?renderGuide(item):s.guide?'<p class="note">The linked explanation is unavailable for these records. Check the sources below.</p>':'')+
     (count>1?'<section class="compare-box"><div class="bar"><h2>'+(guide?'Compare meeting excerpts':'What changed')+'</h2><div class="selectors">'+
       '<label>From <select id="earlier"></select></label><label>To <select id="later"></select></label></div></div>'+

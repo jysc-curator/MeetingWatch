@@ -9,6 +9,7 @@ const issueWatchKey='meetingwatch.research.issues.v1';
 const decisionWatchKey='meetingwatch.research.decisions.v1';
 // An older preview must never turn a county search into a Pueblo watch.
 const countyWatchKey='meetingwatch.research.countyDecisions.v1';
+const salidaWatchKey='meetingwatch.research.salidaDecisions.v1';
 let watches=[], watchError='', checking=false, lastCheck=0;
 function readWatches() {
   try {
@@ -16,13 +17,15 @@ function readWatches() {
     const stages=JSON.parse(localStorage.getItem(stageWatchKey)||'[]');
     const issues=JSON.parse(localStorage.getItem(issueWatchKey)||'[]');
     const decisions=JSON.parse(localStorage.getItem(decisionWatchKey)||'[]');
+    const salida=JSON.parse(localStorage.getItem(salidaWatchKey)||'[]');
     const county=JSON.parse(localStorage.getItem(countyWatchKey)||'[]');
     if (!Array.isArray(searches) || !Array.isArray(issues) || !Array.isArray(decisions) ||
         !Array.isArray(stages) || !stages.every(w=>w?.scope?.period==='upcoming' && Object.hasOwn(agendaStages,w.scope.stage)) ||
         !issues.every(w=>w?.scope?.issue && w.saved) ||
         !decisions.every(w=>w?.scope?.mode==='decisions' && !w.scope.area && !w.scope.issue) ||
+        !Array.isArray(salida) || !salida.every(w=>w?.scope?.mode==='decisions' && w.scope.area===salidaCouncil && !w.scope.issue) ||
         !Array.isArray(county) || !county.every(w=>w?.scope?.mode==='decisions' && w.scope.area===commissionerArea && !w.scope.issue)) throw Error();
-    const list=[...county,...decisions,...issues,...stages,...searches];
+    const list=[...salida,...county,...decisions,...issues,...stages,...searches];
     if (!Array.isArray(list) || !list.every(w=>w && typeof w.name==='string' &&
         typeof w.scope?.q==='string' && w.seen && Array.isArray(w.pending))) throw Error();
     watches=list;
@@ -37,10 +40,11 @@ function persist() {
   try {
     const issues=watches.filter(w=>w.scope.issue);
     const decisions=watches.filter(w=>w.scope.mode==='decisions' && !w.scope.area);
+    const salida=watches.filter(w=>w.scope.mode==='decisions' && w.scope.area===salidaCouncil);
     const county=watches.filter(w=>w.scope.mode==='decisions' && w.scope.area===commissionerArea);
     const stages=watches.filter(w=>w.scope.stage);
     const searches=watches.filter(w=>!w.scope.stage && !w.scope.issue && w.scope.mode!=='decisions');
-    for (const [key,list] of [[countyWatchKey,county],[decisionWatchKey,decisions],[issueWatchKey,issues],[stageWatchKey,stages],[watchKey,searches]]) {
+    for (const [key,list] of [[salidaWatchKey,salida],[countyWatchKey,county],[decisionWatchKey,decisions],[issueWatchKey,issues],[stageWatchKey,stages],[watchKey,searches]]) {
       const data=JSON.stringify(list);
       if (!list.length) localStorage.removeItem(key);
       else if (localStorage.getItem(key)!==data) localStorage.setItem(key,data);
@@ -59,7 +63,7 @@ function matchScope(w) {
   return w.includeFuture?{...w.scope,period:'all'}:w.scope;
 }
 function watchTitle(s) {
-  const place=s.area===commissionerArea?'El Paso County':'Pueblo';
+  const place=s.area===salidaCouncil?'Salida':s.area===commissionerArea?'El Paso County':'Pueblo';
   if (s.mode==='decisions' && s.record) {
     const row=meetings.find(m=>m.id===s.record && m.area===decisionArea(s));
     const d=verifiedDecisions(row).find(d=>String(d.number)===s.decision);
@@ -205,7 +209,7 @@ function showWatches(message='') {
     '<p>Saved only in this browser. Clearing site data removes your searches. We check when you visit and every 15 minutes while Research is open. New records appear after archive updates.</p>'+
     (watchError||message?'<p class="note" role="status">'+esc(watchError||message)+'</p>':'')+
     (watches.length?'<div class="actions"><button id="check-now" '+(checking?'disabled':'')+'>'+(checking?'Checking…':'Check now')+'</button>'+desktop+'</div>'+
-      watches.map(watchRow).join(''):'<p class="note">Use Save search to follow a topic, jurisdiction or official. On <a href="?view=decisions">Pueblo</a> or <a href="'+esc(decisionHome(commissionerArea))+'">El Paso County decisions</a>, choose Watch decisions to follow verified outcomes. You can save a search even before the first match.</p>'));
+      watches.map(watchRow).join(''):'<p class="note">Use Save search to follow a topic, jurisdiction or official. On <a href="?view=decisions">Pueblo</a>, <a href="'+esc(decisionHome(salidaCouncil))+'">Salida</a> or <a href="'+esc(decisionHome(commissionerArea))+'">El Paso County decisions</a>, choose Watch decisions to follow verified outcomes. You can save a search even before the first match.</p>'));
 }
 async function refreshWatches(manual=false) {
   if (checking || (!watches.length && current?.mode!=='briefing') || (!manual && Date.now()-lastCheck<60000)) return;
@@ -295,7 +299,7 @@ function bindWatches() {
   setInterval(()=>refreshWatches(),15*60*1000);
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshWatches();});
   window.addEventListener('storage',e=>{
-    if (e.key!==watchKey && e.key!==issueWatchKey && e.key!==decisionWatchKey && e.key!==countyWatchKey && e.key!==stageWatchKey && e.key!==null) return;
+    if (e.key!==watchKey && e.key!==issueWatchKey && e.key!==decisionWatchKey && e.key!==countyWatchKey && e.key!==salidaWatchKey && e.key!==stageWatchKey && e.key!==null) return;
     readWatches();
     updateBadge();
     if ($('detail').open && $('check-now')) showWatches();
@@ -307,7 +311,7 @@ function bindWatches() {
 function decisionScope(s,exact=false) {
   const scope=exact?{mode:'decisions',q:'',record:s.record,decision:s.decision,decisionDate:'',split:false}:
     {mode:'decisions',q:s.q,member:s.member,choice:s.choice,split:s.split,decisionDate:s.decisionDate};
-  if (s.area===commissionerArea) scope.area=s.area;
+  if (regionalDecision(s.area)) scope.area=s.area;
   return scope;
 }
 function decisionWatchStatus() {
@@ -341,7 +345,8 @@ function decisionRows(w) {
       if (!ballot && w.seen[id]?.names) continue;
       const value={
         text:textHash(JSON.stringify(m.area===commissionerArea?
-          [m.date,d.item,d.reference,d.code,d.status,d.subject]:[m.date,d.item,d.measure,d.title,d.summary])),
+          [m.date,d.item,d.reference,d.code,d.status,d.subject]:m.area===salidaCouncil?
+          [m.date,d.item,d.proposal,d.stage,d.motion.split(' Voting Yea:')[0]]:[m.date,d.item,d.measure,d.title,d.summary])),
         tally:d.yes+'–'+d.no,vote,
         // Ignore checker timestamps, page shifts, file IDs, motion offsets and voter order.
         names:d.choices?textHash(d.choices):ballot?textHash(JSON.stringify([[...ballot.yes].sort(),[...ballot.no].sort()])):''
@@ -374,6 +379,7 @@ function compareDecisionWatch(w,baseline) {
   if (baseline) {
     for (const m of meetings) {
       if (m.area!==decisionArea(w.scope)) continue;
+      if (m.area===salidaCouncil && m.salidaPending && !verifiedDecisions(m).length) held.add(m.id);
       if (m.area===commissionerArea && m.countyVotes?.length && !verifiedDecisions(m).length) held.add(m.id);
       if (m.area==='co-city-pueblo' && m.session==='Council Meeting' &&
           (m.decisionStatus==='unavailable' || (m.decisionReview || reviewedDays.includes(m.date)) &&

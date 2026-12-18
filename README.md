@@ -360,6 +360,10 @@ In [Research](https://jysc-curator.github.io/MeetingWatch/research/), choose [Su
 
 The [coverage notes](docs/SUPPORTING_DOCUMENTS.md) describe automatic county discovery, selected city packet pages, the Colorado Springs gap and when a link is withheld. These documents describe proposals. Use the separate minutes and vote records to verify an outcome.
 
+### Salida council decisions
+
+Open [Salida council decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-city-salida) or compare [both readings of Ordinance 2026-22](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-city-salida&q=Ordinance%202026-22). Choose a result to see the motion, how each council member voted and what changed. The September vote kept the residency change and removed the proposed annual rental minimum. Use **Watch decisions** on the filtered list for both dates or **Watch this decision** for a single reading. [Source checks and limits](docs/SALIDA_DECISIONS.md).
+
 ### El Paso County decisions
 
 Choose [El Paso County decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county) in Research. Try the [July and December votes on parcel 6115011001](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county&q=6115011001). Open a result for the exact wording, each commissioner’s vote and links to the county item, online minutes and voting details. A successful motion to deny means the request was denied. A failed motion alone leaves the underlying question open.
@@ -423,6 +427,8 @@ The [pre-minutes-coverage-20261217 tag](https://github.com/jysc-curator/MeetingW
 The [pre-county-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-minutes-20261217) preserves the release before El Paso County online minutes. To stop county collection, revert the county minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive. Existing public meeting links still work.
 
 The [pre-trinidad-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-trinidad-minutes-20261217) preserves the El Paso County release. To roll back the Trinidad collection and reader changes, revert the Trinidad minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive database and existing feeds.
+
+The [pre-salida-decisions-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-salida-decisions-20261218) preserves the release before Salida decisions. Revert the Salida release commit on public main with `[no-paid-ai]` in the subject. Keep the archive database. The previous preview ignores the new Salida watch key. Existing meeting, issue, Pueblo and county watches stay intact.
 
 The [pre-county-decisions-20261218 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-decisions-20261218) preserves the release before county decisions. Revert the county decisions commit on public main with `[no-paid-ai]`. Keep the archive database and let the normal job rebuild the index. The previous preview ignores the separate county decision watches and retains existing Pueblo watches.
 

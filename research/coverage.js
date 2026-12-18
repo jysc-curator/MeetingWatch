@@ -112,7 +112,7 @@ function jurisdictionCoverage(id) {
     topics:rows.reduce((n,m)=>n+(m.featured?.length||0),0),
     decisions:past.reduce((n,m)=>n+verifiedDecisions(m).length,0),
     documents:rows.flatMap(supportingGroups).reduce((n,g)=>n+g.files.length,0),
-    hasDecisions:past.some(m=>m.decisionReview?.decisions?.length || m.countyDecisions?.items?.length),
+    hasDecisions:past.some(m=>m.decisionReview?.decisions?.length || m.countyDecisions?.items?.length || m.salidaReview?.items?.length),
     hasFiles:rows.some(m=>m.supporting?.items?.length)};
 }
 

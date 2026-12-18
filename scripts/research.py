@@ -16,7 +16,7 @@ from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import capture, fetch_minutes
 from scripts import (alamosa_minutes, alamosa_votes, chaffee, county_minutes, county_votes, manitou,
-                     pueblo_decisions, regions, rollcalls, springs_votes, supporting_documents, trinidad_minutes, trinidad_votes)
+                     pueblo_decisions, regions, rollcalls, salida_decisions, springs_votes, supporting_documents, trinidad_minutes, trinidad_votes)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_agendas(
@@ -438,6 +438,10 @@ def main():
             supporting_documents.attach(db, result, now)
         rollcalls.attach(result)
         if args.regions:
+            try:
+                salida_decisions.attach(db, result, now)
+            except Exception as exc:
+                print(f"::warning::Salida decisions unavailable ({type(exc).__name__})")
             try:
                 springs_votes.attach(db, result, today)
             except Exception as exc:

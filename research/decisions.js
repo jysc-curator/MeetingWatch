@@ -2,11 +2,12 @@
 // Only the archive job verifies PDF bytes. Reject old backups and broken record bindings here too.
 const reviewedDays=['2026-06-22','2026-06-08'];
 const puebloCouncil='co-city-pueblo';
-const decisionArea=s=>s.area===commissionerArea?commissionerArea:puebloCouncil;
-const decisionHome=area=>'?view=decisions'+(area===commissionerArea?'&area='+area:'');
+const regionalDecision=area=>area===commissionerArea || area===salidaCouncil;
+const decisionArea=s=>regionalDecision(s.area)?s.area:puebloCouncil;
+const decisionHome=area=>'?view=decisions'+(regionalDecision(area)?'&area='+area:'');
 const decisionUrl=(m,d)=>decisionHome(m.area)+'&record='+m.id+'&decision='+encodeURIComponent(d.number);
-const resultLabel=d=>(d.status?countyLabels[d.status]:'Approved')+' '+d.yes+'–'+d.no;
-const measureLabel=d=>d.status?'Item '+d.item+' · '+d.reference:d.measure+' '+d.number;
+const resultLabel=d=>(d.stage?salidaLabels[d.stage]:d.status?countyLabels[d.status]:'Approved')+' '+d.yes+'–'+d.no;
+const measureLabel=d=>d.stage?d.measure+' '+d.ref:d.status?'Item '+d.item+' · '+d.reference:d.measure+' '+d.number;
 const puebloFile=id=>'https://puebloco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+id+',plainText=false)';
 function decisionDays() {
   return [...new Set([...reviewedDays,...meetings.filter(m=>m.decisionReview || m.decisionStatus)
@@ -17,7 +18,8 @@ function recentCheck(value,days) {
   return Number.isFinite(age) && age>=-300000 && age<=days*86400000;
 }
 function verifiedDecisions(m) {
-  if (m?.area===commissionerArea && m.outcomes?.length) {
+  if (regionalDecision(m?.area) && m.outcomes?.length) {
+    if (m.area===salidaCouncil && (!recentCheck(m.salidaReview?.checkedAt,7) || !recentCheck(m.salidaReview?.listedAt,2))) return [];
     return $('freshness').hidden && recentCheck(indexedAt,2)?m.outcomes:[];
   }
   const r=m?.decisionReview;
@@ -64,7 +66,7 @@ function indexProposals(m,entries,upcoming) {
   return parts;
 }
 function proposalDecision(m,e) {
-  if (m.area===commissionerArea && e?.type==='agenda' && e.item)
+  if (regionalDecision(m.area) && e?.type==='agenda' && e.item)
     return verifiedDecisions(m).find(d=>d.item===e.item && m.entries.includes(e.original||e));
   if (!e?.item || e.type!=='agenda' || m.archived || m.session!=='Council Meeting') return;
   const decisions=verifiedDecisions(m);
@@ -89,7 +91,7 @@ function awaitingMinutes(m) {
 function proposalOutcome(m,e,detail) {
   if (!e?.item) return '';
   const d=proposalDecision(m,e);
-  if (m.area===commissionerArea) {
+  if (regionalDecision(m.area)) {
     if (!d) return '';
     return '<a class="decision-path" href="'+esc(decisionUrl(m,d))+'">Item '+esc(d.item)+' · '+
       esc(resultLabel(d))+' · View votes'+icon('arrow')+'</a>';
@@ -111,7 +113,7 @@ function proposalOutcome(m,e,detail) {
 // its indexed vote before showing any names, even for a unanimous decision.
 function decisionBallot(m,d) {
   const r=d.rollCall;
-  if (m.area===commissionerArea) return verifiedDecisions(m).includes(d)?r:null;
+  if (regionalDecision(m.area)) return verifiedDecisions(m).includes(d)?r:null;
   if (!r || !validVotingRecord(m) || !Number.isInteger(r.motion) ||
       !d.minutesPages.includes(m.motions[r.motion]?.[0]) ||
       m.decisionReview.decisions.filter(x=>x.rollCall?.motion===r.motion).length!==1 ||
@@ -154,7 +156,7 @@ function namedVotes(m,d) {
     group('Yes',r.yes)+group('No',r.no)+'</section>';
 }
 function profileDecisions(member,choice) {
-  if (![puebloCouncil,commissionerArea].includes(people[member].area)) return '';
+  if (![puebloCouncil,commissionerArea,salidaCouncil].includes(people[member].area)) return '';
   const count=meetings.reduce((n,m)=>n+verifiedDecisions(m).filter(d=>{
     const vote=decisionVote(m,d,member);
     return vote && (!choice || vote===choice);
@@ -166,13 +168,19 @@ function motionDecision(m,entry) {
   if (entry?.type!=='minutes') return '';
   const d=verifiedDecisions(m).find(x=>decisionBallot(m,x)?.motion===entry.index);
   if (!d) return '';
-  if (m.area===commissionerArea)
+  if (regionalDecision(m.area))
     return '<a class="decision-path motion-decision" href="'+esc(decisionUrl(m,d))+'">'+
       esc(resultLabel(d))+' · View decision and votes'+icon('arrow')+'</a>';
   return '<a class="decision-path motion-decision" href="?view=decisions&amp;record='+m.id+'&amp;decision='+encodeURIComponent(d.number)+
     '">'+esc(d.measure)+' '+esc(d.number)+' · '+esc(d.title)+icon('arrow')+'</a>';
 }
 function decisionMatches(m,d,tokens) {
+  if (m.area===salidaCouncil) {
+    if (tokens.some(t=>(/^20\d\d-\d+$/.test(t) && t!==d.ref) ||
+        (tokens.includes('item') && /^\d{1,2}$/.test(t) && t!==d.item))) return false;
+    return matchesText(plain([measureLabel(d),d.title,d.summary,d.proposal,resultLabel(d),
+      'item',d.item,d.yes+'-'+d.no,m.date,stamp(m.date),title(m)].join(' ')),tokens);
+  }
   if (m.area===commissionerArea) {
     if (tokens.some(t=>(/^(?:item )?\d{1,3}\.[a-z]{1,3}(?:\.\d{1,3})?\.?$/.test(t) ||
         /^item \d{1,3}$/.test(t) || (tokens.includes('item') && /^\d{1,3}$/.test(t))) &&
@@ -192,7 +200,7 @@ function matchesDecisionFilters(s,m,d,tokens,vote) {
 }
 function relatedDecisions(s,tokens) {
   if (!tokens.length || s.member || s.period==='upcoming') return '';
-  return [puebloCouncil,commissionerArea].map(area=>{
+  return [puebloCouncil,commissionerArea,salidaCouncil].map(area=>{
     const list=meetings.filter(m=>m.area===area && search(m,[],s))
       .flatMap(m=>verifiedDecisions(m).filter(d=>decisionMatches(m,d,tokens)));
     if (!list.length) return '';
@@ -204,12 +212,12 @@ function decisionPages(m,d) {
   if (m.area===commissionerArea) return '<div class="source-links">'+countySources(m,d).map(([label,url])=>link(label,url)).join('')+'</div>';
   return '<div class="source-links">'+['agenda','minutes'].map(role=>
     d[role+'Pages'].map(n=>link((role==='agenda'?'Agenda':'Minutes')+' p. '+n,
-      (role==='agenda'?puebloFile(m.decisionReview.files.Agenda):m.minutes)+'#page='+n,'file')).join('')
+      (role==='minutes'?m.minutes:m.area===salidaCouncil?salidaFile(m.salidaReview.files.Agenda):puebloFile(m.decisionReview.files.Agenda))+'#page='+n,'file')).join('')
   ).join('')+'</div>';
 }
 function decisionInfo(m,d) {
-  if (m.area===commissionerArea) return '<div class="vote-meta"><span>'+stamp(m.date)+' · '+
-    esc(measureLabel(d))+(d.file?' · '+esc(d.file):'')+'</span><b class="tally'+(d.no?' divided':'')+'">'+esc(resultLabel(d))+'</b></div>';
+  if (regionalDecision(m.area)) return '<div class="vote-meta"><span>'+stamp(m.date)+' · '+
+    (m.area===salidaCouncil?'Item '+esc(d.item)+' · ':'')+esc(measureLabel(d))+(d.file?' · '+esc(d.file):'')+'</span><b class="tally'+(d.no?' divided':'')+'">'+esc(resultLabel(d))+'</b></div>';
   return '<div class="vote-meta"><span>'+stamp(m.date)+' · Item '+esc(d.item)+' · '+esc(d.measure)+' '+
     esc(d.number)+'</span><b class="tally'+(d.no?' divided':'')+'">Approved '+esc(d.yes)+'–'+esc(d.no)+'</b></div>';
 }
@@ -234,8 +242,8 @@ function decisionDialog(m,d) {
       (m?sources(m):'<a href="?area='+decisionArea(current)+'">Browse meeting records</a>'));
     return;
   }
-  if (m.area===commissionerArea) {
-    dialog(countyDecisionDetail(m,d),true);
+  if (regionalDecision(m.area)) {
+    dialog(m.area===salidaCouncil?salidaDetail(m,d):countyDecisionDetail(m,d),true);
     $('watch-decision').onclick=saveDialog;
     decisionWatchStatus();
     return;
@@ -259,7 +267,8 @@ function decisionDialog(m,d) {
 function renderDecisions(s,tokens) {
   const root=$('decision-view');
   const area=decisionArea(s), county=area===commissionerArea;
-  const heading=county?'El Paso County decisions':'Pueblo council decisions';
+  const salida=area===salidaCouncil;
+  const heading=salida?'Salida council decisions':county?'El Paso County decisions':'Pueblo council decisions';
   const records=meetings.filter(m=>m.area===area);
   const groups=records.filter(m=>verifiedDecisions(m).length);
   const selected=groups.filter(m=>!s.decisionDate || m.date===s.decisionDate);
@@ -272,7 +281,7 @@ function renderDecisions(s,tokens) {
   const memberOptions=members.map(id=>'<option value="'+esc(id)+'">'+esc(people[id].name)+'</option>').join('');
   const person=s.member && people[s.member];
   const count=results.reduce((total,g)=>total+g.items.length,0);
-  const dates=county?[...new Set(records.filter(m=>m.countyVotes?.length).map(m=>m.date))]:decisionDays();
+  const dates=salida?groups.map(m=>m.date).sort().reverse():county?[...new Set(records.filter(m=>m.countyVotes?.length).map(m=>m.date))]:decisionDays();
   if (s.decisionDate && !dates.includes(s.decisionDate)) dates.unshift(s.decisionDate);
   const pending=records.filter(m=>m.decisionStatus==='pending' && $('freshness').hidden);
   const unmatched=records.filter(m=>m.decisionStatus==='unmatched' && $('freshness').hidden);
@@ -280,7 +289,7 @@ function renderDecisions(s,tokens) {
   const options=dates.map(date=>'<option value="'+date+'">'+stamp(date)+'</option>').join('');
   const status=(rows,message)=>rows.filter(m=>!s.decisionDate || m.date===s.decisionDate).map(m=>
     '<p class="decision-status"><a href="?record='+m.id+'">'+stamp(m.date)+icon('arrow')+'</a>'+message+'</p>').join('');
-  const limit=county?Math.max(1,s.page||1)*30:count;
+  const limit=regionalDecision(area)?Math.max(1,s.page||1)*30:count;
   let remaining=limit;
   const visible=results.map(({m,items})=>{
     const shown=items.slice(0,remaining);
@@ -289,11 +298,12 @@ function renderDecisions(s,tokens) {
   }).filter(g=>g.items.length);
   document.title=(person?person.name+' · ':'')+heading+' · MeetingWatch Research';
   root.innerHTML='<div class="hero"><div class="wrap"><a href="./">← Meeting search</a>'+
-    '<h1>'+heading+'</h1><p>'+(county?'See what commissioners voted on, which motions passed and how each person voted.':
+    '<h1>'+heading+'</h1><p>'+(salida?'Follow a proposal from first reading to the final vote. Open a decision to see the motion, names and original pages.':
+      county?'See what commissioners voted on, which motions passed and how each person voted.':
       'Newest verified approvals first. Open a decision to share it or check the vote in the city’s minutes.')+'</p></div></div>'+
     '<div class="wrap decision-layout"><form id="decision-filters" role="search">'+
     '<label class="decision-place">Jurisdiction<select id="decision-area"><option value="'+puebloCouncil+'">Pueblo</option>'+
-    '<option value="'+commissionerArea+'">El Paso County</option></select></label>'+
+    '<option value="'+commissionerArea+'">El Paso County</option><option value="'+salidaCouncil+'">Salida</option></select></label>'+
     '<label>Search decisions<input id="decision-query" type="search" maxlength="160" placeholder="Topic, item or number" value="'+esc(s.q)+'"></label>'+
     '<label>Meeting date<select id="decision-date"><option value="">All meetings</option>'+options+'</select></label>'+
     '<label>Official<select id="decision-member"><option value="">All officials</option>'+memberOptions+'</select></label>'+
@@ -305,9 +315,10 @@ function renderDecisions(s,tokens) {
     '<button class="copy">'+icon('link')+' Share</button></div></div>'+
     (person?'<div class="decision-person"><b>'+esc(person.name)+(s.choice?' voted '+s.choice:'')+'</b>'+
       '<a href="?area='+area+'&amp;member='+encodeURIComponent(s.member)+
-      (county && s.choice?'&amp;choice='+s.choice:'')+'#profile">'+(county && s.choice?'All '+s.choice+' votes':'All indexed motions')+icon('arrow')+'</a></div>':'')+
+      (regionalDecision(area) && s.choice?'&amp;choice='+s.choice:'')+'#profile">'+(regionalDecision(area) && s.choice?'All '+s.choice+' votes':'All indexed motions')+icon('arrow')+'</a></div>':'')+
     (county?'<p class="decision-scope">Matched county agenda items, online minutes and voting pages. Written minutes may still await approval. A Yes vote supports the motion, including a motion to deny.</p>'+
       countyConflicts(selected,s,tokens):
+      salida?'<p class="decision-scope">Selected ordinances and resolutions since August 4, 2026. Each reading counts once. A first reading advances a proposal to a hearing. We show votes only when the agenda, motion and all six names match.</p>':
       '<p class="decision-scope">Regular meetings from October 26, 2026 onward, plus two June meetings. Only individually verified approvals are shown. Other items may also have passed.</p>')+
     status(pending,'Awaiting published minutes')+status(unmatched,'Minutes posted · No individual approvals verified')+
     (missing.length?'<p class="note">Verification unavailable for '+missing.map(stamp).join(' and ')+
@@ -316,7 +327,7 @@ function renderDecisions(s,tokens) {
       '<a href="?record='+m.id+'">Full meeting '+icon('arrow')+'</a></div>'+
       items.map(d=>decisionCard(m,d,tokens)).join('')+'</div>').join('')+
     (count>limit?'<button id="more-decisions" class="decision-path">Show more decisions · '+limit+' of '+count+icon('arrow')+'</button>':'')+
-    (!count && (selected.length || county)?'<p class="empty">No verified matches in this selection. Try a shorter search or clear the filters.</p>':'')+
+    (!count && (selected.length || regionalDecision(area))?'<p class="empty">No verified matches in this selection. Try a shorter search or clear the filters.</p>':'')+
     '</section></div>';
   $('decision-results').prepend($('freshness'),$('alert-banner'));
   $('decision-area').value=area;

@@ -28,6 +28,12 @@ function briefDecision(m,d) {
       path:decisionUrl(m,d),sources:countySources(m,d).map(([label,url])=>briefSource(label,url))};
   }
   const sources=d.minutesPages.map(page=>briefSource('Minutes',m.minutes,page));
+  if (m.area===salidaCouncil) {
+    return {id:m.id+':decision:'+d.number,m,group:'decisions',label:resultLabel(d),
+      headline:d.title,body:d.summary,measure:measureLabel(d)+' · Item '+d.item,
+      vote:dissent?.length?'Voted No — '+dissent.join(', '):'',path:decisionUrl(m,d),
+      sources:[...sources,briefSource('Agenda',salidaFile(m.salidaReview.files.Agenda),d.agendaPages[0])]};
+  }
   return {id:m.id+':decision:'+d.number,m,group:'decisions',label:'Approved '+d.yes+'–'+d.no,
     headline:d.title,body:briefShort(d.summary,240),measure:d.measure+' '+d.number+' · Item '+d.item,
     vote:dissent?.length?'Voted No — '+dissent.join(', '):'',

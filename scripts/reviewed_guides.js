@@ -27,7 +27,7 @@ function links(html) {
 function snapshot([name, key, edition, actions]) {
   const fixture = records(name);
   const env = vm.createContext({fixture, roster, key, AbortSignal, fetch: () => new Promise(() => {})});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','decisions','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','salida-decisions','decisions','research']) {
     vm.runInContext(load('research/' + file + '.js'), env);
   }
   const guide = vm.runInContext('areas={[key.split("/")[0]]:{city:fixture.meetings[0].city,kind:"city"}};' +

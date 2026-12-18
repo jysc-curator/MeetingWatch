@@ -47,7 +47,7 @@ def check(browser, width):
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
         if name not in {"research.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
-                        "zoning.js", "spending.js", "county-decisions.js", "decisions.js", "research.css", "range.svg", "index.html"}:
+                        "zoning.js", "spending.js", "county-decisions.js", "salida-decisions.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
