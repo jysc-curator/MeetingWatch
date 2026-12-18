@@ -186,7 +186,7 @@ def download(row):
     return fetch_minutes(row["agenda_url"])[0]
 
 
-def update(db, today, reader, limit=None):
+def update(db, today, reader, limit=None, *, checks=None):
     pending = db.execute("""
         SELECT m.* FROM meetings m LEFT JOIN research_agendas a
           USING(meeting_key,meeting_date,session,agenda_url)
@@ -204,6 +204,8 @@ def update(db, today, reader, limit=None):
         attempts += 1
         text = reader(row)
         excerpts = extracts(row, text)
+        if checks is not None and not excerpts and not cover_matches(row, text or ""):
+            checks[digest(row["meeting_key"])[:16]] = "mismatch" if (text or "").strip() else "unreadable"
         if excerpts:
             db.execute("INSERT INTO research_agendas VALUES (?,?,?,?,?,?,?)",
                        (row["meeting_key"], row["meeting_date"], row["session"], row["agenda_url"],
@@ -370,20 +372,23 @@ def main():
     if not args.db.is_file():
         raise ValueError("A populated archive is required")
     today = now_mt().date()
+    checks = {k: {} for k in ("agendas", "regional", "county", "trinidad")}
     with sqlite3.connect(args.db) as db:
         db.row_factory = sqlite3.Row
         db.executescript(SCHEMA + regions.SCHEMA)
         if args.cache:
             print("Imported agendas", update(db, today, lambda row: cached_text(args.cache, row)))
         if args.fetch:
-            print("New agendas", update(db, today, download, min(8, args.fetch)))
+            print("New agendas", update(db, today, download, min(8, args.fetch), checks=checks["agendas"]))
         unavailable = set()
         now = datetime.now(timezone.utc)
         if args.regions or args.regional_cache:
             for area in regions.ADDITIONAL:
                 db.execute("SAVEPOINT refresh")
                 try:
-                    count = regions.refresh(db, area, now, args.regional_cache)
+                    regional = {}
+                    count = regions.refresh(db, area, now, args.regional_cache, checks=regional)
+                    checks["regional"].update(regional)
                     print(area.name, count, "records checked")
                 except Exception as exc:
                     db.execute("ROLLBACK TO refresh")
@@ -393,15 +398,22 @@ def main():
                     db.execute("RELEASE refresh")
         result = export(db, today)
         if args.regions:
-            trinidad_minutes.attach(db, result, today)
+            trinidad_minutes.attach(db, result, today, checks=checks["trinidad"])
         active = json.loads(args.active.read_bytes()) if args.active else None
         regions.attach(db, result, active, now, unavailable)
         if args.regions:
-            county_minutes.attach(db, result, today)
+            county_minutes.attach(db, result, today, checks=checks["county"])
             pueblo_decisions.attach(result)
             pueblo_decisions.refresh(db, result, now)
             supporting_documents.attach(db, result, now)
         rollcalls.attach(result)
+        if args.regions and args.active:
+            # A reporting problem must never prevent publication of the archive.
+            try:
+                from scripts import coverage_monitor
+                coverage_monitor.attach(db, result, checks, args.active, args.output)
+            except Exception as exc:
+                print(f"::warning::Coverage report incomplete ({type(exc).__name__})")
         print("Upcoming", len(result["upcoming"]), "roll call profiles", len(result["people"]))
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Archive integrity check failed")

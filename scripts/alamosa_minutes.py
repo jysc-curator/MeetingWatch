@@ -110,13 +110,16 @@ def motions(text):
             break
 
 
-def discover(rows, today, page, fetch, get=requests.get):
+WINDOW_DAYS = 180
+
+
+def discover(rows, today, page, fetch, get=requests.get, *, checks=None):
     """Limit historical checks per deployment. A failed check cannot erase a prior link."""
     checked = 0
     for row in sorted(rows, key=lambda m: m["date"], reverse=True):
         if (row.get("city") != "Alamosa" or row.get("status") != "Scheduled"
                 or row.get("stale_from_previous_run") or row.get("agenda_is_draft")
-                or not (today - timedelta(days=180)).isoformat() <= row["date"] < today.isoformat()
+                or not (today - timedelta(days=WINDOW_DAYS)).isoformat() <= row["date"] < today.isoformat()
                 or not (detail := DETAIL.fullmatch(row.get("source") or ""))):
             continue
         if checked >= 24:
@@ -129,6 +132,8 @@ def discover(rows, today, page, fetch, get=requests.get):
                 raise ValueError("Portal unavailable")
             url = candidate(row, response.json())
             if not url:
+                if checks is not None:
+                    checks[row["source"]] = "no-link"
                 if SIGNED.fullmatch(row.get("minutes_url") or ""):
                     removed = row.pop("minutes_url")
                     yield dict(row, withdrawn=removed)
@@ -139,8 +144,12 @@ def discover(rows, today, page, fetch, get=requests.get):
             if not valid_minutes(dict(row, start_time_local=clock), fetch(url)[0]):
                 raise ValueError("Minutes did not match")
             row["minutes_url"] = url
+            if checks is not None:
+                checks[row["source"]] = "linked"
             yield dict(row, start_time_local=clock)
         except Exception as exc:
+            if checks is not None:
+                checks[row["source"]] = "incomplete"
             reason = str(exc) if type(exc) is ValueError else type(exc).__name__
             print(f"::warning::Alamosa {row['date']} minutes check incomplete ({reason})")
 
@@ -169,12 +178,13 @@ def refresh(folder, channel=None):
         try:
             page = browser.new_page()
             page.set_default_timeout(8000)
-            updates = list(discover(recent + older, now_mt().date(), page, fetch_minutes))
+            checks = {}
+            updates = list(discover(recent + older, now_mt().date(), page, fetch_minutes, checks=checks))
         finally:
             browser.close()
     # Only the archive job needs the extra matches beyond the public card window.
     extra = [m for m in updates if m["source"] not in existing]
-    artifact = dict(generated_at_utc=feed["generated_at_utc"], meetings=extra)
+    artifact = dict(generated_at_utc=feed["generated_at_utc"], meetings=extra, checks=checks)
     (folder / "alamosa-minutes.json").write_text(json.dumps(artifact), encoding="utf8")
     temp = folder / "history.updated"
     temp.write_text(json.dumps(feed, indent=2) + "\n", encoding="utf8")

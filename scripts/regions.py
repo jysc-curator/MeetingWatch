@@ -37,6 +37,7 @@ CORE = {name: Area("CO", "county" if name.endswith(" County") else "city", name,
 CHAFFEE = Area("CO", "county", "Chaffee County", "America/Denver", "chaffeecoco")
 MANITOU = Area("CO", "city", "Manitou Springs", "America/Denver", "manitouspringsco")
 ADDITIONAL = (CHAFFEE, MANITOU)
+LOOKBACK_DAYS = 64
 AREAS = {a.key: a for a in (*CORE.values(), *ADDITIONAL)}
 
 SCHEMA = """
@@ -209,9 +210,9 @@ def motion_items(text):
     return result
 
 
-def refresh(db, area, now, cache=None):
+def refresh(db, area, now, cache=None, *, checks=None):
     today = area.local_day(now)
-    start = today.replace(month=1, day=1) if cache else today-timedelta(days=64)
+    start = today.replace(month=1, day=1) if cache else today-timedelta(days=LOOKBACK_DAYS)
     end = today+timedelta(days=45)
     events = (json.loads((cache / (area.portal+".json")).read_bytes()) if cache
               else calendar(area, start, end))
@@ -226,6 +227,8 @@ def refresh(db, area, now, cache=None):
         key = int(event["id"])
         seen.add(key)
         prior = old.get(key, {})
+        if checks is not None:
+            checks[row["id"]] = {"minutes": "linked" if row["minutes"] else "no-link"}
         for kind, field in (("agenda", "agendaItems"), ("minutes", "motions")):
             if not row[kind]:
                 continue
@@ -240,7 +243,11 @@ def refresh(db, area, now, cache=None):
                 text = read_file(area, row[kind], cache)
                 if cover_ok(area, row, text, kind):
                     row[field] = agenda_items(text) if kind == "agenda" else motion_items(text)
+                elif checks is not None:
+                    checks[row["id"]][kind] = "mismatch" if (text or "").strip() else "unreadable"
             except Exception as exc:
+                if checks is not None:
+                    checks[row["id"]][kind] = "unreadable"
                 print(area.name, key, kind, type(exc).__name__)
         if row != prior:
             db.execute("INSERT OR REPLACE INTO regional_records VALUES(?,?,?,?,?)",

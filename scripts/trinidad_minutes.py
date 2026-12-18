@@ -135,7 +135,7 @@ def read_record(job, today, fetch):
                 motions=list(excerpts(pages)) if pages else None)
 
 
-def refresh(db, today, *, listing=city.fetch_year_page, fetch=fetch_minutes, first=FIRST_YEAR):
+def refresh(db, today, *, listing=city.fetch_year_page, fetch=fetch_minutes, first=FIRST_YEAR, checks=None):
     """Cache checked files. Revisit current and prior years, then check older years fortnightly."""
     db.execute("""CREATE TABLE IF NOT EXISTS trinidad_years(
         year INTEGER PRIMARY KEY, checked TEXT NOT NULL, records TEXT NOT NULL)""")
@@ -156,6 +156,8 @@ def refresh(db, today, *, listing=city.fetch_year_page, fetch=fetch_minutes, fir
                 if page is None:
                     raise ValueError("Calendar unavailable")
                 current = listings(page, year, today)
+                if checks is not None:
+                    checks[year] = dict.fromkeys(current, "listed")
             except Exception as exc:
                 print(f"::warning::Trinidad {year} calendar unavailable ({type(exc).__name__})")
                 continue
@@ -173,6 +175,8 @@ def refresh(db, today, *, listing=city.fetch_year_page, fetch=fetch_minutes, fir
                         kept[day] = record
                     else:
                         interrupted = True
+                        if checks is not None:
+                            checks[year][day] = "incomplete"
                         print(f"::warning::Trinidad minutes unavailable for {day}")
             # Retry unfinished historical years next run. Never trust an old revision at a new URL.
             stamp = checked if interrupted else today

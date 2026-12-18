@@ -9,7 +9,7 @@ const plural = (count, word) => count.toLocaleString()+' '+word+(count===1?'':'s
 const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && Number.isFinite(Date.parse(s)) &&
   new Date(s).toISOString().slice(0,10)===s ? s : '';
 const perPage = 10;
-let areas={}, people={}, states=[], indexedAt=0;
+let areas={}, people={}, states=[], indexedAt=0, coverageReport;
 let meetings = [], cities = [], asOf = '', loaded = false, current, matches;
 
 function link(name, url, symbol='external') {
@@ -734,6 +734,7 @@ async function loadIndex() {
       $('energy-example').textContent=issueIndex.get('co-city-salida/ordinance-2026-23')?.guide?
         'Salida energy code explained':'Salida energy code';
       indexedAt=version;
+      coverageReport=payload.monitor;
       asOf=payload.asOf;
       $('state-filter').hidden=states.length<2;
       $('state').innerHTML='<option value="">All states</option>'+states.map(st=>'<option>'+esc(st)+'</option>').join('');

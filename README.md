@@ -186,6 +186,17 @@ The [2025](https://www.trinidad.co.gov/government/agendas___minutes/2025.php) an
 
 After editorial processing, `python -m scripts.trinidad_minutes` checks recent history. The Research archive checks the current and previous years on each refresh and older annual lists every 14 days. Only explicit city links qualify. The PDF must record a regular council meeting on the listed day and have a closing and attestation block. Each searchable excerpt includes a mover, second and explicit result on one PDF page. No named votes or final decisions are inferred. Records are cached in the archive database. Changed links trigger a fresh check. Unchanged PDFs are due for rechecking after five days for recent years and 90 days for older years. No model calls are involved.
 
+## Automated coverage checks
+
+Open **Collection checks** in [Research coverage](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage) to inspect the affected meetings and public sources. After each successful site run, the existing [archive workflow](https://github.com/jysc-curator/MeetingWatch/actions/workflows/archive.yml) adds a summary and groups new findings by jurisdiction and type. The first report establishes the baseline. Unchanged findings stay visible without another monitor warning. A new age band triggers a fresh warning. These are GitHub Actions annotations. No email, new job, external request or AI call is added.
+
+- **Calendars.** Check all eight jurisdictions. Separate failed or partial checks from a successful calendar with no dates in the next 30 days. Flag the disappearance of at least two dates representing at least half the previously expected listings. Exclude elapsed dates and reported cancellations. Preserve the earlier comparison during outages and large declines.
+- **Minutes.** Show 30–59, 60–89 and 90–180 days since the scheduled date. Exclude cancellations, unconfirmed meetings, informal and work sessions and draft agendas. Draft minutes alone leave a gap. Colorado Springs lacks a reliable minutes collector and is excluded. A missing link can reflect publication elsewhere, another document format or a closed lookup window.
+- **Verification.** Report failed reads and mismatches from existing collection attempts. A link with zero motion excerpts is insufficient evidence of a failed read. Alamosa uses a matching deployment artifact for its signed minutes checks. A manual retry without that artifact reports unconfirmed checks for missing records. No saved link or verified vote is removed by the monitor.
+- **Deadlines.** Warn during the last 14 days of routine minutes lookups for missing links. Pueblo and Salida use 60 days, Chaffee County and Manitou Springs 64, and Alamosa and El Paso County 180. Pueblo's approval checks and Trinidad's yearly listings have separate schedules. Flag council rosters 60 days before the inclusive cutoff and again after expiration. Unverified attendance keeps names off new roll calls.
+
+The report is a snapshot. Research labels a feed over 36 hours old. A stopped workflow cannot issue its own warning. Check the Actions run if the report is late or unavailable.
+
 ## Long-term public history
 
 [Archive meeting history](https://github.com/jysc-curator/MeetingWatch/actions/workflows/archive.yml) runs after a successful production deployment. It reads that run's paired feeds and updates [the SQLite archive and research guide](https://github.com/jysc-curator/MeetingWatch/tree/codex/meetingwatch-archive) on its own branch. Archive errors cannot block the public site. Manual retries on main use the current live feeds. The archive requires an existing, nonempty database and checks integrity before pushing. It never prunes records at 60 days. The separate public history filter still uses 60 days.
@@ -380,6 +391,8 @@ The [pre-minutes-coverage-20261217 tag](https://github.com/jysc-curator/MeetingW
 The [pre-county-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-minutes-20261217) preserves the release before El Paso County online minutes. To stop county collection, revert the county minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive. Existing public meeting links still work.
 
 The [pre-trinidad-minutes-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-trinidad-minutes-20261217) preserves the El Paso County release. To roll back the Trinidad collection and reader changes, revert the Trinidad minutes commit on public main with `[no-paid-ai]` in the subject. Keep the archive database and existing feeds.
+
+The [pre-coverage-monitor-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-coverage-monitor-20261217) preserves the release before automated checks. Revert the monitor commit on public main with `[no-paid-ai]` in the subject. Keep the archive, watchlists and additive minutes failure table. The previous viewer ignores the report.
 
 The [pre-council-terms-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-council-terms-20261217) preserves the release before the 2027 roster changes. Revert the council terms commit on public main with `[no-paid-ai]` in the subject to return to 2026-only named votes. Keep the archive and its additive attendance table.
 

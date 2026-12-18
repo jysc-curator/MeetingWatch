@@ -83,6 +83,7 @@ def test_pages_and_vote_exceptions_stay_with_the_motion():
 def test_archive_backfills_and_preserves_card_without_duplicate_ids():
     db = sqlite3.connect(":memory:")
     calls = []
+    checks = {}
 
     def run(records, listing=ROW, text=PDF, today=TODAY):
         def fetch(url):
@@ -90,12 +91,14 @@ def test_archive_backfills_and_preserves_card_without_duplicate_ids():
             return text, ""
         result = {"meetings": records}
         tm.attach(db, result, today, listing=lambda y: page(listing) if listing else None,
-                  fetch=fetch, first=2026)
+                  fetch=fetch, first=2026, checks=checks)
         return result["meetings"]
 
     assert run([], ROW.replace(">Minutes<", ">No files<")) == []
+    assert checks == {2026: {}}
     assert calls == []
     added, = run([])
+    assert checks[2026][added["date"]] == "listed"
     assert added["motions"] == [[2, MOTION]] and added["agenda"] is None
     current, = run([record()])
     assert (current["id"], current["agendaItems"], current["minutes"]) == ("same-id", ["Original evidence"], URL)

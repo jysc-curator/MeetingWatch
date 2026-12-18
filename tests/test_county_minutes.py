@@ -119,6 +119,7 @@ def test_archive_rechecks_removal_mismatch_and_transient_failure():
     db.execute("CREATE TABLE meetings(meeting_key, scheduled_time, city)")
     db.execute("INSERT INTO meetings VALUES('board','9:00 AM',?)", (county.CITY_NAME,))
 
+    checks = {}
     def replay(html, age=1, **fields):
         def read(url):
             assert url == SOURCE
@@ -127,11 +128,13 @@ def test_archive_rechecks_removal_mismatch_and_transient_failure():
             return html
 
         m = record(**fields)
-        county.attach(db, {"meetings": [m]}, DAY+timedelta(days=age), read=read)
+        county.attach(db, {"meetings": [m]}, DAY+timedelta(days=age), read=read, checks=checks)
         return m
 
     assert replay(HTML)["motions"]
+    assert list(checks.values()) == ["linked"]
     assert replay(None, 2)["countyChecked"] == (DAY+timedelta(days=1)).isoformat()
+    assert list(checks.values()) == ["incomplete"]
     assert not replay(None, 9)["minutes"]
     assert not replay(None, 2, agenda=AGENDA+"1")["minutes"]
     assert not replay(HTML, 2, status="Canceled")["minutes"]

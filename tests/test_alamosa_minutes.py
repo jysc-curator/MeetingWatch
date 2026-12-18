@@ -88,11 +88,14 @@ def test_requires_visible_link_and_correct_time_and_keeps_previous_on_transient_
     assert list(al.discover([row], TODAY, page, fetch, get))[0]["minutes_url"] == LINK
     fetch.assert_called_once_with(LINK)
     get.side_effect = TimeoutError
-    assert not list(al.discover([row], TODAY, page, fetch, get))
+    checks = {}
+    assert not list(al.discover([row], TODAY, page, fetch, get, checks=checks))
+    assert checks == {row["source"]: "incomplete"}
     assert row["minutes_url"] == LINK
     get.side_effect = None
     get.return_value = SimpleNamespace(status_code=200, json=lambda: listing())
-    assert list(al.discover([row], TODAY, page, fetch, get))[0]["withdrawn"] == LINK
+    assert list(al.discover([row], TODAY, page, fetch, get, checks=checks))[0]["withdrawn"] == LINK
+    assert checks == {row["source"]: "no-link"}
     assert not row.get("minutes_url")
 
 

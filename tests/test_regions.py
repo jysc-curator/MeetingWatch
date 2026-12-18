@@ -88,7 +88,9 @@ def test_keep_outages_separate_and_recheck_document_revisions(db, monkeypatch):
     assert not data["meetings"] and row["unconfirmed"] and row["agendaItems"]
     monkeypatch.setattr(regions, "read_file", lambda *_: "")
     events[0] = dict(EVENT, publishedFiles=[dict(type="Agenda", fileId=172, name="Final")])
-    regions.refresh(db, MANITOU, NOW)
+    checks = {}
+    regions.refresh(db, MANITOU, NOW, checks=checks)
+    assert checks[row["id"]] == {"agenda": "unreadable", "minutes": "no-link"}
     regions.attach(db, data, now=NOW.replace(day=16))
     changed, = data["meetings"]
     assert not data["upcoming"] and changed["id"] == row["id"]

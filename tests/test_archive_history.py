@@ -80,6 +80,11 @@ def test_reject_mismatched_minutes_and_ambiguous_vote(db):
                  TEXT.replace("CITY HALL PLACE", "OTHER TOWN")):
         history.collect_minutes(db, 1, lambda url: (text, ""))
     assert not db.execute("SELECT * FROM minutes").fetchall()
+    assert db.execute("SELECT url,reason FROM minutes_failures").fetchall() == [(URL, "mismatch")]
+    history.collect_minutes(db, 1, lambda url: (None, "private diagnostic"))
+    assert db.execute("SELECT url,reason FROM minutes_failures").fetchall() == [(URL, "unreadable")]
+    history.collect_minutes(db, 1, lambda url: (TEXT, ""))
+    assert not db.execute("SELECT * FROM minutes_failures").fetchall()
     assert list(history.motions("A moved to appeal. B moved to amend. Roll call. Motion passed.")) == []
     assert list(history.motions("A proposed a resolution for consideration. Motion Passed.")) == []
 

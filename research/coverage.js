@@ -158,6 +158,43 @@ function openCoverageMetric(key,id) {
 function countyMinutesSearch() {
   return link('El Paso County Document Search','https://www.agendasuite.org/iip/elpaso/search');
 }
+function collectionChecks() {
+  if (coverageReport?.version!==1 || !Array.isArray(coverageReport.findings))
+    return '<p class="coverage-note">Collection checks are unavailable for this copy of the archive.</p>';
+  const byId=new Map(meetings.map(m=>[m.id,m]));
+  const groups={calendar:'Calendar changes',document:'Verification gaps',deadline:'Review deadlines',
+    minutes:'Meetings without a final minutes link'};
+  const entries=coverageReport.findings.filter(f=>f && Object.hasOwn(groups,f.kind) &&
+    typeof f.text==='string' && cities.includes(f.area) && (!f.record || byId.get(f.record)?.area===f.area));
+  const counts=Object.keys(groups).map(key=>entries.filter(f=>f.kind===key).length);
+  const bands={30:'30–59 days',60:'60–89 days',90:'90–180 days'};
+  function line(f) {
+    const m=byId.get(f.record);
+    const where=esc(areaName(f.area));
+    const label=m?'<a href="?period=all&amp;record='+m.id+'">'+where+' · '+stamp(m.date)+'</a>':
+      f.kind==='calendar'?'<a href="?period=upcoming&amp;area='+encodeURIComponent(f.area)+'">'+where+'</a>':where;
+    return '<li><strong>'+label+'</strong><span>'+esc(f.text)+'</span>'+
+      (m?.source?link('Source',m.source):'')+'</li>';
+  }
+  function section(key,title,rows) {
+    if (!rows.length) return '';
+    const list=items=>'<ul>'+items.map(line).join('')+'</ul>';
+    const body=key==='minutes'?Object.entries(bands).map(([band,label])=>{
+      const items=rows.filter(f=>f.band===Number(band));
+      return items.length?'<h4>'+label+' · '+items.length+'</h4>'+list(items):'';
+    }).join(''):list(rows);
+    return '<section><h3>'+title+'</h3>'+body+'</section>';
+  }
+  const stale=Date.now()-indexedAt>36*3600000;
+  return '<details id="collection-checks"><summary>'+(stale?'Older collection checks':'Collection checks')+
+    '<span>'+[plural(counts[0],'calendar flag'),plural(counts[1],'verification gap'),
+      plural(counts[2],'deadline'),plural(counts[3],'minutes gap')+' (30+ days)'].join(' · ')+'</span></summary>'+
+    '<p>As of '+stamp(asOf)+'. '+(stale?'The feed is over 36 hours old. Check official sources for updates. ':'')+
+    'Days are counted from the scheduled date. A missing link cannot tell us whether a meeting took place or minutes were published elsewhere.</p>'+
+    '<p>Minutes checks cover the last 180 days, excluding work sessions, informal sessions, unconfirmed dates, draft agendas and cancellations. '+
+    'Colorado Springs minutes are not monitored. Failed or unmatched lookups appear under verification gaps.</p>'+
+    Object.entries(groups).map(([key,title])=>section(key,title,entries.filter(f=>f.kind===key))).join('')+'</details>';
+}
 function renderCoverage(tools) {
   document.title='Coverage by jurisdiction · MeetingWatch Research';
   const rows=cities.map(jurisdictionCoverage);
@@ -167,7 +204,7 @@ function renderCoverage(tools) {
     '<h1>Coverage by jurisdiction</h1><p>Compare what you can search and verify in '+plural(cities.length,'jurisdiction')+'.</p>'+
     '<div class="coverage-totals"><a href="./">'+plural(past,'past meeting')+icon('arrow')+'</a>'+
     '<a href="?period=upcoming">'+future+' upcoming listings'+icon('arrow')+'</a></div></div></div>'+
-    '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+
+    '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools?'':collectionChecks())+
     '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools?' aria-current="page"':'')+'>Meeting records</a>'+
     '<a href="?view=coverage&amp;show=tools"'+(tools?' aria-current="page"':'')+'>Research tools</a></div>'+
     '<p class="coverage-note">'+(tools?'Counts include past and upcoming records. Named votes count individual yes or no votes, including procedural motions.':

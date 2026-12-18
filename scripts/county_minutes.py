@@ -225,7 +225,7 @@ def refresh(records, today, *, search=calendar, read=download, cover=cover_text)
             yield record, result
 
 
-def attach(db, payload, today, **options):
+def attach(db, payload, today, *, checks=None, **options):
     # Retain a historical snapshot after the rolling check window. Bind it to the
     # original meeting rather than changing keys, URLs or other archived evidence.
     db.execute("""CREATE TABLE IF NOT EXISTS county_minutes(
@@ -239,6 +239,9 @@ def attach(db, payload, today, **options):
     bindings = {m["id"]: json.dumps([m["date"], clock, m["session"], m["source"], m["agenda"]])
                 for m, clock in records}
     for m, result in refresh(records, today, **options):
+        if checks is not None:
+            checks[m["id"]] = ("incomplete" if result is None else "unmatched" if not result
+                               else "linked" if result.get("minutes") else "no-link")
         if result is None:
             continue  # Transport failure. Allow a dated copy for up to seven days.
         if result:

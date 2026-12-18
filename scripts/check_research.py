@@ -178,6 +178,24 @@ def check_schedule(page, payload):
     page.click("#close")
     page.click("#coverage")
     page.wait_for_selector(".coverage-grid")
+    assert not page.locator("#collection-checks").count()
+    example = payload["meetings"][0]
+    payload["monitor"] = dict(version=1, findings=[
+        dict(kind="minutes", area=example["area"], record=example["id"], band=60, text="Draft only."),
+        dict(kind="calendar", area=TX, text="No upcoming dates."),
+        dict(kind="document", area=CO, record="0"*16, text="Removed record.")])
+    page.reload()
+    page.click("#collection-checks summary")
+    assert "60–89 days · 1" in page.inner_text("#collection-checks")
+    assert page.locator("#collection-checks li").count() == 2
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('#collection-checks a[href*="record="]')
+    page.wait_for_selector("#content #heading")
+    assert "record=" + example["id"] in page.url
+    page.click("#close")
+    payload.pop("monitor")
+    page.click("#coverage")
+    page.wait_for_selector(".coverage-grid")
     assert page.locator(".coverage-grid tbody tr").count() == 2
     assert page.locator(".metric-unconfirmed a").count() == 1
     assert page.locator(".metric-canceled a").count() == 1

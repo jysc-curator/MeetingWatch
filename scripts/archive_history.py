@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS motion_excerpts(
 CREATE TABLE IF NOT EXISTS council_attendance(
     document INTEGER PRIMARY KEY REFERENCES minutes, present TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS minutes_failures(
+    meeting_key TEXT PRIMARY KEY, meeting_date TEXT, url TEXT, reason TEXT
+);
 CREATE VIEW IF NOT EXISTS motions_for_review AS
     SELECT m.city,m.meeting_date,m.session,e.result,e.evidence,e.page,d.url,d.text_sha256
     FROM meetings m JOIN minutes d USING(meeting_key,meeting_date)
@@ -299,8 +302,11 @@ def collect_minutes(db, limit, fetch):
             valid = text and matches_minutes(city, day, session, text)
             excerpts = motions(text, city) if valid else ()
         if not valid:
+            db.execute("INSERT OR REPLACE INTO minutes_failures VALUES(?,?,?,?)",
+                       (key, day, url, "mismatch" if (text or "").strip() else "unreadable"))
             print(f"Skipped unreadable or mismatched minutes for {city} {day}")
             continue
+        db.execute("DELETE FROM minutes_failures WHERE meeting_key=?", (key,))
         digest = hashlib.sha256(text.encode()).hexdigest()
         doc = db.execute("INSERT INTO minutes VALUES(NULL,?,?,?,?,?)",
                          (key, day, url, digest, datetime.now(timezone.utc).isoformat())).lastrowid
