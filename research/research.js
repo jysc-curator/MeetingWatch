@@ -346,7 +346,9 @@ function read() {
   if (p.get('view')==='documents') return {mode:'documents',period:'history',q:'',
     area:cities.includes(p.get('area'))?p.get('area'):''};
   const mode=['timeline','decisions'].includes(p.get('view'))?p.get('view'):'list';
-  const period=['all','upcoming'].includes(p.get('period'))?p.get('period'):'history';
+  // Card bookmarks use view for dates. An explicit Research period wins.
+  const period=p.get('period')==='all'?'all':p.get('period')==='upcoming' ||
+    (!p.has('period') && p.get('view')==='upcoming')?'upcoming':'history';
   const state=states.includes(p.get('state'))?p.get('state'):'';
   const area=cities.includes(p.get('area'))?p.get('area'):legacyCity(p.get('city'));
   const member=Object.hasOwn(people,p.get('member')) && (mode!=='decisions' ||
@@ -550,9 +552,26 @@ function contextLink(m,entry,detail=false) {
 function timing(m) {
   return m.upcoming && m.timingNote?'<p class="timing">'+esc(m.timingNote)+'</p>':'';
 }
+function cardBriefing(m) {
+  const b=m.cardBriefing;
+  if (!b || m.status!=='Scheduled' || m.unconfirmed || m.draft ||
+      !m.featured?.length || m.featured.length!==b.topics) return '';
+  const overview=typeof b.overview==='string'?b.overview.trim():'';
+  const routine=Array.isArray(b.routine)?b.routine.filter(t=>typeof t==='string' && t.trim()):[];
+  if (!overview && !routine.length) return '';
+  const label=[overview && 'Agenda overview',routine.length && plural(routine.length,'routine item')].filter(Boolean).join(' · ');
+  return '<details class="card-briefing"><summary>'+esc(label)+'</summary>'+
+    (!m.upcoming?'<small>From the original agenda briefing. Check the minutes for recorded actions.</small>':'')+
+    (overview?'<p>'+esc(overview)+'</p>':'')+
+    (routine.length?'<b>Routine items</b><ul>'+routine.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'')+
+    '</details>';
+}
 function topicSummary(t,tokens,detail=false) {
+  const facts=detail && Array.isArray(t.keyFacts)?t.keyFacts.filter(f=>typeof f==='string' && f.trim()):[];
   return (detail && t.action?'<p>'+marked(t.action,tokens)+'</p>':'')+
-    (t.why_it_matters?'<p class="impact"><b>Why it matters</b> '+marked(t.why_it_matters,tokens)+'</p>':'');
+    (t.why_it_matters?'<p class="impact"><b>Why it matters</b> '+marked(t.why_it_matters,tokens)+'</p>':'')+
+    (facts.length?'<div class="agenda-facts"><b>Key facts from the agenda</b><ul>'+
+      facts.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul></div>':'');
 }
 // A suggested keyword search within one jurisdiction, never an inferred issue or vote.
 function suggestedPhrase(e) {
@@ -584,7 +603,7 @@ function card({m,hits,needed},tokens) {
   const featured=displayEntries(hits).filter(e=>e.topic && matchesText(e.topic.search,needed));
   let sample='';
   if (featured.length) {
-    sample=topicList(m,featured,needed);
+    sample=cardBriefing(m)+topicList(m,featured,needed);
     const motion=hits.find(e=>e.type==='minutes');
     if (motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
   } else if (m.upcoming && !m.featured && hits.length>1 && !m.unconfirmed && m.status==='Scheduled') {
@@ -956,6 +975,7 @@ function showRecord(m,tokens) {
   if (m.upcoming && stageNote(m)) html+='<p class="note">'+esc(stageNote(m))+'</p>';
   else if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';
   if (m.archived) html+='<p>Agenda excerpts come from an archived MyTown agenda.</p>';
+  html+=cardBriefing(m);
   if (current.topic && !selected) html+='<p class="note">The linked topic is unavailable in this copy. Check the meeting documents for updates.</p>';
   if (current.item && !selected) html+='<p class="note">This agenda item could not be identified. Check the original agenda.</p>';
   if (awaitingMinutes(m)) html+='<p class="note pending-outcome">Awaiting published minutes. '+

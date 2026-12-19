@@ -787,8 +787,14 @@ def check_featured(page, payload):
     assert "Past agenda" in page.text_content(".featured")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     payload.update(upcoming=[event], meetings=[old])
-    page.goto(SITE+"?period=upcoming")
+    event["cardBriefing"] = dict(overview="Two airport items <img>", routine=["Approve minutes"], topics=2)
+    airport["keyFacts"] = ["Land grant <img>"]
+    page.goto(SITE+"?showRoutine=1&view=upcoming&city=Colorado+Springs")
     page.wait_for_selector(".featured")
+    assert page.input_value("#period") == "upcoming" and page.inner_text("#count") == "1 meeting"
+    page.click(".card-briefing summary")
+    assert "Approve minutes" in page.inner_text(".card-briefing")
+    assert not page.locator(".card-briefing img").count()
     assert page.locator("article").count() == 1 and page.locator(".featured li").count() == 2
     assert "After the board meeting" in page.inner_text("article")
     assert "Grant compliance" in page.inner_text(".featured") and not page.locator(".featured img").count()
@@ -799,6 +805,8 @@ def check_featured(page, payload):
     page.reload()
     page.wait_for_selector(".mentions")
     assert "Discuss land development" in page.locator(".excerpt").first.inner_text()
+    assert "Land grant <img>" in page.locator(".excerpt").first.locator(".agenda-facts").inner_text()
+    assert "Two airport items" in page.locator("#detail .card-briefing").text_content()
     assert page.locator('.excerpt a[href$="#page=2"]').count() == 1
     assert not page.locator(".excerpt img").count()
     assert page.evaluate("document.getElementById('detail').scrollWidth <= innerWidth")

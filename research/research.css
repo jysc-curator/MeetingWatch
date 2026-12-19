@@ -172,6 +172,13 @@ h3 button{color:var(--ink);text-align:left;font-weight:650;letter-spacing:inheri
 .topic-summary button,.topic-summary a{display:inline-flex;align-items:center;gap:6px;color:var(--teal);font-size:14px;font-weight:650}
 .topic-summary svg{width:15px;height:15px}
 .featured{margin-top:15px}
+.card-briefing,.agenda-facts{background:#f2f6f3;border:1px solid var(--line);border-radius:7px;padding:10px 14px;margin:12px 0;font-size:14px;overflow-wrap:anywhere}
+.card-briefing summary{color:var(--teal);font-weight:650;cursor:pointer}
+.card-briefing[open] summary{margin-bottom:8px}
+.card-briefing small{color:var(--quiet);font-size:13px}
+.card-briefing p{margin:6px 0 10px}
+.card-briefing ul,.agenda-facts ul{margin:5px 0 0;padding-left:19px}
+.card-briefing li+li,.agenda-facts li+li{margin-top:4px}
 .featured ul{list-style:none;margin:6px 0 0;padding:0}
 .featured li{padding:13px 0;border-top:1px solid var(--line)}
 .featured li:last-child{border-bottom:1px solid var(--line)}

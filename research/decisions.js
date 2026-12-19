@@ -264,6 +264,19 @@ function decisionDialog(m,d) {
   $('watch-decision').onclick=saveDialog;
   decisionWatchStatus();
 }
+function countyCheckNotice(records,date) {
+  if (coverageReport?.version!==1 || !Array.isArray(coverageReport.findings)) return '';
+  const ids=new Set(records.filter(m=>m.area===commissionerArea && !m.upcoming &&
+    (!date || m.date===date)).map(m=>m.id));
+  const missing=new Set(coverageReport.findings.filter(f=>f?.area===commissionerArea &&
+    f.kind==='document' && ['incomplete','unmatched','county-vote'].includes(f.code) &&
+    ids.has(f.record)).map(f=>f.record));
+  if (!missing.size) return '';
+  return '<p class="note county-check"><strong>Partial coverage.</strong> We couldn’t verify all records for '+
+    plural(missing.size,'county meeting')+(date?' on '+esc(stamp(date)):'')+
+    '. A missing result doesn’t mean there was no vote. <a href="?view=coverage">Check coverage</a> or open '+
+    countyMinutesSearch()+'.</p>';
+}
 function renderDecisions(s,tokens) {
   const root=$('decision-view');
   const area=decisionArea(s), county=area===commissionerArea;
@@ -317,7 +330,7 @@ function renderDecisions(s,tokens) {
       '<a href="?area='+area+'&amp;member='+encodeURIComponent(s.member)+
       (regionalDecision(area) && s.choice?'&amp;choice='+s.choice:'')+'#profile">'+(regionalDecision(area) && s.choice?'All '+s.choice+' votes':'All indexed motions')+icon('arrow')+'</a></div>':'')+
     (county?'<p class="decision-scope">Matched county agenda items, online minutes and voting pages. Written minutes may still await approval. A Yes vote supports the motion, including a motion to deny.</p>'+
-      countyConflicts(selected,s,tokens):
+      countyCheckNotice(records,s.decisionDate)+countyConflicts(selected,s,tokens):
       salida?'<p class="decision-scope">Selected ordinances and resolutions since August 4, 2026. Each reading counts once. A first reading advances a proposal to a hearing. We show votes only when the agenda, motion and all six names match.</p>':
       '<p class="decision-scope">Regular meetings from October 26, 2026 onward, plus two June meetings. Only individually verified approvals are shown. Other items may also have passed.</p>')+
     status(pending,'Awaiting published minutes')+status(unmatched,'Minutes posted · No individual approvals verified')+

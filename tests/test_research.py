@@ -47,6 +47,26 @@ def featured_card(**changes):
     return dict(card, **changes)
 
 
+def test_card_extras_require_verified_topics_and_a_complete_match(db):
+    card = featured_card()
+    briefing = card["agenda_briefing"]
+    briefing.update(overview="Street work", routine_items=["Approve minutes", {"private": True}])
+    item, = briefing["items"]
+    item["key_facts"] = ["$100,000", 42, "", None]
+    history.capture(db, card, "1")
+    research.update(db, DAY, lambda _: TEXT)
+    saved, = research.export(db, DAY)["meetings"]
+    assert saved["cardBriefing"] == dict(overview="Street work", routine=["Approve minutes"], topics=1)
+    assert saved["featured"][0]["keyFacts"] == ["$100,000"]
+    briefing["items"].append(dict(item, evidence="Absent from the agenda", agenda_item="M9"))
+    history.capture(db, card, "2")
+    partial, = research.export(db, DAY)["meetings"]
+    assert "cardBriefing" not in partial and len(partial["featured"]) == 1
+    history.capture(db, dict(card, stale_from_previous_run=True), "3")
+    stale, = research.export(db, DAY)["meetings"]
+    assert "cardBriefing" not in stale and "featured" not in stale
+
+
 def test_indexed_card_keeps_evidence_link_and_unfeatured_items(db):
     card = featured_card()
     history.capture(db, card, "1")

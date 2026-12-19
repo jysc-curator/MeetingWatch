@@ -310,6 +310,11 @@ def refresh(db, area, now, cache=None, *, checks=None):
     return len(seen)
 
 
+def briefing_list(values):
+    """Only export the reader-facing strings on a verified card."""
+    return [x for x in values if isinstance(x, str) and x.strip()] if isinstance(values, list) else []
+
+
 def add_topics(row, meeting, *, locate=None):
     """Keep the original evidence key even when the archive has a longer passage."""
     if (row["status"] != "Scheduled" or row.get("unconfirmed") or row.get("draft")
@@ -317,8 +322,10 @@ def add_topics(row, meeting, *, locate=None):
         return
     if meeting.get("timing_note"):
         row["timingNote"] = meeting["timing_note"]
+    briefing = meeting.get("agenda_briefing") or {}
+    items = briefing.get("items", [])
     featured = []
-    for item in (meeting.get("agenda_briefing") or {}).get("items", []):
+    for item in items:
         text = item.get("evidence")
         if not isinstance(text, str) or not text.strip() or not item.get("headline"):
             continue
@@ -341,9 +348,20 @@ def add_topics(row, meeting, *, locate=None):
         page = item.get("source_page")
         if type(page) is int and page > 0 and not row.get("archived"):
             topic["page"] = page
+        if facts := briefing_list(item.get("key_facts")):
+            topic["keyFacts"] = facts
         featured.append(topic)
     if featured:
         row["featured"] = featured
+    # Don't repeat a meeting-wide summary when any of its subjects lost
+    # their evidence match. Keep these fields out of the original excerpts.
+    if featured and len(featured) == len(items):
+        overview = briefing.get("overview")
+        routine = briefing_list(briefing.get("routine_items"))
+        if not isinstance(overview, str) or not overview.strip():
+            overview = ""
+        if overview or routine:
+            row["cardBriefing"] = dict(overview=overview, routine=routine, topics=len(featured))
 
 
 def attach(db, payload, feed=None, now=None, unavailable=()):

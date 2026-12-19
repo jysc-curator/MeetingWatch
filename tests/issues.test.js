@@ -837,6 +837,30 @@ test('upcoming Salida cards need a single matching topic even with a separate it
   assert.equal(e.supportingGroups(m).length,0);
 });
 
+test('county coverage notices follow the affected records and selected date',()=>{
+  const e=setup();
+  const area='co-county-el-paso-county', record='abcdef123456abcd';
+  const finding={area,record,kind:'document',code:'incomplete'};
+  e.report={version:1,findings:[finding,{...finding,code:'unmatched'},{...finding,record:'other'}]};
+  vm.runInContext('coverageReport=report',e);
+  const rows=[{id:record,area,date:'2026-12-10'}];
+  assert.match(e.countyCheckNotice(rows,''),/1 county meeting/);
+  assert.equal(e.countyCheckNotice(rows,'2026-12-08'),'');
+  e.report.findings=[];
+  assert.equal(e.countyCheckNotice(rows,''),'');
+});
+
+test('card details respect withheld topics and leave watch evidence unchanged',()=>{
+  const e=setup();
+  const m={status:'Scheduled',featured:[{}],cardBriefing:{overview:'<img>',routine:['<script>'],topics:1}};
+  assert.match(e.cardBriefing(m),/&lt;img&gt;/);
+  for (const change of [{unconfirmed:true},{draft:true},{status:'Canceled'},{featured:[]},{featured:[{},{}]}])
+    assert.equal(e.cardBriefing({...m,...change}),'');
+  const entries=[{type:'agenda',text:'Original passage'}];
+  assert.equal(e.fingerprint({m,hits:entries},{}),
+    e.fingerprint({m:{...m,cardBriefing:null},hits:entries},{}));
+});
+
 test('county links cannot migrate to a shared headline or a different state',()=>{
   const e=setup();
   e.document={getElementById:()=>({hidden:true})};

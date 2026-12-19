@@ -1,0 +1,41 @@
+# Should Research be the MeetingWatch homepage?
+
+**December 19, 2026 · Phase 5.7A.** Make [Research](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) the intended primary experience. **Keep the [current homepage](https://jysc-curator.github.io/MeetingWatch/) and all existing bookmarks working during the transition.** A reporter can already move from a proposal to the packet, vote and watchlist in Research. Two gaps stand in the way of switching the default today. County results have been intermittently unavailable, and a straight redirect would change some searches and remove the static fallback.
+
+## What a reader can do
+
+| Task | Meeting cards | Research preview |
+| --- | --- | --- |
+| Plan coverage | Opens directly to upcoming meetings. Shows all dates on one page. | [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) separates linked agendas, drafts, calendar listings and unconfirmed dates. Research home still defaults to history. |
+| Find a newsworthy proposal | Scans the whole briefing, key facts and routine items. | Open **Agenda overview** on the meeting. Select a headline to see key facts, the reason it matters, the source passage and matched documents. Routine entries and key facts are display context. They do not change saved-search matches. |
+| Check what happened | Follow an official source or minutes link and locate the action. | Try [Salida’s Joint Planning Map](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=d597c553e6f76bc3&topic=58e08d683ada8b4f). Open the packet pages and the [6–0 vote on Resolution 2026-35](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-city-salida&record=d597c553e6f76bc3&decision=resolution-2026-35). Recorded decisions cover selected bodies and types of action. A missing result proves nothing about whether a vote occurred. |
+| Follow the story | A bookmark saves filters. | Save a search, watch an issue or follow a supported decision. The [newsroom briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) uses this browser’s watches. Alerts require Research to be open. No account, email delivery or cross-device sync. |
+| Recover from a failure | Upcoming cards are built into the HTML. | A dated backup warns readers when the latest index fails. If neither copy loads, readers can return to cards. Without JavaScript there is now a direct link to the static list. |
+
+## Evidence for the decision
+
+The comparison uses the [December 19 archive](https://github.com/jysc-curator/MeetingWatch/tree/213bb642) and the two card feeds generated at 22:01 UTC, before this change. Counts describe that snapshot. Subsequent scheduled updates may differ.
+
+- All **46 upcoming and 53 recent cards** had unique Research records. City, date, session, official listing and agenda matched. Upcoming times matched. Research had 57 upcoming dates, adding seven Chaffee County and four Manitou Springs dates, and 680 past meetings across eight jurisdictions. Among the upcoming dates were 12 unconfirmed Colorado Springs dates and one Chaffee draft. There was no confirmed upcoming agenda with a briefing to try live.
+- Of 218 card topics, **204 across 47 meetings** retained their headlines, proposed actions and explanations. Three unconfirmed Colorado Springs records accounted for the other 14. Research continues to withhold their featured summaries. The preview now carries 47 eligible meeting overviews, 480 key facts and 114 routine items from the same verified card data. It suppresses the overview and routine items if a topic loses its evidence match.
+- In isolated Chrome sessions at 320 and 1366 pixels, a Salida search led to the same December 1 meeting, two packet links, the vote and a saved watch. Returning through the original cards preserved the watch. Replaying that meeting as a calendar listing and then an upcoming agenda produced one notification. Its topic link led to the recorded decision after the historical record replaced the upcoming one. This was a local replay using actual meeting text. There is no claim of a new live agenda or a reporter trial.
+- The [original Pueblo bookmark](https://jysc-curator.github.io/MeetingWatch/?showRoutine=1&view=upcoming&city=Pueblo) and [equivalent preview link](https://jysc-curator.github.io/MeetingWatch/research/?showRoutine=1&view=upcoming&city=Pueblo) returned the same eight dates. Research accepts the old upcoming view when no explicit Research period is present. The old history view is a rolling feed. Research searches a longer archive and matches words in selected passages. Existing searches can produce different results, especially for facts and routine wording. Keep the original URL for those searches.
+- With the main archive unavailable, the bundled copy held 47 upcoming dates against 57 in the current feed. A warning identified the saved copy. With both copies unavailable the original site was reachable. With JavaScript disabled the original page still rendered 46 cards. The generator, existing URLs, storage keys and watch fingerprints are unchanged.
+
+## First production risk to resolve
+
+[December 18](https://github.com/jysc-curator/MeetingWatch/tree/e45cc5d9) had 311 El Paso County motion excerpts, 310 matched decisions and ten attachment links. The [morning refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/50491262327) reported an incomplete county calendar and multiple unmatched records. The [next refresh](https://github.com/jysc-curator/MeetingWatch/actions/runs/50545315042) recorded 33 incomplete checks. The public snapshot showed 35 motions, 35 decisions and no county attachment links. A separate local read matched all 311 excerpts and ten links again, with 310 decisions using existing checked vote records. This does not establish what the remote runner received.
+
+[County decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county) now warn when relevant checks are incomplete or unmatched. Next, distinguish unavailable responses from actual changes, retain dated evidence only within the existing freshness rules and suppress contradicted or expired results. Verify recovery in the public job. Keep the October 8 identification gap, December 8 appointment follow-up and January roster checks separate.
+
+## How to repeat the comparison
+
+Use the two published card feeds from a single build and its corresponding Research index. Run the following from the repository root with those files already on disk.
+
+```sh
+python -m scripts.compare_research --data-dir data --index archive-store/research.json
+```
+
+The [offline comparison](../scripts/compare_research.py) checks timestamps, record identity, status, agenda and minutes links, evidence keys, explanations and card details. It reports differences and exits unsuccessfully on mixed snapshots or mismatches. It cannot establish whether both feeds missed a source. Pair it with the coverage report and a comparison to the last good archive. [Browser checks](../scripts/check_research.py) exercise the preview and saved watches. No new service, model request, scheduled job or owner task is required.
+
+After county recovery, test an optional route from each card to its exact Research meeting and back. Check a newly posted agenda as one becomes available. Preserve the original filter URLs and a static cards route before deciding to change the default. [Roadmap](ROADMAP.md#phase-5--meetingwatch-pro-feasibility) · [Rollback](../README.md#research-rollback).

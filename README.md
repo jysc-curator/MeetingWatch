@@ -233,6 +233,8 @@ To replay a pair of feeds against a **copy** of the SQLite file, use `python -m 
 
 ## Research preview
 
+The [homepage evaluation](docs/RESEARCH_TRANSITION.md) recommends keeping the current card links while preparing Research as the primary experience. In [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming), open **Agenda overview** for the meeting summary and routine items. Select a headline for key facts, source evidence and any matched documents. [Try a past example](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=d597c553e6f76bc3&topic=58e08d683ada8b4f).
+
 [MeetingWatch Research](https://jysc-curator.github.io/MeetingWatch/research/) is a separate public preview. The main site keeps its original links and filters. The preview requests no search indexing, but anyone with the link can open it. The browser handles searches, and the URL includes the query, dates, jurisdiction, view and selected meeting. Avoid putting confidential information in a shareable URL.
 
 - Start with the [Salida ordinance timeline](https://jysc-curator.github.io/MeetingWatch/research/?q=Ordinance+2026-19&city=Salida&view=timeline). Search results show source excerpts, with proposed agenda actions and recorded motions labeled separately. Same-topic mentions may concern different cases. Confirm the underlying action against the official records before reporting.
@@ -423,6 +425,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-research-evaluation-20261219 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-evaluation-20261219) preserves the reader before the homepage evaluation. Revert the evaluation commit on public main, test and deploy with `[no-paid-ai]` in the subject. Leave the database, existing card URLs and saved watches intact. The previous reader ignores the additional briefing fields. Check an upcoming filter, a topic bookmark and the watchlist after refresh.
 
 The [pre-minutes-coverage-20261217 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-minutes-coverage-20261217) preserves the previous Colorado Springs release. Revert the Alamosa minutes commit on public main with `[no-paid-ai]` in the commit message to stop new discovery. Keep the archive and existing card feeds. This preserves previously recorded documents, URLs and saved searches.
 
