@@ -20,7 +20,7 @@
 <script defer src="documents.js?v=56b"></script>
 <script defer src="briefing.js?v=55b"></script>
 <script defer src="coverage.js?v=55b"></script>
-<script defer src="research.js?v=57b"></script>
+<script defer src="research.js?v=57c"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -51,7 +51,7 @@
     <button id="browse-issues"><svg><use href="#timeline"/></svg>Issues</button>
     <button id="watchlist"><svg><use href="#bell"/></svg>Watchlist <span id="unread" hidden></span></button>
     <button id="officials"><svg><use href="#users"/></svg>Officials</button>
-    <a id="coverage" href="?view=coverage"><svg><use href="#info"/></svg>Coverage</a><a href="../" aria-label="Original meeting cards">Meeting cards <svg><use href="#external"/></svg></a></nav>
+    <a id="coverage" href="?view=coverage"><svg><use href="#info"/></svg>Coverage</a><a id="cards" href="../" aria-label="Original meeting cards">Meeting cards <svg><use href="#external"/></svg></a></nav>
 </div></header>
 <main id="explorer">
   <noscript><div class="wrap"><p class="note">Research needs JavaScript. <a href="../">Read upcoming meeting cards without JavaScript</a>.</p></div></noscript>
@@ -133,7 +133,7 @@
 <main id="coverage-view" hidden></main>
 <footer><div class="wrap">MeetingWatch Research · Preview <span id="asof"></span><br>Check original records before citing a decision. Selected agenda text adapted from <a href="https://mytown.theboringparts.com/">MyTown by Jacob Greene</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></footer>
 <dialog id="detail" aria-labelledby="heading">
-  <div class="bar dialog-head"><b>MeetingWatch Research</b><button class="copy" id="copy-record"><svg><use href="#link"/></svg> Copy link</button><button aria-label="Close" id="close"><svg><use href="#x-icon"/></svg></button></div>
+  <div class="bar dialog-head"><b><span id="dialog-brand">MeetingWatch Research</span><a id="back-card" href="../" hidden>← Back to cards</a></b><button class="copy" id="copy-record"><svg><use href="#link"/></svg> Copy link</button><button aria-label="Close" id="close"><svg><use href="#x-icon"/></svg></button></div>
   <div id="content"></div>
 </dialog>
 <div id="toast" role="status"></div>

@@ -5,6 +5,11 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+if __package__:
+    from .card_links import card_key as card_link_key
+else:
+    from card_links import card_key as card_link_key
+
 
 def topic_key(item):
     return (item.get("key"), *(item.get(k) for k in ("headline", "agenda_item", "action", "why_it_matters")),
@@ -23,6 +28,7 @@ def compare(active, history, index):
     counts, gaps, seen = Counter(), [], set()
     if not index.get("indexedAt") or any(x.get("generated_at_utc") != index["indexedAt"] for x in (active, history)):
         gaps.append("The datasets come from different updates.")
+    links = Counter(m["cardKey"] for m in index["upcoming"] + index["meetings"] if m.get("cardKey"))
     for section, feed in (("upcoming", active), ("meetings", history)):
         for c in feed["meetings"]:
             label = f"{c['date']} {c['city']} {c.get('start_time_local', '')} {c['meeting_type']}"
@@ -37,6 +43,12 @@ def compare(active, history, index):
                 continue
             m = matches[0]
             seen.add(m["id"])
+            if links or "research_key" in c:
+                key = card_link_key(c)
+                if c.get("research_key", key) != key or m.get("cardKey") != key or links[key] != 1:
+                    gaps.append(f"{label} — missing, outdated or ambiguous Research link")
+                else:
+                    counts["card_links"] += 1
             counts[section] += 1
             if (m.get("status") != c["status"] or bool(m.get("unconfirmed")) != bool(c.get("stale_from_previous_run"))
                     or bool(m.get("draft")) != bool(c.get("agenda_is_draft") and c.get("agenda_url"))):

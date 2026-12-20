@@ -11,6 +11,11 @@ from typing import Any, Dict, Iterable, List
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
+if __package__:
+    from .card_links import card_key
+else:  # The Pages build invokes python scripts/build_site.py directly.
+    from card_links import card_key
+
 
 KNOWN_CITIES = ["Alamosa", "Colorado Springs", "El Paso County", "Pueblo", "Salida", "Trinidad"]
 
@@ -220,9 +225,11 @@ def build(data_dir: Path, output_dir: Path) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
     public_data = output_dir / "data"
     public_data.mkdir(parents=True, exist_ok=True)
-    (public_data / "meetings.json").write_text(meetings_path.read_text(encoding="utf-8"), encoding="utf-8")
-    if history_path.exists():
-        (public_data / "history.json").write_text(history_path.read_text(encoding="utf-8"), encoding="utf-8")
+    for path, feed in ((meetings_path, current_raw), (history_path, history_raw)):
+        if path.exists():
+            for row in feed if isinstance(feed, list) else feed.get("meetings", []):
+                row["research_key"] = card_key(row)
+            (public_data / path.name).write_text(json.dumps(feed, ensure_ascii=False), encoding="utf-8")
     (output_dir / ".nojekyll").touch()
 
     static_cards = "".join(_static_card(m) for m in upcoming)
@@ -238,7 +245,8 @@ main{max-width:1120px;margin:0 auto;padding:1.5rem 1rem 4rem}.statusbar{display:
 .controls{display:grid;grid-template-columns:1fr 1fr 2fr;gap:.8rem;background:#ebe7dc;border:1px solid var(--line);padding:.85rem;border-radius:12px;margin-bottom:1rem;position:sticky;top:.5rem;z-index:10;box-shadow:0 8px 24px #17203312}.controls label{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;font-weight:750;color:var(--muted)}.controls select,.controls input{display:block;width:100%;margin-top:.25rem;padding:.58rem .65rem;border:1px solid #c8c4b9;border-radius:8px;background:white;color:var(--ink)}
 #results,.static-list{display:grid;gap:1rem}.meeting-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(1rem,3vw,1.6rem);box-shadow:var(--shadow)}.meeting-head{display:grid;grid-template-columns:1fr auto;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:.9rem;margin-bottom:1rem}.eyebrow,.story-label{font-size:.73rem;letter-spacing:.075em;text-transform:uppercase;color:var(--gold);font-weight:800}.meeting-card h2{font:750 clamp(1.4rem,4vw,2rem)/1.05 Georgia,serif;margin:.18rem 0}.meeting-title{font-weight:650;color:var(--muted)}.meeting-links{font-size:.88rem;margin-top:.35rem}.status-pill{align-self:start;border-radius:99px;padding:.3rem .65rem;font-size:.76rem;font-weight:750;background:#e3f3eb;color:var(--green)}.status-pill.pending{background:#f4ead8;color:#80510d}.status-pill.withheld{background:#f8e1df;color:var(--red)}
 .overview{font:600 1.08rem/1.45 Georgia,serif;margin:.2rem 0 1rem;max-width:78ch}.stories{list-style:none;padding:0;margin:0;display:grid;gap:.75rem}.story{border-left:4px solid #aab7c2;background:#f8fafb;padding:.85rem 1rem;border-radius:0 10px 10px 0}.story.top{border-left-color:var(--gold);background:#fffaf1}.story h3{font:750 1.08rem/1.25 Georgia,serif;margin:.15rem 0 .28rem}.story p{margin:.25rem 0;max-width:82ch}.why{color:#384457}.facts{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem}.facts span{font-size:.76rem;font-weight:750;color:#17496b;background:#e6f1f8;border-radius:99px;padding:.22rem .5rem}.evidence{margin-top:.65rem;border-top:1px dashed #c9cfd4;padding-top:.5rem}.evidence summary{cursor:pointer;color:var(--blue);font-size:.82rem;font-weight:700}.evidence blockquote{margin:.55rem 0 .25rem;padding:.55rem .75rem;border-left:3px solid #9aa7b1;color:#46505f;font:italic .88rem/1.45 Georgia,serif}.locator{font-size:.76rem;color:var(--muted)}.empty-note,.withheld{margin:.8rem 0 0;padding:.7rem .85rem;border-radius:8px;background:#f5efe2;color:#77501a}.withheld{background:#f8e8e6;color:#8c3028}.routine{margin-top:.75rem;color:var(--muted);font-size:.88rem}.empty{text-align:center;background:white;border:1px solid var(--line);border-radius:12px;padding:2rem;color:var(--muted)}footer{max-width:1120px;margin:0 auto;padding:0 1rem 2rem;color:var(--muted);font-size:.82rem}
-@media(max-width:720px){.statusbar{grid-template-columns:1fr}.controls{grid-template-columns:1fr;position:static}.meeting-head{grid-template-columns:1fr}.masthead{padding-top:1.8rem}.story{padding:.75rem}}
+.meeting-card{scroll-margin-top:8rem}.research-link{display:inline-flex;align-items:center;gap:.45rem;margin-top:.8rem;border-radius:7px;background:#e6f1f8;color:#17496b;font-size:.88rem;font-weight:750;padding:.48rem .8rem;text-decoration:none}.research-link:hover,.research-link:focus-visible{background:#17496b;color:#fff}.research-link:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(max-width:720px){.meeting-card{scroll-margin-top:1rem}.statusbar{grid-template-columns:1fr}.controls{grid-template-columns:1fr;position:static}.meeting-head{grid-template-columns:1fr}.masthead{padding-top:1.8rem}.story{padding:.75rem}}
 </style></head><body>
 <header class="masthead"><div class="brand">MeetingWatch</div><p class="tagline">What local government is deciding next—ranked, explained, and tied directly to the official agenda.</p><div class="trust"><span>Evidence-linked</span><span>Material amounts checked</span><span>Twice-daily updates</span></div></header>
 <main><section class="statusbar" aria-label="Coverage summary"><div class="stat"><strong>__UPCOMING__</strong><span>upcoming meetings</span></div><div class="stat"><strong>__AGENDAS__</strong><span>agendas published</span></div><div class="stat"><strong>__VERIFIED__</strong><span>verified briefings</span></div></section>
@@ -255,15 +263,50 @@ function dataset(){return view.value==='history'?historyItems:upcoming}function 
 function locator(item){const bits=[];if(item.agenda_item)bits.push(`Agenda item ${esc(item.agenda_item)}`);if(item.source_page)bits.push(`page ${Number(item.source_page)}`);return bits.join(' · ')}
 function briefing(m){const b=m.agenda_briefing||{},items=Array.isArray(b.items)?b.items:[];if(!items.length){if(/cancel/i.test(m.status||''))return'<p class="withheld">This meeting is marked canceled by the official source.</p>';if(m.stale_from_previous_run&&m.agenda_briefing_status==='not-published')return'<p class="empty-note">The schedule and agenda could not be rechecked. Confirm details with the city before attending.</p>';if(m.city_notice)return'<p class="empty-note">The city posted this date. Check Legistar for the agenda and any changes.</p>';if(m.agenda_briefing_status==='source-unavailable')return'<p class="empty-note">The agenda link is available, but MeetingWatch could not read the document.</p>';if(m.agenda_briefing_status==='not-published')return'<p class="empty-note">Agenda not yet published; briefing will appear automatically.</p>';if(m.agenda_briefing_status)return'<p class="withheld">Briefing withheld because automated source checks did not pass.</p>';const old=Array.isArray(m.agenda_summary)?m.agenda_summary:[];return old.length?'<ul>'+old.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}const provenance=m.agenda_briefing_provenance||{},carried=provenance.freshness==='carried-forward',extracted=provenance.method==='deterministic-source-extraction';const notice=carried?'<p class="empty-note">Showing the last evidence-checked briefing; the official agenda was temporarily unavailable during the latest check.</p>':extracted?'<p class="empty-note">AI editorial generation is temporarily unavailable; showing evidence-checked actions extracted directly from the official agenda.</p>':'';
 const agenda=safe(m.agenda_view_url||m.agenda_url);const stories=items.map(i=>{const facts=(i.key_facts||[]).map(f=>`<span>${esc(f)}</span>`).join('');const evidence=i.evidence?`<details class="evidence"><summary>Source evidence</summary><blockquote>${esc(i.evidence)}</blockquote><div class="locator">${locator(i)}${agenda?` · <a href="${agenda}" target="_blank" rel="noopener">Official agenda</a>`:''}</div></details>`:'';return`<li class="story ${i.priority==='top'?'top':''}"><div class="story-label">${esc(i.priority||'notable')} · ${esc((i.category||'other').replace('-',' '))}</div><h3>${esc(i.headline)}</h3><p>${esc(i.action)}</p>${i.why_it_matters?`<p class="why"><strong>Why it matters:</strong> ${esc(i.why_it_matters)}</p>`:''}${facts?`<div class="facts">${facts}</div>`:''}${evidence}</li>`}).join('');const routine=(b.routine_items||[]);return`${notice}${b.overview?`<p class="overview">${esc(b.overview)}</p>`:''}<ol class="stories">${stories}</ol>${routine.length?`<details class="routine"><summary>Routine items (${routine.length})</summary><ul>${routine.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}`}
-function card(m){const agenda=safe(m.agenda_view_url||m.agenda_url),source=safe(m.source||m.url),verified=m.agenda_briefing_status==='verified',pending=m.agenda_briefing_status==='not-published',canceled=/cancel/i.test(m.status||''),provenance=m.agenda_briefing_provenance||{},carried=provenance.freshness==='carried-forward',extracted=['deterministic-source-extraction','archive-extraction'].includes(provenance.method);const status=m.stale_from_previous_run?'Schedule unconfirmed':canceled?'Canceled':verified?(carried?'Previously evidence-checked':extracted?'Source-extracted':'Evidence-checked'):m.city_notice?'City calendar · Agenda unknown':pending?'Scheduled · Agenda pending':'Briefing withheld';const statusClass=m.stale_from_previous_run?'pending':canceled?'withheld':verified?((carried||extracted)?'pending':''):pending?'pending':'withheld';const archive=m.archive_url&&safe(m.archive_url);
+// Keep the routing key out of full-card text searches.
+const keys=new WeakMap();
+for(const m of [...all,...hist]){
+  if(typeof m.research_key==='string'&&/^[a-f0-9]{24}$/.test(m.research_key))keys.set(m,m.research_key);
+  delete m.research_key;
+}
+function card(m,back){
+const key=keys.get(m);
+const research=key?`<a class="research-link" rel="noreferrer" href="research/?card=${key}#${esc(back)}">Open in Research <span aria-hidden="true">→</span></a>`:'';
+const agenda=safe(m.agenda_view_url||m.agenda_url),source=safe(m.source||m.url),verified=m.agenda_briefing_status==='verified',pending=m.agenda_briefing_status==='not-published',canceled=/cancel/i.test(m.status||''),provenance=m.agenda_briefing_provenance||{},carried=provenance.freshness==='carried-forward',extracted=['deterministic-source-extraction','archive-extraction'].includes(provenance.method);const status=m.stale_from_previous_run?'Schedule unconfirmed':canceled?'Canceled':verified?(carried?'Previously evidence-checked':extracted?'Source-extracted':'Evidence-checked'):m.city_notice?'City calendar · Agenda unknown':pending?'Scheduled · Agenda pending':'Briefing withheld';const statusClass=m.stale_from_previous_run?'pending':canceled?'withheld':verified?((carried||extracted)?'pending':''):pending?'pending':'withheld';const archive=m.archive_url&&safe(m.archive_url);
 const archived=provenance.source_kind==='mytown-agenda';
 const details=archive?[m.schedule_from_archive?'<p class="empty-note">Schedule from MyTown. Check the city calendar for changes.</p>':'', (m.location?`<div>${esc(m.location)}</div>`:''),(m.timing_note?`<div>${esc(m.timing_note)}</div>`:''),archived?'<p class="empty-note">Briefing based on archived agenda text. Check the official source for revisions.</p>':''].join(''):'';
 const copyLink=m.archive_pdf_url&&safe(m.archive_pdf_url);
 const minutes=m.minutes_url&&safe(m.minutes_url);
 const check=m.county_minutes_check,countyLabel=check?.retained?'County minutes · Recheck unavailable · Last checked '+esc(check.checked):'County minutes';
-const links=[m.city_notice&&safe(m.url)?`<a href="${safe(m.url)}" target="_blank" rel="noopener">City notice</a>`:'',minutes?`<a href="${minutes}" target="_blank" rel="noopener">${m.city==='El Paso County'?countyLabel:'Minutes'}</a>`:'',copyLink?`<a href="${copyLink}" target="_blank" rel="noopener">Archived PDF</a>`:'',archive?`<a href="${archive}" target="_blank" rel="noopener">MyTown record</a>`:'',agenda?`<a href="${agenda}" target="_blank" rel="noopener">Agenda</a>`:'',source?`<a href="${source}" target="_blank" rel="noopener">Official source</a>`:''].filter(Boolean).join(' · ');return`<article class="meeting-card"><div class="meeting-head"><div><div class="eyebrow">${esc(m.date||'')}${m.start_time_local?' · '+esc(m.start_time_local):''}</div><h2>${esc(m.city||m.city_or_body||'Meeting')}</h2><div class="meeting-title">${esc(m.title||m.meeting_type||'Public meeting')}</div><div class="meeting-links">${links}</div></div><span class="status-pill ${statusClass}">${status}</span></div>${details}${briefing(m)}</article>`}
-function render(){const c=city.value,q=search.value.trim().toLowerCase();const shown=dataset().filter(m=>(!c||m.city===c)&&(!q||JSON.stringify(m).toLowerCase().includes(q)));results.innerHTML=shown.length?shown.map(card).join(''):'<div class="empty">No meetings match these filters.</div>';const u=new URL(location.href);u.searchParams.set('view',view.value);c?u.searchParams.set('city',c):u.searchParams.delete('city');q?u.searchParams.set('q',q):u.searchParams.delete('q');history.replaceState({},'',u)}
-const u=new URL(location.href);view.value=['upcoming','history'].includes(u.searchParams.get('view'))?u.searchParams.get('view'):'upcoming';cities();city.value=u.searchParams.get('city')||'';search.value=u.searchParams.get('q')||'';view.onchange=()=>{cities();render()};city.onchange=render;search.oninput=render;const stamp=document.querySelector('.run-meta').dataset.runTs,ms=Date.parse(stamp);if(Number.isFinite(ms)){const h=Math.floor((Date.now()-ms)/36e5);document.querySelector('#freshness').textContent=h<1?'· updated within the hour':h<24?`· ${h} hours ago`:`· ${Math.floor(h/24)} days ago`}render()})();
+const links=[m.city_notice&&safe(m.url)?`<a href="${safe(m.url)}" target="_blank" rel="noopener">City notice</a>`:'',minutes?`<a href="${minutes}" target="_blank" rel="noopener">${m.city==='El Paso County'?countyLabel:'Minutes'}</a>`:'',copyLink?`<a href="${copyLink}" target="_blank" rel="noopener">Archived PDF</a>`:'',archive?`<a href="${archive}" target="_blank" rel="noopener">MyTown record</a>`:'',agenda?`<a href="${agenda}" target="_blank" rel="noopener">Agenda</a>`:'',source?`<a href="${source}" target="_blank" rel="noopener">Official source</a>`:''].filter(Boolean).join(' · ');return`<article class="meeting-card"${key?` id="card-${key}"`:''}><div class="meeting-head"><div><div class="eyebrow">${esc(m.date||'')}${m.start_time_local?' · '+esc(m.start_time_local):''}</div><h2>${esc(m.city||m.city_or_body||'Meeting')}</h2><div class="meeting-title">${esc(m.title||m.meeting_type||'Public meeting')}</div><div class="meeting-links">${links}</div>${research}</div><span class="status-pill ${statusClass}">${status}</span></div>${details}${briefing(m)}</article>`}
+function render(){
+  const c=city.value,q=search.value.trim();
+  const shown=dataset().filter(m=>(!c||m.city===c)&&(!q||JSON.stringify(m).toLowerCase().includes(q.toLowerCase())));
+  const u=new URL(location.href);
+  u.searchParams.set('view',view.value);
+  c?u.searchParams.set('city',c):u.searchParams.delete('city');
+  q?u.searchParams.set('q',q):u.searchParams.delete('q');
+  if(/^#card-[a-f0-9]{24}$/.test(u.hash))u.hash='';
+  history.replaceState({},'',u);
+  const back=new URLSearchParams();
+  for(const field of ['view','city','q','showRoutine']){
+    if(u.searchParams.has(field))back.set(field,u.searchParams.get(field));
+  }
+  results.innerHTML=shown.length?shown.map(m=>card(m,back)).join(''):'<div class="empty">No meetings match these filters.</div>';
+}
+const u=new URL(location.href);view.value=['upcoming','history'].includes(u.searchParams.get('view'))?u.searchParams.get('view'):'upcoming';cities();city.value=u.searchParams.get('city')||'';search.value=u.searchParams.get('q')||'';view.onchange=()=>{cities();render()};city.onchange=render;search.oninput=render;const stamp=document.querySelector('.run-meta').dataset.runTs,ms=Date.parse(stamp);if(Number.isFinite(ms)){const h=Math.floor((Date.now()-ms)/36e5);document.querySelector('#freshness').textContent=h<1?'· updated within the hour':h<24?`· ${h} hours ago`:`· ${Math.floor(h/24)} days ago`}
+const returning=/^#card-[a-f0-9]{24}$/.test(u.hash)?u.hash.slice(1):'';
+render();
+if(returning){
+  const target=document.getElementById(returning);
+  if(target){
+    target.querySelector('.research-link').focus({preventScroll:true});
+    target.scrollIntoView({block:'start'});
+  }else{
+    results.insertAdjacentHTML('afterbegin','<p class="empty-note" role="status">That card changed or left this list. Your filters are still applied.</p>');
+  }
+}
+})();
 </script></body></html>'''
     page = (
         template.replace("__UPCOMING__", str(len(upcoming)))

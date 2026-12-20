@@ -16,6 +16,7 @@ import requests
 
 from scraper import civic
 from scripts.archive_history import archive_key, fetch_minutes
+from scripts.card_links import card_key
 
 
 @dataclass(frozen=True)
@@ -394,7 +395,7 @@ def attach(db, payload, feed=None, now=None, unavailable=()):
             if m["status"] == "Scheduled" and m.get("agenda_briefing_status") == "verified":
                 evidence = [item["evidence"] for item in m["agenda_briefing"]["items"] if item.get("evidence")]
             row = dict(
-                id=identity(archive_key(db, m)), area=area.key, city=m["city"], date=m["date"],
+                id=identity(archive_key(db, m)), cardKey=card_key(m), area=area.key, city=m["city"], date=m["date"],
                 time=m.get("start_time_local"), session=m["meeting_type"], status=m["status"],
                 source=m.get("url") or m.get("source"), agenda=m.get("agenda_url"),
                 archive=m.get("archive_url"),

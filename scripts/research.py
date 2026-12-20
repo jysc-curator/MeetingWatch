@@ -15,6 +15,7 @@ import requests
 from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import capture, fetch_minutes
+from scripts.card_links import card_key
 from scripts import (alamosa_minutes, alamosa_votes, chaffee, county_minutes, county_votes, manitou,
                      pueblo_decisions, pueblo_packets, regions, rollcalls, salida_decisions, salida_packets, springs_votes,
                      supporting_documents, trinidad_minutes, trinidad_votes)
@@ -343,7 +344,8 @@ def export(db, today):
         ORDER BY meeting_date DESC, city, session, meeting_key
     """, (today.isoformat(),)):
         meta = json.loads(m["record_json"])
-        rec = dict(id=digest(m["meeting_key"])[:16], city=m["city"], date=m["meeting_date"],
+        rec = dict(id=digest(m["meeting_key"])[:16], cardKey=card_key(meta),
+                   city=m["city"], date=m["meeting_date"], time=m["scheduled_time"],
                    session=m["session"], status=m["status"], source=safe_url(m["official_url"]),
                    agenda=safe_url(m["agenda_url"]), minutes=safe_url(m["minutes_url"]),
                    archive=safe_url(meta.get("archive_url")), agendaItems=[], motions=[])
@@ -364,8 +366,6 @@ def export(db, today):
                     (m["version"],)) if r[0]))
                 if (meta.get("evidence") or {}).get("source_kind") == "mytown-agenda":
                     rec["archived"] = True
-                    if m["city"] == "Colorado Springs" and meta.get("start_time_local"):
-                        rec["time"] = meta["start_time_local"]
                 regions.add_topics(rec, meta)
         if m["status"] == "Scheduled" and rec["minutes"]:
             if m["city"] == "Alamosa" and alamosa_minutes.SIGNED.fullmatch(rec["minutes"]):

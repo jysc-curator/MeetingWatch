@@ -90,7 +90,7 @@ function title(m) {
 function when(m) {
   const zone=areas[m.area].zone;
   const suffix=zone==='America/Denver'?'MT':zone==='America/Chicago'?'CT':'local';
-  return stamp(m.date)+((m.upcoming || m.archived || m.countySession) && m.time?' · '+m.time+' '+suffix:'');
+  return stamp(m.date)+(m.time?' · '+m.time+' '+suffix:'');
 }
 function discoveryText(text,t) {
   const value=t?plain([text,t.agenda_item,t.headline,t.action,t.why_it_matters].join(' ')):plain(text);
@@ -392,7 +392,7 @@ function update(change, push=true) {
   }
   if (state.sort!==defaultSort(state)) url.searchParams.set('sort',state.sort);
   if (state.page>1) url.searchParams.set('page',state.page);
-  history[push?'pushState':'replaceState']({},'',url);
+  history[push?'pushState':'replaceState'](history.state,'',url);
   render();
 }
 function reset(extra={}) {
@@ -1067,7 +1067,7 @@ function toggleFilters(open) {
   $('mobile').setAttribute('aria-expanded',String(open));
 }
 function dismiss() {
-  if (current.record) update({page:current.page},false);
+  if (current.record || new URL(location.href).searchParams.has('card')) update({page:current.page},false);
   else $('detail').close();
 }
 function findMentions(area,q) {
@@ -1195,16 +1195,67 @@ async function loadIndex() {
   if (loaded) showFreshness(true);
   return false;
 }
+// A card can publish before its Research snapshot. Only resolve an exact,
+// unique match. Keep the original filters in this browser history entry.
+function cardOrigin() {
+  const url=new URL(location.href);
+  const key=url.searchParams.get('card');
+  if (key!==null) {
+    const filters=new URLSearchParams(url.hash.slice(1));
+    const back=new URLSearchParams();
+    if (['history','upcoming'].includes(filters.get('view'))) back.set('view',filters.get('view'));
+    for (const name of ['city','q','showRoutine']) {
+      if (filters.has(name)) back.set(name,filters.get(name));
+    }
+    url.hash='';
+    url.search='';
+    url.searchParams.set('card',key);
+    if (back.has('view')) history.replaceState({card:{key,filters:back.toString()}},'',url);
+    else history.replaceState(history.state,'',url);
+  }
+  const from=history.state?.card;
+  if (from) {
+    // Always construct the destination locally. No arbitrary return URLs.
+    const home=new URL('../',location.href);
+    home.search=from.filters;
+    if (/^[0-9a-f]{24}$/.test(from.key)) home.hash='card-'+from.key;
+    $('cards').href=home.href;
+    $('back-card').href=home.href;
+    $('back-card').hidden=false;
+    $('dialog-brand').hidden=true;
+  }
+  return key;
+}
+function openCard(key) {
+  const matches=/^[0-9a-f]{24}$/.test(key)?meetings.filter(m=>m.cardKey===key):[];
+  const [m]=matches;
+  if (matches.length===1 && meetings.filter(row=>row.id===m.id).length===1) {
+    const url=new URL(location.href);
+    url.search=new URLSearchParams({period:m.upcoming?'upcoming':'all',area:m.area,record:m.id});
+    history.replaceState(history.state,'',url);
+    return true;
+  }
+  return false;
+}
 async function init() {
+  const key=cardOrigin();
   if (!await loadIndex()) {
     $('count').textContent='Archive unavailable';
-    $('results').innerHTML='<p class="note">The archive could not load. <a href="">Retry</a> or <a href="../">visit live meetings</a>.</p>';
+    $('results').innerHTML='<p class="note">The archive could not load. <a href="">Retry</a> or <a id="live-cards" href="../">return to meeting cards</a>.</p>';
+    $('live-cards').href=$('cards').href;
     return;
   }
   bind();
   bindIssues();
   bindWatches();
+  const pending=key!==null && !openCard(key);
   render();
+  if (pending) {
+    dialog('<h2 id="heading">This card has no exact match yet</h2>'+
+      '<p>The archive may still be updating, or the meeting details may have changed. Check the official links on the meeting card.</p>'+
+      '<p><a href="">Try again</a> · <a href="'+esc($('cards').href)+'">Return to meeting cards</a></p>');
+  }
   if (!current.record && (current.guide || (location.hash==='#profile' && current.member))) jump();
 }
-init();
+// The offline guide checker also imports the evidence and indexing functions.
+if (typeof document!=='undefined') init();

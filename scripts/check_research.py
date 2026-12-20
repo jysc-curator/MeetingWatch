@@ -3,6 +3,8 @@ import argparse
 import json
 from mimetypes import guess_type
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -138,9 +140,66 @@ def check(browser, width):
     page.reload()
     page.wait_for_selector("#briefing-view .note")
     assert not page.locator(".lead, #copy-brief").count()
+    offline = False
+    payload.update(meetings=[row], areas={CO: dict(county, state="CO")}, people={})
+    check_card_links(page, payload)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_card_links(page, payload):
+    """Follow actual generated links without using a public site or saving a watch."""
+    from scripts.build_site import build
+
+    home = SITE.removesuffix("research/")
+    base = dict(city="El Paso County", date="2099-01-19", meeting_type="Commissioners",
+                start_time_local="9:00 AM", status="Scheduled", url="https://example.org/board",
+                location="Parks & Rec")
+    later = dict(base, start_time_local="9:30 AM", agenda_url="https://example.org/agenda")
+    with TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root/"meetings.json").write_text(json.dumps(dict(meetings=[base, later])))
+        (root/"history.json").write_text('{"meetings":[]}')
+        html = build(root, root/"site").read_bytes()
+        feed = json.loads((root/"site/data/meetings.json").read_bytes())
+    page.route(home+"?*", lambda r: r.fulfill(body=html, content_type="text/html;charset=utf-8"))
+    page.route(home+"data/meetings.json", lambda r: r.fulfill(json=feed))
+    page.route(home+"data/history.json", lambda r: r.fulfill(json={"meetings": []}))
+    event = dict(city=base["city"], area=CO, date=base["date"], session=base["meeting_type"],
+                 status="Scheduled", source=base["url"], agendaItems=[], motions=[])
+    first, second = feed["meetings"]
+    rows = [dict(event, id="1"*16, cardKey=first["research_key"], time=first["start_time_local"]),
+            dict(event, id="2"*16, cardKey=second["research_key"], time=second["start_time_local"],
+                 agenda=later["agenda_url"])]
+    payload.update(upcoming=rows)
+    url = home+"?view=upcoming&city=El+Paso+County&q=Parks+%26+Rec&showRoutine=1"
+    page.goto(url)
+    link = page.locator(".research-link").nth(1)
+    link.click()
+    page.wait_for_selector("#back-card")
+    assert "9:30 AM" in page.inner_text("#content time")
+    assert parse_qs(urlsplit(page.url).query) == dict(area=[CO], record=["2"*16], period=["upcoming"])
+    assert not urlsplit(page.url).fragment
+    assert page.evaluate("document.querySelector('#detail').scrollWidth <= document.querySelector('#detail').clientWidth")
+    page.reload()
+    page.click("#back-card")
+    page.wait_for_selector(".research-link")
+    assert parse_qs(urlsplit(page.url).query) == parse_qs(urlsplit(url).query)
+    assert page.input_value("#search") == base["location"]
+    assert link.evaluate("a=>a===document.activeElement")
+    # A lagging archive and an ambiguous match must both fail closed.
+    for missing in (rows[:1], rows + [dict(rows[1], id="3"*16)]):
+        payload.update(upcoming=missing)
+        link.click()
+        page.wait_for_selector("#detail[open] #heading")
+        assert "no exact match" in page.inner_text("#heading") and page.is_hidden("#copy-record")
+        page.click("#back-card")
+        page.wait_for_selector(".research-link")
+    payload.update(upcoming=rows)
+    link.click()
+    page.wait_for_selector("#back-card")
+    assert "9:30 AM" in page.inner_text("#content time")
 
 
 def check_schedule(page, payload):

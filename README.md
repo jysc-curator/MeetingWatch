@@ -233,6 +233,8 @@ To replay a pair of feeds against a **copy** of the SQLite file, use `python -m 
 
 ## Research preview
 
+Select **Open in Research** on any [upcoming or recent card](https://jysc-curator.github.io/MeetingWatch/) to see the matching meeting. **Back to cards** restores your filters and returns to that card. To share just the meeting, use **Copy link** in Research. If the archive is still updating, try again later or use the original links on the card. [How meetings are matched](docs/RESEARCH_TRANSITION.md#connecting-cards-to-research).
+
 The [homepage evaluation](docs/RESEARCH_TRANSITION.md) recommends keeping the current card links while preparing Research as the primary experience. In [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming), open **Agenda overview** for the meeting summary and routine items. Select a headline for key facts, source evidence and any matched documents. [Try a past example](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=d597c553e6f76bc3&topic=58e08d683ada8b4f).
 
 [MeetingWatch Research](https://jysc-curator.github.io/MeetingWatch/research/) is a separate public preview. The main site keeps its original links and filters. The preview requests no search indexing, but anyone with the link can open it. The browser handles searches, and the URL includes the query, dates, jurisdiction, view and selected meeting. Avoid putting confidential information in a shareable URL.
@@ -427,6 +429,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-card-links-20261220 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-card-links-20261220) preserves the public site before Phase 5.7C. Revert the card link commit on the public branch with `[no-paid-ai]` in the release message and verify the regular site and archive refresh. Retain the database, public feeds, saved watches and original record links. Earlier readers ignore the additional matching keys.
 
 The [pre-county-reliability-20261219 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-reliability-20261219) preserves the collector and reader before Phase 5.7B. To roll back, revert the county reliability commit on the public branch, include `[no-paid-ai]` in the release message and rerun the normal site and archive checks. Keep the archive database and existing feeds. The earlier reader ignores the extra check metadata. Verify county coverage after the refresh, since rollback restores the earlier behavior during interruptions.
 
