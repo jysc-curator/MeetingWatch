@@ -228,9 +228,19 @@ def resolve(record, clock, candidates, read, cover, pages=None):
     if source != COUNTY or record.get("agenda"):
         return None
     # Never choose the first result by date. Check every session at that date.
-    matches = [inspect(read(url), url, day, clock, expected=body, cover=cover)
-               for body, url in candidates]
-    return one([m for m in matches if m]) if any(matches) else None
+    matches = []
+    for body, url in candidates:
+        html = read(url)
+        result = inspect(html, url, day, clock, expected=body, cover=cover)
+        if result:
+            matches.append((result, html))
+    if not matches:
+        return None
+    # Share only the uniquely confirmed session with the packet and recording checks.
+    result, html = one(matches)
+    if pages is not None:
+        pages[result["source"]] = html
+    return result
 
 
 def refresh(records, today, *, search=calendar, read=download, cover=cover_text, pages=None):

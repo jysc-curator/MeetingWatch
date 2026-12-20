@@ -108,6 +108,26 @@ def test_older_ambiguous_day_requires_exact_cover_time_and_unique_event():
                                 county.BODIES[81], DAY, "9:00 AM")
 
 
+def test_calendar_resolution_shares_only_a_uniquely_matched_page():
+    other = county.DETAIL + "2692"
+    informal = HTML.replace(county.BOARD, county.BODIES[82]).replace("9:00", "9:30")
+    board = HTML + '<a aria-label="Link to Media" href="https://play.champds.com/elpasococo/event/179"></a>'
+    docs = {SOURCE: board, other: informal}
+    choices = [(county.BOARD, SOURCE), (county.BODIES[82], other)]
+    older = record(agenda=None, source=county.COUNTY)
+    pages = {}
+
+    def lookup(clock, candidates=choices):
+        return county.resolve(older, clock, candidates, docs.__getitem__, lambda url: COVER, pages)
+
+    assert lookup("11:00 AM") is None
+    with pytest.raises(ValueError):
+        lookup("9:00 AM", choices * 2)
+    assert not pages
+    assert lookup("9:00 AM")["source"] == SOURCE
+    assert pages == {SOURCE: board}
+
+
 def test_public_search_checks_body_and_event_path():
     table = """<table><tr><td>11/03/2026</td><td>Board of County Commissioners</td>
     <td class="meetingsearchnumber">BOC</td><td>
