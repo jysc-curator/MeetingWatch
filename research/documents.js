@@ -1,5 +1,36 @@
 'use strict';
 
+// Full packets are meeting sources. Only supportingGroups can link a page to an item.
+function meetingPacket(m,groups) {
+  if (!$('freshness').hidden || !recentCheck(indexedAt,2) || !m.agenda || m.status!=='Scheduled' ||
+      m.unconfirmed || m.draft || m.archived || m.cityNotice || m.agendaUnavailable) return '';
+  if (m.area==='co-city-pueblo' || m.area==='co-city-salida') {
+    if (!m.supporting) return '';
+    return (groups||supportingGroups(m))[0]?.files[0].url.split('#')[0]||'';
+  }
+  const p=m.fullPacket;
+  if (!p || !recentCheck(p.checkedAt,2) || !Number.isSafeInteger(p.file) || p.file<1 || p.file>=1e9 ||
+      !['id','area','date','time','session','source','agenda'].every(k=>p[k] && p[k]===m[k])) return '';
+  let url;
+  if (m.area==='co-county-el-paso-county') {
+    const county='https://www.agendasuite.org/iip/elpaso/';
+    if (!m.countySession || m.countyRetained || !day(m.countyChecked) || m.countyChecked!==asOf ||
+        m.session!=='Board of County Commissioners' || m.upcoming ||
+        !/^https:\/\/www\.agendasuite\.org\/iip\/elpaso\/meeting\/details\/[1-9]\d{0,8}$/.test(m.source) ||
+        !/^https:\/\/www\.agendasuite\.org\/iip\/elpaso\/file\/getfile\/[1-9]\d{0,8}$/.test(m.agenda)) return '';
+    url=county+'file/getfile/'+p.file;
+  } else {
+    const portal=({'co-city-manitou-springs':'manitouspringsco','co-county-chaffee-county':'chaffeecoco'})[m.area];
+    const event=m.source.match(/\/event\/([1-9]\d{0,8})\//)?.[1];
+    const agenda=m.agenda.match(/fileId=([1-9]\d{0,8}),/)?.[1];
+    const file=id=>'https://'+portal+'.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+id+',plainText=false)';
+    if (!portal || !event || !agenda || !m.agendaItems.length || m.agenda!==file(agenda) ||
+        m.source!=='https://'+portal+'.portal.civicclerk.com/event/'+event+'/overview/files') return '';
+    url=file(p.file);
+  }
+  return url===m.agenda?'':url;
+}
+
 function currentCityPacket(m,s) {
   const id=x=>Number.isSafeInteger(x) && x>0 && x<1e9;
   const pueblo=m.area==='co-city-pueblo', slug=pueblo?'puebloco':'salidaco';

@@ -24,7 +24,7 @@ function countyCheckLabel(m) {
     '<span class="check-date">Recheck unavailable · Last checked '+esc(stamp(m.countyChecked))+'</span>':'';
 }
 function sources(m) {
-  return '<div class="source-links">'+link('Agenda',m.agenda,'file')+
+  return '<div class="source-links">'+link('Agenda',m.agenda,'file')+link('Full packet',meetingPacket(m),'file')+
     link('City recap',m.springsRecap?.source)+
     link(m.minutesDraft?'Draft minutes':m.countySession?'County minutes':m.trinidadChecked?'Council minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
@@ -346,7 +346,7 @@ function read() {
       record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
   if (p.get('view')==='briefing') return {mode:'briefing',q:'',period:'history'};
-  if (p.get('view')==='coverage') return {mode:'coverage',tools:p.get('show')==='tools',q:'',period:'history'};
+  if (p.get('view')==='coverage') return {mode:'coverage',tools:p.get('show')==='tools',gaps:p.get('show')==='gaps',q:'',period:'history'};
   if (p.get('view')==='documents') return {mode:'documents',period:'history',q:'',
     area:cities.includes(p.get('area'))?p.get('area'):''};
   const mode=['timeline','decisions'].includes(p.get('view'))?p.get('view'):'list';
@@ -865,7 +865,7 @@ function render() {
   if (coverage) {
     if ($('detail').open) $('detail').close();
     for (const id of ['decision-view','issue-view','briefing-view','documents-view']) $(id).replaceChildren();
-    renderCoverage(s.tools);
+    renderCoverage(s.tools,s.gaps);
     $('coverage-view').querySelector('.coverage-body').prepend(warning);
     return;
   }

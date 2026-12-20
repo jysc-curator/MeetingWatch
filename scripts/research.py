@@ -16,7 +16,7 @@ from scraper import civic
 from scraper.utils import now_mt
 from scripts.archive_history import capture, fetch_minutes
 from scripts.card_links import card_key
-from scripts import (alamosa_minutes, alamosa_votes, chaffee, county_minutes, county_votes, manitou,
+from scripts import (alamosa_minutes, alamosa_votes, chaffee, county_minutes, county_votes, manitou, meeting_packets,
                      pueblo_decisions, pueblo_packets, regions, rollcalls, salida_decisions, salida_packets, springs_votes,
                      supporting_documents, trinidad_minutes, trinidad_votes)
 
@@ -438,6 +438,11 @@ def main():
             pueblo_decisions.attach(result)
             pueblo_decisions.refresh(db, result, now)
             supporting_documents.attach(db, result, now, county_pages=county_pages)
+            try:
+                checks["packets"] = {}
+                meeting_packets.attach(result, now, checks["regional"], county_pages, checks=checks["packets"])
+            except Exception as exc:
+                print(f"::warning::Full packet checks incomplete ({type(exc).__name__})")
             county_pages.clear()
             for city, packets in (("Salida", salida_packets), ("Pueblo", pueblo_packets)):
                 try:

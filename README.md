@@ -342,7 +342,7 @@ Open [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upc
 
 Select **Agenda linked** and **Save search** even when there are zero results. Give the watch a name and choose **Add to watchlist**. A newly matching file can then appear in your watchlist when you open Research or while the page is running. Watches stay in this browser. Anyone with a shared search link can create their own watch.
 
-[Coverage](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage) compares each place’s earliest and latest past records, meetings with searchable agenda text, minutes links and motion excerpts, and the current schedule. [Research tools](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=tools) counts topics, issues, guides, verified official profiles, individual yes or no votes (named dissents only in Manitou Springs), verified decisions and supporting links. Select an underlined count to explore. A single meeting can supply several votes or topics. A document link can point to one page in a shared packet. Zero means no matching records are shown here. **Held** means a previous record did not pass a current check or the reader is using the backup archive.
+[Coverage](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage) compares each place’s earliest and latest past records, meetings with searchable agenda text, minutes links and motion excerpts, and the current schedule. [Research tools](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=tools) counts topics, issues, guides, verified official profiles, individual yes or no votes (named dissents only in Manitou Springs, Alamosa and Colorado Springs), verified decisions and supporting links. Select an underlined count to explore. A single meeting can supply several votes or topics. A document link can point to one page in a shared packet. Zero means no matching records are shown here. **Held** means a previous record did not pass a current check or the reader is using the backup archive.
 
 These views use the existing public archive. A calendar warning reflects a retained date or a failed or partial source check. No additional model, account, or scheduled job is needed.
 
@@ -357,6 +357,14 @@ Try the [Colorado Springs airport item](https://jysc-curator.github.io/MeetingWa
 The archive reuses the existing briefings without generating new text. Optional `featured` entries refer to zero-based positions in `agendaItems` and carry a short digest of the original evidence for sharing. When topics share a passage, Research distinguishes them by item and headline. Links stay attached to their passage after reordering. If a passage changes or no longer has a verified briefing, the link opens the meeting with a notice.
 
 Pueblo and Salida have independently indexed agenda excerpts. Match the city, meeting, date, official agenda file, item number and wording before adding an explanation. Keep longer passages intact and withhold ambiguous matches. For a Salida item skipped at a page break, a verified numbered quote from the same agenda can restore the missing text. Exclude contact information and avoid splicing fragments. Two older work-session cards quote a meeting header, so the entire headline must match the numbered item in the official transcript. The browser checks the linked passage before showing the topic. An explanation never supplies a decision or vote.
+
+### Full meeting packets
+
+In [Coverage → Sources & gaps](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=gaps), open **full packets** to choose a meeting by date and time or select **Full packet** beside an agenda. Some PDFs are large. A packet covers the whole meeting. Only separately matched item links identify relevant pages. Open **video timestamps** to find reviewed passages in the guides. No timestamps here means no reviewed jump links in the current index. A recording may exist elsewhere.
+
+During the existing archive job, `scripts/meeting_packets.py` checks the last 64 days and up to 45 days ahead. Chaffee County and Manitou Springs require a published event with matching identity, time, readable agenda, unique agenda and packet listings, and matching file dates. El Paso County requires a public Agenda package on a meeting page matched during the current minutes check. Salida and Pueblo reuse PDFs already checked for item links, with the original collection windows.
+
+For the three additional sources we check up to 16 candidates per jurisdiction, newest first. Three workers have 45 seconds to start requests. The check reads the PDF signature without reviewing the entire document. A missing, changed or ambiguous listing cannot renew a previous link. The reader checks the meeting again against the file reference and hides full packets on the backup or when the index is over two days old. Counts vary as the window rolls forward. Originals remain available through the meeting source where published.
 
 ### Supporting documents
 
@@ -429,6 +437,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-jurisdiction-coverage-20261220 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-jurisdiction-coverage-20261220) preserves the public site before Phase 5.8. Revert the Phase 5.8 commit on the public branch with `[no-paid-ai]` in the message. Verify the normal site and archive refresh. No archive or browser storage migration is needed.
 
 The [pre-research-upcoming-20261220 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-upcoming-20261220) preserves the previous Research landing page. To restore it, revert the 5.7D release on the public branch, include `[no-paid-ai]` in the release message and verify the normal site and archive checks. No database or watchlist migration is needed.
 

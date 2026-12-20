@@ -145,7 +145,135 @@ function coverageTable(rows,tools) {
       '<small>'+range(r)+'</small></th>'+Object.keys(fields).map(k=>cell(r,k)).join('')+'</tr>').join('')+
     '</tbody></table></div>';
 }
+// These describe the supported sources, never the result of the latest check.
+const sourceScope={
+  'co-city-alamosa':['Council agendas and signed minutes',
+    'Only explicit dissents in signed minutes qualify for profiles. A draft can still change.',
+    'Match more signed minutes to their agendas.'],
+  'co-county-chaffee-county':['Commission meeting files',
+    'The minutes often say “unanimous” without naming voters. Those motions stay searchable without individual votes.',
+    'Link packet pages to individual agenda items.'],
+  'co-city-colorado-springs':['Legistar and city recaps',
+    'Minutes are outside current coverage. City recaps support named dissents, but cannot establish a verified decision.',
+    'Confirm council dates and match official minutes.'],
+  'co-county-el-paso-county':['Commission agendas and online minutes',
+    'A named vote can be clear even when the reported outcome conflicts with the tally. We withhold conflicting results.',
+    'Connect decisions to the county’s recording markers.'],
+  'co-city-manitou-springs':['Council meeting files',
+    'Only dissents named in the minutes count as individual votes. Full packets can cover several proposals.',
+    'Connect individual proposals to packet pages.'],
+  'co-city-pueblo':['Council agendas, packets and minutes',
+    'Automatic packet page matching covers airport hangar leases. Other items may have only a meeting link.',
+    'Connect the city’s video chapters to agenda items.'],
+  'co-city-salida':['Council agendas, packets and minutes',
+    'Packet pages and decisions cover selected council business. A first reading does not establish final passage.',
+    'Connect more ordinance readings to hearing recordings.'],
+  'co-city-trinidad':['City Clerk agendas and minutes',
+    'Older meetings often have only minutes here. Named votes include earlier terms. Some minutes formats lack a supported roll call.',
+    'Recover older agenda links and match them to the minutes.']
+};
+
+// Count distinct jumps in the reviewed sections that survived this archive refresh.
+function recordingLinks(guides) {
+  const links=new Map(), fragment=document.createElement('template');
+  for (const item of guides) {
+    const g=item.guide;
+    fragment.innerHTML=[...g.topics.map(t=>t.body),g.rollCall,g.questions,...g.steps.map(s=>s.source)].join('');
+    for (const a of fragment.content.querySelectorAll('a[href]')) {
+      const url=new URL(a.href);
+      if ((url.hostname==='www.youtube.com' && /^\d+s$/.test(url.searchParams.get('t'))) ||
+          (url.hostname==='pueblo.granicus.com' && /^\d+$/.test(url.searchParams.get('entrytime'))))
+        links.set(a.href,{item,label:a.textContent});
+    }
+  }
+  return links;
+}
+function packetList(id) {
+  return meetings.filter(m=>m.area===id).map(m=>({m,url:meetingPacket(m)})).filter(x=>x.url);
+}
+function sourceDialog(key,id) {
+  const packets=key==='packets';
+  let html='<h2 id="heading">'+esc(areaName(id))+(packets?' · Full packets':' · Video timestamps')+'</h2>';
+  if (packets) {
+    html+='<p>Each PDF covers the meeting. Open the record for the agenda and any item-specific sources.</p>';
+    for (const {m,url} of packetList(id)) {
+      html+='<div class="packet-line"><a href="?period=all&amp;record='+m.id+'">'+esc(when(m))+
+        '<small>'+esc(m.countySession||m.session)+'</small></a>'+link('Full packet',url,'file')+'</div>';
+    }
+  } else {
+    html+='<p>These links come from reviewed guides. A group vote covers several items together.</p>';
+    const guides=jurisdictionCoverage(id).guides, links=recordingLinks(guides);
+    for (const guide of guides) {
+      const jumps=[...links].filter(([,v])=>v.item===guide);
+      if (jumps.length) html+='<h3><a href="?area='+encodeURIComponent(id)+'&amp;issue='+encodeURIComponent(guide.slug)+'">'+
+        esc(guide.guide.title)+icon('arrow')+'</a></h3><div class="source-links">'+
+        jumps.map(([url,v])=>link(v.label,url)).join('')+'</div>';
+    }
+  }
+  dialog(html);
+}
+function sourceGaps(rows) {
+  function card(r) {
+    const query='?area='+encodeURIComponent(r.id);
+    const local=meetings.filter(m=>m.area===r.id);
+    const past=local.filter(m=>!m.upcoming);
+    const sample=past.find(m=>m.source && m.status==='Scheduled' && !m.unconfirmed);
+    const [source,scope,next]=sourceScope[r.id]||['Meeting records','Coverage varies by record.','Check the official listing.'];
+    const notices=[];
+    const check=areas[r.id].calendarCheck;
+    const stage=(key,label)=>'<a href="'+query+'&amp;period=upcoming&amp;stage='+key+'">'+label+'</a>';
+    if (['error','partial','not-run'].includes(check) || r.stages.unconfirmed)
+      notices.push((check==='error'?'Calendar check failed':check==='not-run'?'Calendar not checked':'Schedule incomplete')+
+        (r.stages.unconfirmed?' · '+stage('unconfirmed',plural(r.stages.unconfirmed,'unconfirmed date')):''));
+    if (r.stages.calendar) notices.push(stage('calendar',r.stages.calendar+' calendar only')+' · no agenda link here');
+    if (r.stages.draft) notices.push(stage('draft',plural(r.stages.draft,'draft agenda'))+' · awaiting final copy');
+    if (coverageReport?.version===1 && Array.isArray(coverageReport.findings)) {
+      const missing=[];
+      for (const f of coverageReport.findings) {
+        if (f?.area!==r.id || typeof f.text!=='string') continue;
+        if (f.kind==='calendar' && f.code==='empty') notices.push(esc(f.text));
+        const m=local.find(m=>m.id===f.record);
+        if (!m) continue;
+        const detail='<a href="?period=all&amp;record='+m.id+'">'+stamp(m.date)+'</a> · '+esc(f.text);
+        if (f.kind==='document') notices.push(detail);
+        if (f.kind==='minutes') missing.push(detail);
+      }
+      if (missing.length) notices.push('<details><summary>'+plural(missing.length,'minutes gap')+
+        ' · 30+ days</summary>'+missing.map(line=>'<p>'+line+'</p>').join('')+'</details>');
+    }
+    const agendas=past.filter(m=>m.agenda).length;
+    const drafts=past.filter(m=>m.minutesDraft && m.minutes).length;
+    if (drafts) notices.push(plural(drafts,'draft minutes link')+' · awaiting final copy');
+    if ((r.hasDecisions && !r.decisions) || (r.hasFiles && !r.documents))
+      notices.push('Some results or files are held until current checks pass.');
+    const metric=(n,label,action)=>{
+      const text=n.toLocaleString()+' '+(n===1 && !label.startsWith('with ')?label.replace(/s$/,''):label);
+      if (!n) return '<span>'+text+'</span>';
+      if (action.startsWith('?')) return '<a href="'+esc(action)+'">'+text+'</a>';
+      return '<button data-metric="'+action+'" data-place="'+esc(r.id)+'">'+text+'</button>';
+    };
+    return '<article class="source-card"><header><h2><a href="'+query+'">'+esc(areaName(r.id))+icon('arrow')+'</a></h2>'+
+      '<span>'+source+'</span></header>'+
+      '<div class="source-counts">'+
+      metric(r.past,'past meetings',query)+metric(r.topics,'featured topics',query+'&period=all&featured=1')+
+      metric(r.agendas,'with agenda text',query+'&agendas=1')+metric(r.minutes,'with minutes',query+'&minutes=1')+
+      metric(r.motions,'with motions',query+'&motions=1')+metric(r.votes,'named votes','votes')+
+      metric(r.decisions,'verified decisions',decisionHome(r.id))+metric(r.documents,'item links',query+'&view=documents')+
+      metric(packetList(r.id).length,'full packets','packets')+metric(r.guides.length,'guides','guides')+
+      metric(recordingLinks(r.guides).size,'video timestamps','recordings')+metric(r.officials,'officials','officials')+
+      '</div><div class="source-scope"><p>'+plural(agendas,'past agenda link')+'. '+scope+'</p>'+
+      (sample?link('Official source · '+stamp(sample.date),sample.source):'')+'</div>'+
+      (notices.length?'<ul>'+notices.map(n=>'<li>'+n+'</li>').join('')+'</ul>':'')+
+      '<p class="source-next"><b>Next priority</b> '+next+'</p></article>';
+  }
+  return '<p class="coverage-note">Open a count to explore the evidence. Agenda text, minutes and motions count past meetings. '+
+    'A full packet covers the meeting. Item links point to individual files or pages. Video timestamps come from reviewed guides. '+
+    'Zero means no matching records here. The jurisdiction may publish more.</p>'+
+    '<div class="source-grid">'+rows.map(card).join('')+'</div>';
+}
+
 function openCoverageMetric(key,id) {
+  if (key==='packets'||key==='recordings') return sourceDialog(key,id);
   if (key==='officials'||key==='votes') return officials(id);
   if (key==='issues') return browseIssues(id);
   if (key==='guides') {
@@ -195,7 +323,7 @@ function collectionChecks() {
     'Colorado Springs minutes are not monitored. Failed or unmatched lookups appear under verification gaps.</p>'+
     Object.entries(groups).map(([key,title])=>section(key,title,entries.filter(f=>f.kind===key))).join('')+'</details>';
 }
-function renderCoverage(tools) {
+function renderCoverage(tools,gaps) {
   document.title='Coverage by jurisdiction · MeetingWatch Research';
   const rows=cities.map(jurisdictionCoverage);
   const past=rows.reduce((sum,r)=>sum+r.past,0), future=meetings.length-past;
@@ -204,9 +332,11 @@ function renderCoverage(tools) {
     '<h1>Coverage by jurisdiction</h1><p>Compare what you can search and verify in '+plural(cities.length,'jurisdiction')+'.</p>'+
     '<div class="coverage-totals"><a href="?period=history">'+plural(past,'past meeting')+icon('arrow')+'</a>'+
     '<a href="?period=upcoming">'+future+' upcoming listings'+icon('arrow')+'</a></div></div></div>'+
-    '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools?'':collectionChecks())+
-    '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools?' aria-current="page"':'')+'>Meeting records</a>'+
-    '<a href="?view=coverage&amp;show=tools"'+(tools?' aria-current="page"':'')+'>Research tools</a></div>'+
+    '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools||gaps?'':collectionChecks())+
+    '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools&&!gaps?' aria-current="page"':'')+'>Meeting records</a>'+
+    '<a href="?view=coverage&amp;show=tools"'+(tools?' aria-current="page"':'')+'>Research tools</a>'+
+    '<a href="?view=coverage&amp;show=gaps"'+(gaps?' aria-current="page"':'')+'>Sources &amp; gaps</a></div>'+
+    (gaps?sourceGaps(rows):
     '<p class="coverage-note">'+(tools?'Named votes count individual choices, including procedural motions. Trinidad includes earlier terms. Chaffee County excludes unnamed unanimous votes. Manitou Springs and Alamosa include named dissents only. Colorado Springs counts only dissents named in city recaps. Those summaries do not establish verified decisions.':
     'The date range and first four counts cover past meetings. Upcoming listings are grouped by agenda status.')+
     ' Select a number to explore. Zero means no matching records are shown here.</p>'+
@@ -216,7 +346,7 @@ function renderCoverage(tools) {
       '<section><h2>Topics and documents</h2><p>Featured topics explain proposals. Guides cover selected issues. Document links include individual files and pages within packets. “Held” means records are hidden until they pass current checks or the live archive returns.</p></section>':
       '<section><h2>What you can search</h2><p>Agenda text and motion excerpts cover selected passages. Alamosa links use the city’s Signed Minutes label. For county records missing here, open '+countyMinutesSearch()+' and check Minutes.</p></section>'+
       '<section><h2>Reading the schedule</h2><p>A linked agenda may change. Calendar only means we have a date without an agenda link. Unconfirmed dates could not be rechecked. A missing date does not establish a cancellation.</p></section>')+
-    '</div><details><summary>Search tips and sources</summary><p>Use quotation marks for an exact phrase. Terms must appear in the same topic, excerpt or meeting details. Timelines show mentions. Verify decisions in the official documents. Shared links include your search terms.</p>'+
+    '</div>')+'<details><summary>Search tips and sources</summary><p>Use quotation marks for an exact phrase. Terms must appear in the same topic, excerpt or meeting details. Timelines show mentions. Verify decisions in the official documents. Shared links include your search terms.</p>'+
     link('Archive and research guide','https://github.com/jysc-curator/MeetingWatch/tree/codex/meetingwatch-archive')+'</details></div>';
   for (const btn of view.querySelectorAll('[data-metric]')) btn.onclick=()=>openCoverageMetric(btn.dataset.metric,btn.dataset.place);
 }

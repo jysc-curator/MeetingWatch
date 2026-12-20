@@ -328,6 +328,13 @@ def check_schedule(page, payload):
     page.click('a[href$="show=tools"]')
     page.wait_for_selector(".metric-votes")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('a[href$="show=gaps"]')
+    page.wait_for_selector(".source-card")
+    assert page.locator(".source-card").count() == 2
+    assert "awaiting final copy" not in page.inner_text(".source-grid")  # The draft became an agenda.
+    assert "no agenda link here" in page.inner_text(".source-grid")
+    assert "unconfirmed date" in page.inner_text(".source-grid")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     payload.update(before)
 
 
@@ -566,6 +573,19 @@ def check_documents(page, payload):
                 files=[dict(title="Budget memo <img>", file=12, size="1 MB")])
     m["supporting"] = dict(record=m["id"], source=m["source"], date=m["date"], agenda=m["agenda"],
                            checkedAt=datetime.now(timezone.utc).isoformat(), items=[item])
+    before = payload.copy()
+    packet = dict(m, countySession="Board", countyChecked=payload["asOf"], session="Board of County Commissioners")
+    now = datetime.now(timezone.utc).isoformat()
+    packet["fullPacket"] = dict({k: packet[k] for k in ("id", "area", "source", "agenda", "session", "date", "time")},
+                                checkedAt=now, file=14)
+    payload.update(meetings=[packet], indexedAt=now)
+    page.goto(SITE+"?view=coverage&show=gaps")
+    page.click('[data-metric="packets"]')
+    assert page.locator(".packet-line a").last.get_attribute("href") == m["agenda"][:-2]+"14"
+    page.click(".packet-line a:first-child")
+    page.wait_for_selector('#content .source-links a[href$="/14"]')
+    assert page.locator('#content .doc-links a[href$="/14"]').count() == 0
+    payload.update(before)
     page.goto(SITE)
     page.click('.schedule-links a[href="?view=documents"]')
     page.wait_for_selector(".doc-meeting")

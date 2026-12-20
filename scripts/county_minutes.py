@@ -222,7 +222,7 @@ def resolve(record, clock, candidates, read, cover, pages=None):
             pages[source] = None
         html = read(source)
         result = inspect(html, source, day, clock, agenda=record.get("agenda"), cover=cover)
-        if result and pages is not None and record.get("featured"):
+        if result and pages is not None:
             pages[source] = html
         return result
     if source != COUNTY or record.get("agenda"):

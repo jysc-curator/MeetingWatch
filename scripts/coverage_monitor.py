@@ -84,6 +84,11 @@ def inspect_record(m, today, checks, add):
         add("document", "agenda-read", "Could not read the agenda.", record=uid)
     elif agenda == "mismatch":
         add("document", "agenda-match", "Could not match the agenda to this meeting.", record=uid)
+    packet = checks.get("packets", {}).get(uid)
+    if packet == "unmatched":
+        add("document", "packet-match", "Packet held. The listing did not uniquely match this meeting and agenda.", record=uid)
+    elif packet == "incomplete":
+        add("document", "packet-read", "Could not verify the full packet PDF.", record=uid)
     if age < 1 or area not in WINDOWS and area != TRINIDAD:
         return
     if (area == COUNTY and "2026-01-01" <= m["date"] <= county_votes.THROUGH

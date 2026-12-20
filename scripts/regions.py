@@ -278,6 +278,9 @@ def refresh(db, area, now, cache=None, *, checks=None):
         prior = old.get(key, {})
         if checks is not None:
             checks[row["id"]] = {"minutes": "linked" if row["minutes"] else "no-link"}
+            # Keep current listings in memory only. An old snapshot cannot renew a packet.
+            if not cache and any(f.get("type") == "Agenda Packet" for f in event.get("publishedFiles") or []):
+                checks[row["id"]]["packetEvent"] = event
         for kind, field in (("agenda", "agendaItems"), ("minutes", "motions")):
             if not row[kind]:
                 continue

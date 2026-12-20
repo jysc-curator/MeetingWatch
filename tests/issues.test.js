@@ -1174,3 +1174,25 @@ test('Trinidad binds named votes to the checked minutes, original term and exact
   e.roster.c6.voteFrom='2024-01-03';
   assert.equal(e.validVotingRecord(m),false);
 });
+
+test('full packets stay bound to a current meeting and outside item evidence',()=>{
+  const e=setup(), fresh={hidden:true};
+  e.document={getElementById:()=>fresh};
+  vm.runInContext("indexedAt=Date.now();asOf='2026-12-20'",e);
+  const file=n=>'https://chaffeecoco.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId='+n+',plainText=false)';
+  const p={id:'a'.repeat(16),date:'2026-12-14',time:'9:00 AM',area:chaffee,session:'BOCC Work Session',
+    source:'https://chaffeecoco.portal.civicclerk.com/event/42/overview/files',agenda:file(1)};
+  const row={...p,status:'Scheduled',agendaItems:['Budget'],fullPacket:{...p,file:2,checkedAt:new Date().toISOString()}};
+  assert.equal(e.meetingPacket(row),file(2));
+  assert.equal(e.supportingGroups(row).length,0);
+  for (const k of Object.keys(p)) assert.equal(e.meetingPacket({...row,[k]:p[k]+'x'}),'');
+  for (const patch of [{file:1},{file:'2'},{file:-1},{checkedAt:'2020-01-01'}])
+    assert.equal(e.meetingPacket({...row,fullPacket:{...row.fullPacket,...patch}}),'');
+  for (const k of ['draft','archived','unconfirmed','agendaUnavailable'])
+    assert.equal(e.meetingPacket({...row,[k]:true}),'');
+  fresh.hidden=false;
+  assert.equal(e.meetingPacket(row),'');
+  fresh.hidden=true;
+  vm.runInContext('indexedAt-=3*86400000',e);
+  assert.equal(e.meetingPacket(row),'');
+});
