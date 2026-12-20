@@ -150,7 +150,7 @@ def attach(db, payload, today, *, read=fetch, budget=BUDGET):
             db.execute("DELETE FROM county_rollcalls WHERE vote=?", (vid,))
             del cache[vid]
         last = cache[vid][1] if vid in cache else date.min
-        if (last < today and m["countyChecked"] == today.isoformat()
+        if (last < today and not m.get("countyRetained") and m["countyChecked"] == today.isoformat()
                 and today <= date.fromisoformat(m["date"]) + county.WINDOW):
             due.append((last, -vid))
     deadline = monotonic() + 60

@@ -20,12 +20,19 @@ MAX_HTML = 1_500_000
 MAX_PACKET = 36 * 1024 * 1024
 
 
+class SourceStatus(ValueError):
+    """Expose the HTTP status to collectors without logging responses or URLs."""
+    def __init__(self, status):
+        self.status = status
+        super().__init__(f"Source returned HTTP {status}")
+
+
 def fetch(url, *, header_only=False, limit=MAX_HTML):
     """Only callers constructing URLs from municipal constants and IDs can fetch."""
     with requests.get(url, headers=civic.UA, stream=True, allow_redirects=False,
                       timeout=(4, 10)) as response:
         if response.status_code != 200:
-            raise ValueError("Source unavailable")
+            raise SourceStatus(response.status_code)
         if header_only:
             return next(response.iter_content(8), b"")
         data = bytearray()
@@ -152,11 +159,16 @@ def group(m, position, label, files, **extra):
     return dict(position=position, label=label, passage=m["agendaItems"][position], files=files, **extra)
 
 
-def county(m, deadline):
+def county(m, deadline, pages=None):
     if (m.get("area") != "co-county-el-paso-county" or m["session"] != BOARD or
             not re.fullmatch(re.escape(COUNTY)+r"/meeting/details/[1-9]\d{0,8}", m["source"])):
         return []
-    candidates = list(county_candidates(m, fetch(m["source"])))
+    # Share this run's public meeting HTML with minutes verification. Never
+    # fetch attachments against an old or failed meeting page.
+    html = pages[m["source"]] if pages is not None and m["source"] in pages else fetch(m["source"])
+    if not html:
+        return []
+    candidates = list(county_candidates(m, html))
     output = []
     for c in candidates[:6]:
         if monotonic() >= deadline:
@@ -244,7 +256,7 @@ def packet(db, m, spec, now):
     return dict(packet=spec["packet"], checkedAt=checked.isoformat(), items=items)
 
 
-def attach(db, payload, now):
+def attach(db, payload, now, *, county_pages=None):
     """Enrich the Research index only. Keep the normal scrape and approvals independent."""
     records = payload["upcoming"] + payload["meetings"]
     for m in records:
@@ -266,7 +278,7 @@ def attach(db, payload, now):
             elif (m["area"] == "co-county-el-paso-county" and m.get("featured")
                   and m["date"] >= cutoff and epc < 5):
                 epc += 1
-                result = dict(items=county(m, deadline), checkedAt=now.isoformat())
+                result = dict(items=county(m, deadline, county_pages), checkedAt=now.isoformat())
             else:
                 continue
             if result and result["items"]:

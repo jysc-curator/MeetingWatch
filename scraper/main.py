@@ -391,6 +391,8 @@ def run():
             status = {"status": "ok"}
             if city in HOSTS:
                 discovered = scraper(city, previous_active, existing_history, now_mt().date(), status, checks)
+            elif scraper is parse_bocc:
+                discovered = scraper(coverage=status)
             else:
                 discovered = scraper(coverage=status, previous=previous_active) if scraper is parse_legistar else scraper()
             meetings.extend(discovered)

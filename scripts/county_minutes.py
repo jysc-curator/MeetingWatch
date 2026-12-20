@@ -13,7 +13,7 @@ import requests
 
 from scraper.epc_agendasuite import CITY_NAME, _find_agenda_href
 from scraper.utils import now_mt
-from scripts.supporting_documents import BOARD, COUNTY, ITEM, fetch, number, one, text
+from scripts.supporting_documents import BOARD, COUNTY, ITEM, SourceStatus, fetch, number, one, text
 
 
 DETAIL = COUNTY + "/meeting/details/"
@@ -23,6 +23,15 @@ BODIES = {1: BOARD, 81: BOARD + " (Land Use)", 82: BOARD + " (Informal)"}
 SESSIONS = {BOARD: "Board", BODIES[81]: "Land use", BODIES[82]: "Informal"}
 RESULTS = {"MOTION CARRIED", "MOTION DENIED", "MOTION CARRIED TO DENY"}
 WINDOW = timedelta(days=180)
+GRACE = timedelta(days=7)
+
+
+class IncompletePage(OSError):
+    """No usable public response, as distinct from a conflicting public record."""
+
+
+class ChangedRecord(ValueError):
+    """An explicit removal, privacy restriction or incompatible meeting."""
 
 
 def download(url, **kwargs):
@@ -30,9 +39,16 @@ def download(url, **kwargs):
     for attempt in range(2):
         try:
             return fetch(url, **kwargs)
+        except SourceStatus as exc:
+            if exc.status == 429:
+                raise IncompletePage("HTTP 429") from exc
+            if exc.status < 500 and exc.status != 408:
+                raise ChangedRecord(f"HTTP {exc.status}") from exc
+            if attempt:
+                raise IncompletePage(f"HTTP {exc.status}") from exc
         except (requests.RequestException, ValueError) as exc:
             if attempt:
-                raise OSError("County source unavailable") from exc
+                raise IncompletePage(type(exc).__name__) from exc
 
 
 def calendar(start, end):
@@ -77,7 +93,7 @@ def cover_text(url):
 
     pdf = download(url, limit=6_000_000)
     if not pdf.startswith(b"%PDF-"):
-        raise ValueError("Expected a public agenda PDF")
+        raise IncompletePage("missing agenda PDF")
     return extract_text(BytesIO(pdf), maxpages=1)
 
 
@@ -150,20 +166,31 @@ def motions(agenda, minutes, numbers=None):
 
 def inspect(html, source, day, clock, *, expected=None, agenda=None, cover=cover_text):
     page = BeautifulSoup(html, "html.parser")
+    # A response may be an error page with HTTP 200. A real meeting page
+    # with no Show minutes control is different: it withdraws the old link.
+    if not page.select_one("div.info h4, #meetingtime, #agenda, #minutes"):
+        if re.search(r"\b(?:removed|deleted|withdrawn|private|not found|no longer available|"
+                     r"access denied|unauthorized|cancell?ed|404|410)\b", text(page), re.I):
+            raise ChangedRecord("record unavailable to the public")
+        raise IncompletePage("missing meeting page")
     info = one(page.select("div.info"))
     body = text(one(info.select("h4")))
     if (body not in SESSIONS or (expected and body != expected) or
             day.strftime("%A, %m/%d/%Y") not in [text(p) for p in info.select("p")] or
             re.search(r"\bcancell?ed\b", text(info), re.I)):
-        raise ValueError("County meeting identity changed")
+        raise ChangedRecord("meeting identity or status changed")
     when = text(one(info.select("#meetingtime")))
     if not when.startswith("From " + clock + " to "):
         return None
     url = _find_agenda_href(page)
-    if not url or (agenda and url != agenda):
-        raise ValueError("Missing or changed public agenda")
+    if url and agenda and url != agenda:
+        raise ChangedRecord("agenda changed")
+    if page.html and not re.search(r"</html\s*>", html.decode(errors="ignore") if isinstance(html, bytes) else html, re.I):
+        raise IncompletePage("truncated meeting page")
+    if not url:
+        raise ChangedRecord("missing or ambiguous agenda")
     if not agenda and body != BODIES[82] and not matches_cover(cover(url), body, day, clock):
-        raise ValueError("Agenda cover mismatch")
+        raise ChangedRecord("agenda cover mismatch")
     result = dict(source=source, agenda=url, time=clock, countySession=SESSIONS[body])
     buttons = page.select('button[onclick="showMinutes()"]')
     if body == BODIES[82] or not buttons:
@@ -187,11 +214,17 @@ def inspect(html, source, day, clock, *, expected=None, agenda=None, cover=cover
     return result
 
 
-def resolve(record, clock, candidates, read, cover):
+def resolve(record, clock, candidates, read, cover, pages=None):
     day = date.fromisoformat(record["date"])
     source = record.get("source")
     if re.fullmatch(re.escape(DETAIL) + r"[1-9]\d{0,8}", source or ""):
-        return inspect(read(source), source, day, clock, agenda=record.get("agenda"), cover=cover)
+        if pages is not None:
+            pages[source] = None
+        html = read(source)
+        result = inspect(html, source, day, clock, agenda=record.get("agenda"), cover=cover)
+        if result and pages is not None and record.get("featured"):
+            pages[source] = html
+        return result
     if source != COUNTY or record.get("agenda"):
         return None
     # Never choose the first result by date. Check every session at that date.
@@ -200,9 +233,9 @@ def resolve(record, clock, candidates, read, cover):
     return one([m for m in matches if m]) if any(matches) else None
 
 
-def refresh(records, today, *, search=calendar, read=download, cover=cover_text):
+def refresh(records, today, *, search=calendar, read=download, cover=cover_text, pages=None):
     recent = [(m, clock) for m, clock in records if clock and m["status"] == "Scheduled"
-              and m["session"] == BOARD and not m.get("unconfirmed") and not m.get("draft")
+              and m["session"] == BOARD and not m.get("unconfirmed") and not m.get("draft") and not m.get("minutesDraft")
               and today-WINDOW <= date.fromisoformat(m["date"]) < today]
     missing = {m["date"] for m, _ in recent if m.get("source") == COUNTY}
     candidates = defaultdict(list)
@@ -221,12 +254,14 @@ def refresh(records, today, *, search=calendar, read=download, cover=cover_text)
             return None
         try:
             matches = candidates.get(m["date"], []) if candidates else []
-            return resolve(m, clock, matches, read, cover) or {}
-        except (OSError, requests.RequestException):
-            print(f"::warning::County meeting {m['date']} {clock} unavailable")
+            return resolve(m, clock, matches, read, cover, pages) or {}
+        except (OSError, requests.RequestException) as exc:
+            reason = str(exc) if isinstance(exc, IncompletePage) else type(exc).__name__
+            print(f"::warning::County meeting {m['date']} {clock} incomplete ({reason})")
             return None
         except Exception as exc:
-            print(f"::warning::County meeting {m['date']} {clock} unmatched ({type(exc).__name__})")
+            reason = str(exc) if isinstance(exc, ChangedRecord) else type(exc).__name__
+            print(f"::warning::County meeting {m['date']} {clock} unmatched ({reason})")
             return {}
 
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -246,6 +281,10 @@ def repair_page_break(m):
                 m["agendaItems"][i] = fixed
 
 
+def binding(m, clock):
+    return json.dumps([m["date"], clock, m["session"], m["source"], m["agenda"]])
+
+
 def attach(db, payload, today, *, checks=None, **options):
     # Retain a historical snapshot after the rolling check window. Bind it to the
     # original meeting rather than changing keys, URLs or other archived evidence.
@@ -254,47 +293,78 @@ def attach(db, payload, today, *, checks=None, **options):
     clocks = {sha256(key.encode()).hexdigest()[:16]: clock for key, clock in db.execute(
         "SELECT meeting_key,scheduled_time FROM meetings WHERE city=?", (CITY_NAME,))}
     records = [(m, clocks.get(m["id"])) for m in payload["meetings"] if m["city"] == CITY_NAME]
-    for m, _ in records:
+    bindings = {m["id"]: binding(m, clock) for m, clock in records}
+    for m, clock in records:
         # The recent feed's link alone never qualifies an event for Research.
         m["minutes"], m["motions"] = None, []
-    bindings = {m["id"]: json.dumps([m["date"], clock, m["session"], m["source"], m["agenda"]])
-                for m, clock in records}
+        if not clock or m["status"] != "Scheduled" or m.get("draft") or m.get("minutesDraft"):
+            db.execute("DELETE FROM county_minutes WHERE id=?", (m["id"],))
+        else:
+            db.execute("DELETE FROM county_minutes WHERE id=? AND binding<>?", (m["id"], bindings[m["id"]]))
+    incomplete = set()
     for m, result in refresh(records, today, **options):
         if checks is not None:
             checks[m["id"]] = ("incomplete" if result is None else "unmatched" if not result
                                else "linked" if result.get("minutes") else "no-link")
         if result is None:
-            continue  # Transport failure. Allow a dated copy for up to seven days.
+            incomplete.add(m["id"])
+            continue
         if result:
             db.execute("INSERT OR REPLACE INTO county_minutes VALUES(?,?,?,?)",
                        (m["id"], bindings[m["id"]], today.isoformat(), json.dumps(result)))
         else:
             db.execute("DELETE FROM county_minutes WHERE id=?", (m["id"],))
+    retained = 0
     for m, _ in records:
         row = db.execute("SELECT checked,evidence FROM county_minutes WHERE id=? AND binding=?",
                          (m["id"], bindings[m["id"]])).fetchone()
         last_check_due = min(today, date.fromisoformat(m["date"]) + WINDOW)
-        if (not row or m["status"] != "Scheduled" or m.get("draft") or m.get("unconfirmed")
-                or date.fromisoformat(row[0]) < last_check_due - timedelta(days=7)):
+        if (not row or m["status"] != "Scheduled" or m.get("draft") or m.get("unconfirmed") or m.get("minutesDraft")
+                or not last_check_due - GRACE <= date.fromisoformat(row[0]) <= today):
             continue
         m.update(json.loads(row[1]))
         m["countyChecked"] = row[0]
+        if m["id"] in incomplete:
+            m["countyRetained"] = True
+            retained += 1
         repair_page_break(m)
     print("El Paso County online minutes", sum(bool(m["minutes"]) for m, _ in records),
-          "motion excerpts", sum(len(m["motions"]) for m, _ in records))
+          "motion excerpts", sum(len(m["motions"]) for m, _ in records),
+          "incomplete checks", len(incomplete), "dated records retained", retained)
 
 
 def update_history(history, today, **options):
+    """The recent card feed has no SQLite database. Bind a dated link to its exact card."""
     pairs = [(dict(date=m["date"], session=m.get("meeting_type"), status=m.get("status"),
-                   source=m.get("url"), agenda=m.get("agenda_url"), draft=m.get("agenda_is_draft"),
+                   source=m.get("url"), agenda=m.get("agenda_url"), draft=m.get("agenda_is_draft") or m.get("minutes_is_draft"),
                    unconfirmed=m.get("stale_from_previous_run"), original=m), m.get("start_time_local"))
-             for m in history if m["city"] == CITY_NAME and m.get("url") and m.get("agenda_url")]
+             for m in history if m["city"] == CITY_NAME]
+    for m, clock in pairs:
+        row = m["original"]
+        link = row.get("minutes_url") or ""
+        saved = row.pop("county_minutes_check", None)
+        if link.startswith(DETAIL):
+            del row["minutes_url"]
+        if not m["source"] or not m["agenda"]:
+            continue
+        m["binding"] = sha256(binding(m, clock).encode()).hexdigest()
+        if (isinstance(saved, dict) and saved.get("binding") == m["binding"]
+                and link == m["source"]+"#minutes" and re.fullmatch(re.escape(DETAIL)+r"[1-9]\d{0,8}", m["source"])):
+            try:
+                checked = date.fromisoformat(saved["checked"])
+            except (KeyError, ValueError, TypeError):
+                continue
+            if today-GRACE <= checked <= today and m["date"] < checked.isoformat():
+                m["previous"] = checked.isoformat()
+    pairs = [(m, clock) for m, clock in pairs if "binding" in m]
     for m, result in refresh(pairs, today, **options):
         row = m["original"]
         if result and result.get("minutes"):
             row["minutes_url"] = result["minutes"]
-        elif (row.get("minutes_url") or "").startswith(DETAIL):
-            del row["minutes_url"]
+            row["county_minutes_check"] = dict(binding=m["binding"], checked=today.isoformat())
+        elif result is None and m.get("previous"):
+            row["minutes_url"] = m["source"]+"#minutes"
+            row["county_minutes_check"] = dict(binding=m["binding"], checked=m["previous"], retained=True)
 
 
 if __name__ == "__main__":

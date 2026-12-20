@@ -93,7 +93,12 @@ def inspect_record(m, today, checks, add):
     if status in ("unreadable", "mismatch", "incomplete"):
         text = {"unreadable": "Could not read the minutes.", "mismatch": "Minutes did not match the meeting.",
                 "incomplete": "The minutes check could not be completed."}
-        add("document", status, text[status], record=uid)
+        detail = text[status]
+        if area == COUNTY and m.get("countyRetained") and m.get("countyChecked"):
+            detail += " Showing the county record checked on " + m["countyChecked"] + "."
+        add("document", status, detail, record=uid)
+    if area == COUNTY and status == "unmatched" and age < 30:
+        add("document", status, "Could not match the meeting to a public record.", record=uid)
     if uid in checks["attendance"] and not m.get("minutesDraft"):
         add("document", "attendance", "Attendance did not confirm the roster. Named votes held.", record=uid)
     if m.get("minutes") and not m.get("minutesDraft"):

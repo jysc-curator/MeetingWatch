@@ -157,6 +157,12 @@ def test_changed_evidence_cannot_reuse_or_resurrect_votes(db):
     assert "votes" not in run(db, meeting(_countyEvidence=[[102, "1/2026", [3, 2, 0]]]), budget=0)
 
 
+def test_same_day_incomplete_meeting_does_not_trigger_new_name_checks(db):
+    assert "votes" not in run(db, meeting(countyRetained=True), read=lambda _: pytest.fail("stale meeting"))
+    assert run(db, meeting())["votes"]
+    assert run(db, meeting(countyRetained=True), budget=0)["votes"]
+
+
 def test_failed_recheck_hides_names_and_retry_recovers(db):
     def failed(url):
         raise OSError("unavailable")

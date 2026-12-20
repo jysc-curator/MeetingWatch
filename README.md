@@ -370,6 +370,8 @@ Open [Salida council decisions](https://jysc-curator.github.io/MeetingWatch/rese
 
 ### El Paso County decisions
 
+During a temporary interruption, recently verified minutes and results can stay visible for up to seven days with the last successful check date. A changed agenda or withdrawn minutes removes the affected result. [County collection and recovery](docs/COUNTY_RELIABILITY.md).
+
 Choose [El Paso County decisions](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county) in Research. Try the [July and December votes on parcel 6115011001](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county&q=6115011001). Open a result for the exact wording, each commissioner’s vote and links to the county item, online minutes and voting details. A successful motion to deny means the request was denied. A failed motion alone leaves the underlying question open.
 
 Filter by date, case, official, Yes or No, or **Split votes only**. Choose **Watch decisions** for the selected search or **Watch this decision** for a single action. Leave the date open to see future matches. County and Pueblo watches stay separate. Results appear in the [newsroom briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) with their sources. [Verification rules and limitations](docs/COMMISSIONERS.md#decisions-and-voting).
@@ -425,6 +427,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-county-reliability-20261219 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-county-reliability-20261219) preserves the collector and reader before Phase 5.7B. To roll back, revert the county reliability commit on the public branch, include `[no-paid-ai]` in the release message and rerun the normal site and archive checks. Keep the archive database and existing feeds. The earlier reader ignores the extra check metadata. Verify county coverage after the refresh, since rollback restores the earlier behavior during interruptions.
 
 The [pre-research-evaluation-20261219 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-evaluation-20261219) preserves the reader before the homepage evaluation. Revert the evaluation commit on public main, test and deploy with `[no-paid-ai]` in the subject. Leave the database, existing card URLs and saved watches intact. The previous reader ignores the additional briefing fields. Check an upcoming filter, a topic bookmark and the watchlist after refresh.
 

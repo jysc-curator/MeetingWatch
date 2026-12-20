@@ -217,7 +217,7 @@ function decisionPages(m,d) {
 }
 function decisionInfo(m,d) {
   if (regionalDecision(m.area)) return '<div class="vote-meta"><span>'+stamp(m.date)+' · '+
-    (m.area===salidaCouncil?'Item '+esc(d.item)+' · ':'')+esc(measureLabel(d))+(d.file?' · '+esc(d.file):'')+'</span><b class="tally'+(d.no?' divided':'')+'">'+esc(resultLabel(d))+'</b></div>';
+    (m.area===salidaCouncil?'Item '+esc(d.item)+' · ':'')+esc(measureLabel(d))+(d.file?' · '+esc(d.file):'')+'</span><b class="tally'+(d.no?' divided':'')+'">'+esc(resultLabel(d))+'</b></div>'+countyCheckLabel(m);
   return '<div class="vote-meta"><span>'+stamp(m.date)+' · Item '+esc(d.item)+' · '+esc(d.measure)+' '+
     esc(d.number)+'</span><b class="tally'+(d.no?' divided':'')+'">Approved '+esc(d.yes)+'–'+esc(d.no)+'</b></div>';
 }

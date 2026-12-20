@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 import pytest
 
 from scraper.epc_agendasuite import _extract_supporting_documents, _find_agenda_href
-from scripts import county_minutes as county
+from scripts import county_minutes as county, supporting_documents as documents
 
 
 DAY = date(2026, 11, 3)
@@ -180,3 +180,96 @@ def test_no_fallback_to_unrelated_or_private_files():
     assert _extract_supporting_documents(page, None) == []
     page = BeautifulSoup(html.replace("Private minutes", "Informal Meeting Agenda (Jail)"), "html.parser")
     assert _find_agenda_href(page) == county.COUNTY + "/file/getfile/16"
+
+
+@pytest.fixture
+def saved_record():
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE meetings(meeting_key, scheduled_time, city)")
+    db.execute("INSERT INTO meetings VALUES('board','9:00 AM',?)", (county.CITY_NAME,))
+
+    def replay(html, age=1, **fields):
+        def read(url):
+            assert url == SOURCE
+            if isinstance(html, Exception):
+                raise html
+            return html
+        m = record(**fields)
+        checks = {}
+        county.attach(db, {"meetings": [m]}, DAY+timedelta(days=age), read=read, checks=checks)
+        return m, checks.get(m["id"])
+
+    assert replay(HTML)[1] == "linked"
+    yield replay
+    db.close()
+
+
+@pytest.mark.parametrize("response", [b"", b"Service temporarily unavailable", "<html>Maintenance</html>",
+                                      "<html><body>"+HTML, TimeoutError(), county.requests.ConnectionError()])
+def test_temporary_outage_preserves_date_expires_and_recovers(saved_record, response):
+    for age in (1, 2, 8):
+        m, state = saved_record(response, age)
+        assert state == "incomplete" and m["countyRetained"]
+        assert m["countyChecked"] == (DAY+timedelta(days=1)).isoformat()
+        assert m["minutes"] == SOURCE+"#minutes" and m["countyVotes"] == [342]
+    expired, state = saved_record(response, 9)
+    assert state == "incomplete" and not expired["minutes"] and not expired["motions"]
+    fresh, state = saved_record(HTML, 9)
+    assert state == "linked" and "countyRetained" not in fresh
+    assert fresh["countyChecked"] == (DAY+timedelta(days=9)).isoformat()
+
+
+@pytest.mark.parametrize("bad", [
+    "Meeting removed", "Private record", "404 Not Found", HTML.replace("Show minutes", "Draft"),
+    HTML.replace('id="minutes"', 'id="minutes" hidden'), HTML.replace("9:00 AM", "10:00 AM"),
+    HTML.replace("11/03", "11/04"), HTML.replace("getfile/101", "getfile/103"),
+    HTML.replace("Tuesday", "Canceled Tuesday"), HTML.replace(MOTION, ""),
+    HTML.replace("Adopt the budget.", "Adopt other terms.", 1),
+])
+def test_real_withdrawals_are_never_hidden_by_recovery(saved_record, bad):
+    assert not saved_record(bad, 2)[0]["minutes"]
+    assert not saved_record(TimeoutError(), 3)[0]["minutes"]
+
+
+@pytest.mark.parametrize("change", [dict(agenda=AGENDA+"2"), dict(status="Canceled"),
+                                    dict(draft=True), dict(minutesDraft=True)])
+def test_changed_identity_invalidates_saved_check_even_on_outage(saved_record, change):
+    assert not saved_record(TimeoutError(), 2, **change)[0]["minutes"]
+    assert not saved_record(TimeoutError(), 3)[0]["minutes"]
+
+
+@pytest.mark.parametrize("status,exception,calls", [
+    (429, county.IncompletePage, 1), (503, county.IncompletePage, 2),
+    (404, county.ChangedRecord, 1), (410, county.ChangedRecord, 1), (403, county.ChangedRecord, 1)])
+def test_http_classification_and_retry_limit(monkeypatch, status, exception, calls):
+    reads = []
+    def fetch(url):
+        reads.append(url)
+        raise documents.SourceStatus(status)
+    monkeypatch.setattr(county, "fetch", fetch)
+    with pytest.raises(exception, match=str(status)):
+        county.download(SOURCE)
+    assert reads == [SOURCE]*calls
+
+
+def test_history_preserves_only_a_bound_link_within_grace():
+    row = dict(date=DAY.isoformat(), url=SOURCE, agenda_url=AGENDA, city=county.CITY_NAME,
+               status="Scheduled", meeting_type=county.BOARD, start_time_local="9:00 AM")
+    def check(m, response, days):
+        county.update_history([m], DAY+timedelta(days=days), read=lambda _: response)
+        return m
+    good = check(row, HTML, 1)
+    assert good["minutes_url"] == SOURCE+"#minutes"
+    copy = check(dict(good), "Maintenance", 8)
+    assert copy["minutes_url"] == good["minutes_url"]
+    assert copy["county_minutes_check"]["checked"] == (DAY+timedelta(days=1)).isoformat()
+    assert copy["county_minutes_check"]["retained"]
+    assert "minutes_url" not in check(copy, "Maintenance", 9)
+    for changes in [dict(agenda_url=AGENDA+"2"), dict(url=SOURCE+"2"), dict(start_time_local="10:00 AM"),
+                    dict(agenda_is_draft=True), dict(status="Canceled"), dict(stale_from_previous_run=True),
+                    dict(county_minutes_check=None), dict(county_minutes_check={"checked": "bad"})]:
+        assert "minutes_url" not in check(dict(good, **changes), "Maintenance", 2)
+    assert "minutes_url" not in check(dict(good), HTML.replace("Show minutes", "Private"), 2)
+    assert "minutes_url" not in check(dict(good, county_minutes_check=dict(
+        good["county_minutes_check"], checked="2030-01-01")), "Maintenance", 2)
+    assert "retained" not in check(dict(good), HTML, 3)["county_minutes_check"]

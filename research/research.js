@@ -19,12 +19,16 @@ function link(name, url, symbol='external') {
 function trinidadClerk() {
   return link('Trinidad City Clerk','https://www.trinidad.co.gov/services/city_clerk/index.php');
 }
+function countyCheckLabel(m) {
+  return m.area===commissionerArea && m.countyRetained && day(m.countyChecked)?
+    '<span class="check-date">Recheck unavailable · Last checked '+esc(stamp(m.countyChecked))+'</span>':'';
+}
 function sources(m) {
   return '<div class="source-links">'+link('Agenda',m.agenda,'file')+
     link('City recap',m.springsRecap?.source)+
     link(m.minutesDraft?'Draft minutes':m.countySession?'County minutes':m.trinidadChecked?'Council minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
-    (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+'</div>';
+    (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+countyCheckLabel(m)+'</div>';
 }
 function plain(value) {
   return String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')

@@ -54,7 +54,7 @@ def _parse_list_datetime(text: str) -> tuple[Optional[str], Optional[str]]:
     tm = m.group("time").upper().replace("  ", " ").strip()
     try:
         mm, dd, yyyy = [int(x) for x in mdy.split("/")]
-        return f"{yyyy:04d}-{mm:02d}-{dd:02d}", tm
+        return date(yyyy, mm, dd).isoformat(), tm
     except Exception:
         return None, tm
 
@@ -150,9 +150,20 @@ def _meeting_title_from_detail(soup: BeautifulSoup) -> Optional[str]:
     return "Board of County Commissioners"
 
 
-def _extract_detail_info(detail_url: str) -> Dict[str, Optional[str]]:
-    r = _get(detail_url)
+def _extract_detail_info(meeting: dict) -> dict:
+    r = _get(meeting["url"])
     soup = BeautifulSoup(r.text, "html.parser")
+    header, = soup.select("div.info")
+    heading, = header.select("h4")
+    clock, = header.select("#meetingtime")
+    stamp = date.fromisoformat(meeting["date"]).strftime("%A, %m/%d/%Y")
+    if (not ALLOW_TITLE_RE.search(_text(heading)) or BLOCK_TITLE_RE.search(_text(heading))
+            or stamp not in [_text(p) for p in header.select("p")]
+            or not _text(clock).startswith("From "+meeting["start_time_local"]+" to ")
+            or "</html>" not in r.text.lower()):
+        raise ValueError("County meeting details incomplete")
+    if re.search(r"\bcancell?ed\b", _text(header), re.I):
+        return {"canceled": True}
 
     agenda_url = _find_agenda_href(soup)
     location = _find_location(soup)
@@ -167,14 +178,20 @@ def _extract_detail_info(detail_url: str) -> Dict[str, Optional[str]]:
     }
 
 
-def _discover_from_homepage() -> List[Dict]:
+def _discover_from_homepage(coverage) -> List[Dict]:
     r = _get(BASE)
     soup = BeautifulSoup(r.text, "html.parser")
 
+    # A maintenance page can return 200. Only a recognizable listing can
+    # establish that there are no more advertised meetings.
+    blocks = soup.select("div.nextmeetings")
+    if (len(blocks) != 1 or not re.search(r"\bUpcoming meetings\b", _text(blocks[0]), re.I)
+            or not blocks[0].find("li") or not soup.find("html") or "</html>" not in r.text.lower()):
+        raise ValueError("County upcoming meeting list unavailable or incomplete")
     items: List[Dict] = []
     # The "Upcoming meetings" box appears in a column with class "nextmeetings"
     # Each li contains an <a href="/iip/elpaso/meeting/details/<id>">...</a> OR plain text
-    for li in soup.select("div.nextmeetings li"):
+    for li in blocks[0].select("li"):
         a = li.find("a", href=True)
         detail = None
         if a:
@@ -192,8 +209,8 @@ def _discover_from_homepage() -> List[Dict]:
             continue
 
         iso, time_str = _parse_list_datetime(t)
-        if not iso:
-            # If the homepage text isn't in the expected format, skip.
+        if not iso or (detail and not re.fullmatch(re.escape(BASE) + r"/meeting/details/[1-9]\d{0,8}", detail)):
+            coverage["status"] = "partial"
             continue
 
         # Only current day & future
@@ -205,7 +222,7 @@ def _discover_from_homepage() -> List[Dict]:
             meeting_type="Board of County Commissioners",  # will refine after detail fetch
             date=iso,
             start_time_local=time_str or "",
-            status="Scheduled",
+            status="Canceled" if re.search(r"\bcancell?ed\b", _text(li), re.I) else "Scheduled",
             location=None,
             agenda_url=None,
             agenda_summary=[],
@@ -219,20 +236,25 @@ def _discover_from_homepage() -> List[Dict]:
     return items
 
 
-def parse_epc() -> List[Dict]:
-    items = _discover_from_homepage()
+def parse_epc(*, coverage=None) -> List[Dict]:
+    coverage = coverage if coverage is not None else {}
+    items = _discover_from_homepage(coverage)
     accepted: List[Dict] = []
 
     for m in items:
         # If there's no URL, we can't get more info, but we can still accept it
-        if not m.get("url"):
+        if not m.get("url") or m.get("status") == "Canceled":
             # Provide a consistent Mountain Time zone for downstream rendering
             m["tz"] = "America/Denver"
             accepted.append(m)
             continue
 
         try:
-            info = _extract_detail_info(m["url"])
+            info = _extract_detail_info(m)
+            if info.get("canceled"):
+                m["status"] = "Canceled"
+                accepted.append(m)
+                continue
             # Update title if we have a better one and still not a work session.
             t = info.get("title") or m.get("meeting_type") or ""
             if BLOCK_TITLE_RE.search(t or ""):
@@ -254,8 +276,9 @@ def parse_epc() -> List[Dict]:
             m["tz"] = "America/Denver"
 
             accepted.append(m)
-        except Exception:
-            # Skip malformed entries silently; upstream logs will show traceback if needed.
+        except Exception as exc:
+            coverage["status"] = "partial"
+            print(f"[epc] Detail unavailable for {m['date']} ({type(exc).__name__})")
             continue
 
     with_pdf = sum(1 for x in accepted if x.get("agenda_url"))
@@ -264,8 +287,8 @@ def parse_epc() -> List[Dict]:
     return accepted
 
 
-def parse_bocc() -> List[Dict]:
-    return parse_epc()
+def parse_bocc(*, coverage=None) -> List[Dict]:
+    return parse_epc(coverage=coverage)
 
 
 def parse() -> List[Dict]:

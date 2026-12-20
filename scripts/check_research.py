@@ -265,9 +265,11 @@ def check_county_decisions(page, payload):
              countyVotes=[23], countyRollCalls={"23": dict(checked="2026-12-14", index=0, tally=tally, choices=choices)},
              votes={key: [[0, "Yes" if c == "Y" else "No"]] for key, c in zip(roster, choices)})
     cv.outcome(m, 23, 0, subject, [101, "439/2026", tally], choices)
+    m["countyRetained"] = True
     payload.update(meetings=[m], people=roster, upcoming=[], indexedAt=datetime.now(timezone.utc).isoformat())
     page.goto(SITE+"?view=decisions&area="+CO+"&split=1&date="+m["date"])
     page.click('[data-decision="23"]')
+    assert "Recheck unavailable · Last checked Dec 14, 2026" in page.inner_text("#detail")
     assert "Request denied 3–2" in page.inner_text("#detail")
     assert "A Yes vote supported denial" in page.inner_text("#detail")
     assert page.locator(".county-ballot .ballot-row a").count() == 5

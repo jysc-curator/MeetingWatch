@@ -433,10 +433,12 @@ def main():
         active = json.loads(args.active.read_bytes()) if args.active else None
         regions.attach(db, result, active, now, unavailable)
         if args.regions:
-            county_minutes.attach(db, result, today, checks=checks["county"])
+            county_pages = {}
+            county_minutes.attach(db, result, today, checks=checks["county"], pages=county_pages)
             pueblo_decisions.attach(result)
             pueblo_decisions.refresh(db, result, now)
-            supporting_documents.attach(db, result, now)
+            supporting_documents.attach(db, result, now, county_pages=county_pages)
+            county_pages.clear()
             for city, packets in (("Salida", salida_packets), ("Pueblo", pueblo_packets)):
                 try:
                     packets.attach(db, result, now)

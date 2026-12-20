@@ -55,6 +55,19 @@ def enrich(m, db=None, now=NOW):
     return m.get("supporting", {}).get("items", [])
 
 
+def test_county_reuses_current_meeting_and_skips_failed_pages(county):
+    m, urls = county
+    pages = {m["source"]: urls.pop(m["source"])}
+    payload = dict(meetings=[m], upcoming=[])
+    db = sqlite3.connect(":memory:")
+    sd.attach(db, payload, NOW, county_pages=pages)
+    assert len(m["supporting"]["items"][0]["files"]) == 2
+    pages[m["source"]] = None
+    sd.attach(db, payload, NOW, county_pages=pages)
+    assert not m.get("supporting")
+    db.close()
+
+
 def test_county_agenda_only_and_pdf_headers(county):
     m, urls = county
     row, = enrich(m)

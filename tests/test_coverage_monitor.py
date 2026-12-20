@@ -62,6 +62,16 @@ def test_empty_calendar_is_different_from_failed_source_and_drop_persists_until_
     assert check(index(upcoming=[row(-31)]))[0]["code"] == "gap"
 
 
+def test_recent_county_mismatches_and_retained_records_are_visible():
+    older = row(10, monitor.COUNTY, countyRetained=True, minutes="link", countyChecked="2026-12-15")
+    newer = row(8, monitor.COUNTY)
+    findings = check(index(older, newer, area=monitor.COUNTY),
+                     county={older["id"]: "incomplete", newer["id"]: "unmatched"})
+    docs = [f for f in findings if f["kind"] == "document"]
+    assert {f["code"] for f in docs} == {"unmatched", "incomplete"}
+    assert "2026-12-15" in next(f["text"] for f in docs if f["record"] == older["id"])
+
+
 def test_minutes_outages_and_unmatched_lookups_are_not_missing_publications():
     county = monitor.COUNTY
     rows = [row(age, county) for age in (30, 31, 32, 33, 34)]
