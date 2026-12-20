@@ -350,9 +350,14 @@ function read() {
   if (p.get('view')==='documents') return {mode:'documents',period:'history',q:'',
     area:cities.includes(p.get('area'))?p.get('area'):''};
   const mode=['timeline','decisions'].includes(p.get('view'))?p.get('view'):'list';
-  // Card bookmarks use view for dates. An explicit Research period wins.
-  const period=p.get('period')==='all'?'all':p.get('period')==='upcoming' ||
-    (!p.has('period') && p.get('view')==='upcoming')?'upcoming':'history';
+  // Older searches, profiles and records omitted the historical period.
+  // Only an unfiltered landing (including tracking tags) defaults to Upcoming.
+  const legacy=['view','q','area','city','state','member','choice','from','to','record','page','sort',
+    'agendas','minutes','motions','featured'].some(key=>p.has(key));
+  const requested=p.get('period');
+  const defaultUpcoming=p.get('view')==='upcoming' || !legacy;
+  const period=requested===null?(defaultUpcoming?'upcoming':'history'):
+    ['upcoming','all'].includes(requested)?requested:'history';
   const state=states.includes(p.get('state'))?p.get('state'):'';
   const area=cities.includes(p.get('area'))?p.get('area'):legacyCity(p.get('city'));
   const member=Object.hasOwn(people,p.get('member')) && (mode!=='decisions' ||
@@ -380,7 +385,7 @@ function update(change, push=true) {
   if (state.issue && state.compare) url.searchParams.set('compare',state.compare);
   if (state.issue && state.guide) url.searchParams.set('guide',state.guide);
   for (const key of ['agendas','minutes','motions','featured']) if (state[key]) url.searchParams.set(key,'1');
-  if (!state.issue && state.period!=='history') url.searchParams.set('period',state.period);
+  if (!state.issue && state.mode!=='decisions') url.searchParams.set('period',state.period);
   if (state.period==='upcoming' && state.stage) url.searchParams.set('stage',state.stage);
   if (!state.issue && state.mode==='timeline') url.searchParams.set('view','timeline');
   if (!state.issue && state.mode==='briefing') url.searchParams.set('view','briefing');
@@ -902,6 +907,9 @@ function render() {
     'Search agendas, follow local issues and check recorded votes.';
   $('stage-sort').hidden=!upcoming || s.mode==='timeline';
   $('query').value=s.q;
+  $('query').setAttribute('aria-label',upcoming?'Search upcoming meetings':'Search the meeting archive');
+  $('query').placeholder=upcoming?'Topic, city or date…':'Search a topic, person, project or ordinance…';
+  if (upcoming) refreshPastLink();
   for (const key of ['from','to','sort','period','state']) $(key).value=s[key];
   for (const key of ['agendas','minutes','motions','featured']) $(key).checked=!!s[key];
   for (const btn of all('[data-mode]')) btn.setAttribute('aria-pressed',String(btn.dataset.mode===s.mode));
@@ -1075,6 +1083,16 @@ function findMentions(area,q) {
   reset({q:q.trim(),area,period:'all',mode:'timeline',sort:'asc'});
   window.scrollTo(0,0);
 }
+function refreshPastLink() {
+  const past=new URLSearchParams({period:'history'});
+  const q=$('query').value.trim();
+  if (q) past.set('q',q);
+  for (const key of ['area','state']) if (current[key]) past.set(key,current[key]);
+  $('past-link').href='?'+past;
+}
+function clearFilters() {
+  reset(current.period==='upcoming'?{period:'upcoming',sort:'stage'}:{});
+}
 function bind() {
   $('content').addEventListener('submit',e=>{
     if (!e.target.matches('.mentions')) return;
@@ -1085,7 +1103,10 @@ function bind() {
     e.preventDefault();
     update({q:$('query').value.trim()});
   };
-  $('query').oninput=()=>{ if (!$('query').value && current.q) update({q:''}); };
+  $('query').oninput=()=>{
+    if (!$('query').value && current.q) update({q:''});
+    else if (current.period==='upcoming') refreshPastLink();
+  };
   $('filters').onchange=e=>{
     const el=e.target;
     const q=$('query').value.trim();
@@ -1097,7 +1118,7 @@ function bind() {
   $('sort').onchange=()=>update({sort:$('sort').value});
   $('mobile').onclick=()=>toggleFilters(!$('filters').classList.contains('open'));
   $('apply').onclick=()=>{toggleFilters(false);jump();};
-  $('reset').onclick=()=>reset();
+  $('reset').onclick=clearFilters;
   $('officials').onclick=officials;
   $('next').onclick=()=>{update({page:current.page+1});jump();};
   $('prev').onclick=()=>{update({page:current.page-1});jump();};
@@ -1119,7 +1140,7 @@ function bind() {
     }
     if ('choice' in d) update({choice:d.choice});
     if (d.term) reset({q:d.term,area:legacyCity(d.city),mode:'timeline',sort:'asc'});
-    if ('reset' in d) reset();
+    if ('reset' in d) clearFilters();
     if (d.open) update({record:d.open,topic:d.topic||'',decision:d.decision||'',page:current.page});
     if (d.mentions) findMentions(d.area,d.mentions);
     if (d.trace) {

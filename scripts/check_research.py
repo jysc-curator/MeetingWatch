@@ -55,6 +55,7 @@ def check(browser, width):
         request.fulfill(body=(ROOT / name).read_bytes(), content_type=guess_type(name)[0]+";charset=utf-8")
 
     page.route("**/*", route)
+    check_landing(page, row)
     page.goto(SITE+"?period=all")
     page.wait_for_selector("article")
     assert page.inner_text("#count") == "2 meetings" and page.is_hidden("#freshness")
@@ -146,6 +147,56 @@ def check(browser, width):
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_landing(page, past):
+    """The landing and explicit schedule agree, while existing archive URLs keep their meaning."""
+    for path in ("", "?period=upcoming", "?view=upcoming", "?utm_source=newsletter"):
+        page.goto(SITE+path)
+        page.wait_for_selector(".stage-options")
+        assert page.input_value("#period") == "upcoming" and page.input_value("#sort") == "stage"
+        assert page.inner_text("#count") == "1 meeting" and "TX" in page.inner_text("#results")
+        assert page.get_attribute("#upcoming-link", "aria-current") == "page"
+        assert page.is_visible("#past-link")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#past-link")
+    page.wait_for_selector("article")
+    assert page.input_value("#period") == "history" and "CO" in page.inner_text("#results")
+    assert page.is_visible(".compare-examples") and page.is_hidden("#agenda-stages")
+    page.go_back()
+    page.wait_for_selector(".stage-options")
+    page.goto(SITE+"?period=upcoming&area="+CO+"&q=budget&stage=ready")
+    page.wait_for_selector(".stage-options")
+    page.fill("#query", "Test budget")
+    page.click("#past-link")
+    page.wait_for_selector("article")
+    assert page.input_value("#query") == "Test budget" and "area="+CO in page.url and "stage=" not in page.url
+    if page.is_visible("#mobile"):
+        page.click("#mobile")
+    page.click("#reset")
+    assert page.input_value("#period") == "history" and "period=history" in page.url
+    page.reload()
+    page.wait_for_selector("article")
+    assert page.input_value("#period") == "history"
+    for path in ("?q=budget", "?city=El+Paso+County", "?area="+CO, "?view=history",
+                 "?view=upcoming&period=history", "?view=timeline"):
+        page.goto(SITE+path)
+        page.wait_for_selector("#results article")
+        assert page.input_value("#period") == "history" and "TX" not in page.inner_text("#results")
+    page.goto(SITE+"?record="+past["id"])
+    page.wait_for_selector("#detail[open]")
+    assert page.input_value("#period") == "history"
+    page.click("#close")
+    assert "period=history" in page.url
+    page.click(".brand")
+    page.wait_for_selector(".stage-options")
+    if page.is_visible("#mobile"):
+        page.click("#mobile")
+    page.select_option("#period", "history")
+    assert page.input_value("#sort") == "desc" and "period=history" in page.url
+    page.select_option("#period", "upcoming")
+    page.click("#reset")
+    assert page.input_value("#period") == "upcoming" and page.input_value("#sort") == "stage"
 
 
 def check_card_links(page, payload):
@@ -266,6 +317,10 @@ def check_schedule(page, payload):
     assert page.locator(".metric-unconfirmed a").count() == 1
     assert page.locator(".metric-canceled a").count() == 1
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click('.coverage-totals a[href="?period=history"]')
+    page.wait_for_selector("article")
+    assert page.input_value("#period") == "history"
+    page.click("#coverage")
     page.click(".metric-ready a")
     page.wait_for_selector("article.status-ready")
     assert "area="+CO in page.url and "stage=ready" in page.url
@@ -512,7 +567,7 @@ def check_documents(page, payload):
     m["supporting"] = dict(record=m["id"], source=m["source"], date=m["date"], agenda=m["agenda"],
                            checkedAt=datetime.now(timezone.utc).isoformat(), items=[item])
     page.goto(SITE)
-    page.click('.examples a[href="?view=documents"]')
+    page.click('.schedule-links a[href="?view=documents"]')
     page.wait_for_selector(".doc-meeting")
     assert not page.locator(".doc-links img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -1078,6 +1133,7 @@ def check_housing(page, payload):
     energy = json.loads((ROOT.parent / "tests/salida_2026_23.json").read_text(encoding="utf-8"))
     payload["meetings"].extend(energy["meetings"])
     page.goto(SITE)
+    page.click("#past-link")
     page.click("#housing-example")
     assert "Approved as amended 6–0" in page.inner_text(".issue-hero")
     assert "Scheduled" not in page.inner_text(".issue-history")
@@ -1119,6 +1175,7 @@ def check_zoning(page, payload):
     rows = json.loads((ROOT.parent / "tests/salida_2026_18.json").read_text(encoding="utf-8"))["meetings"]
     payload["meetings"].extend(rows)
     page.goto(SITE)
+    page.click("#past-link")
     page.click("#zoning-example")
     page.wait_for_selector('[data-topic="map"][open]')
     page.wait_for_url("**&guide=map")
@@ -1157,6 +1214,7 @@ def check_spending(page, payload):
     payload["meetings"].extend(rows)
     payload["areas"]["co-city-pueblo"] = dict(city="Pueblo", state="CO", kind="city")
     page.goto(SITE)
+    page.click("#past-link")
     page.click("#spending-example")
     page.wait_for_selector('[data-topic="cost"][open]')
     page.wait_for_url("**&guide=cost")

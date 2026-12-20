@@ -310,7 +310,7 @@ function renderDecisions(s,tokens) {
     return {m,items:shown};
   }).filter(g=>g.items.length);
   document.title=(person?person.name+' · ':'')+heading+' · MeetingWatch Research';
-  root.innerHTML='<div class="hero"><div class="wrap"><a href="./">← Meeting search</a>'+
+  root.innerHTML='<div class="hero"><div class="wrap"><a href="?period=history">← Meeting search</a>'+
     '<h1>'+heading+'</h1><p>'+(salida?'Follow a proposal from first reading to the final vote. Open a decision to see the motion, names and original pages.':
       county?'See what commissioners voted on, which motions passed and how each person voted.':
       'Newest verified approvals first. Open a decision to share it or check the vote in the city’s minutes.')+'</p></div></div>'+

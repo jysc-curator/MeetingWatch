@@ -7,20 +7,20 @@
 <meta name="referrer" content="no-referrer">
 <title>MeetingWatch Research · Public meetings</title>
 <link rel="stylesheet" href="research.css?v=57a">
-<link rel="stylesheet" href="coverage.css?v=54b">
+<link rel="stylesheet" href="coverage.css?v=57d">
 <script defer src="explainers.js?v=454"></script>
 <script defer src="housing.js?v=452"></script>
 <script defer src="zoning.js?v=453"></script>
 <script defer src="spending.js?v=454"></script>
-<script defer src="issues.js?v=56a"></script>
+<script defer src="issues.js?v=57d"></script>
 <script defer src="watchlist.js?v=55b"></script>
 <script defer src="county-decisions.js?v=55a"></script>
 <script defer src="salida-decisions.js?v=56a"></script>
-<script defer src="decisions.js?v=57b"></script>
+<script defer src="decisions.js?v=57d"></script>
 <script defer src="documents.js?v=56b"></script>
 <script defer src="briefing.js?v=55b"></script>
-<script defer src="coverage.js?v=55b"></script>
-<script defer src="research.js?v=57c"></script>
+<script defer src="coverage.js?v=57d"></script>
+<script defer src="research.js?v=57d"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -53,16 +53,21 @@
     <button id="officials"><svg><use href="#users"/></svg>Officials</button>
     <a id="coverage" href="?view=coverage"><svg><use href="#info"/></svg>Coverage</a><a id="cards" href="../" aria-label="Original meeting cards">Meeting cards <svg><use href="#external"/></svg></a></nav>
 </div></header>
-<main id="explorer">
+<main id="explorer" class="upcoming-explorer">
   <noscript><div class="wrap"><p class="note">Research needs JavaScript. <a href="../">Read upcoming meeting cards without JavaScript</a>.</p></div></noscript>
   <div class="hero"><div class="wrap">
-    <h1 id="explore-title">Explore public meetings</h1>
-    <p id="intro">Search agendas, follow local issues and check recorded votes.</p>
+    <h1 id="explore-title">Upcoming meetings</h1>
+    <p id="intro">Compare agenda status and local meeting times.</p>
     <form role="search" id="finder">
       <svg><use href="#search-icon"/></svg>
-      <input type="search" id="query" aria-label="Search the meeting archive" placeholder="Search a topic, person, project or ordinance…" maxlength="160" autocomplete="off">
+      <input type="search" id="query" aria-label="Search upcoming meetings" placeholder="Topic, city or date…" maxlength="160" autocomplete="off">
       <button type="submit">Search</button>
     </form>
+    <div class="schedule-links">
+      <a id="past-link" href="?period=history">Past meetings <svg><use href="#arrow"/></svg></a>
+      <a href="?view=decisions">Decisions <svg><use href="#arrow"/></svg></a>
+      <a href="?view=documents">Documents <svg><use href="#arrow"/></svg></a>
+    </div>
     <div class="examples"><span>Try a timeline</span>
       <button data-term="Ordinance 2026-19" data-city="Salida">Salida data centers</button>
       <button data-term="Chaffee Housing Authority">Chaffee Housing Authority</button>
@@ -86,7 +91,7 @@
       <div class="bar"><h2><svg><use href="#filter"/></svg> Filters</h2><button id="reset">Reset all</button></div>
       <fieldset><legend>Meeting dates</legend>
         <select aria-label="Meeting dates" id="period">
-          <option value="history">Past meetings</option><option value="upcoming">Today and upcoming</option><option value="all">All dates</option>
+          <option value="history">Past meetings</option><option value="upcoming" selected>Today and upcoming</option><option value="all">All dates</option>
         </select>
       </fieldset>
       <fieldset id="state-filter" hidden><legend>State</legend><select id="state" aria-label="State"></select></fieldset>

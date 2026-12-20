@@ -1,12 +1,12 @@
 # Should Research be the MeetingWatch homepage?
 
-**December 19, 2026 · Phase 5.7A.** Make [Research](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) the intended primary experience. **Keep the [current homepage](https://jysc-curator.github.io/MeetingWatch/) and all existing bookmarks working during the transition.** A reporter can already move from a proposal to the packet, vote and watchlist in Research. Two gaps stand in the way of switching the default today. County results have been intermittently unavailable, and a straight redirect would change some searches and remove the static fallback.
+**December 19, 2026 · Phase 5.7A.** Make [Research](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) the intended primary experience. **Keep the [current homepage](https://jysc-curator.github.io/MeetingWatch/) and all existing bookmarks working during the transition.** A reporter can already move from a proposal to the packet, vote and watchlist in Research. The original review identified two risks, intermittent county results and the effect of a redirect on searches and static access. See the [December 20 decision](#research-opens-on-upcoming).
 
 ## What a reader can do
 
 | Task | Meeting cards | Research preview |
 | --- | --- | --- |
-| Plan coverage | Opens directly to upcoming meetings. Shows all dates on one page. | [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) separates linked agendas, drafts, calendar listings and unconfirmed dates. Research home still defaults to history. |
+| Plan coverage | Opens directly to upcoming meetings. Shows all dates on one page. | [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming) separates linked agendas, drafts, calendar listings and unconfirmed dates. This is the default Research view. [Past meetings](https://jysc-curator.github.io/MeetingWatch/research/?period=history) remains one click away. |
 | Find a newsworthy proposal | Scans the whole briefing, key facts and routine items. | Open **Agenda overview** on the meeting. Select a headline to see key facts, the reason it matters, the source passage and matched documents. Routine entries and key facts are display context. They do not change saved-search matches. |
 | Check what happened | Follow an official source or minutes link and locate the action. | Try [Salida’s Joint Planning Map](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=d597c553e6f76bc3&topic=58e08d683ada8b4f). Open the packet pages and the [6–0 vote on Resolution 2026-35](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-city-salida&record=d597c553e6f76bc3&decision=resolution-2026-35). Recorded decisions cover selected bodies and types of action. A missing result proves nothing about whether a vote occurred. |
 | Follow the story | A bookmark saves filters. | Save a search, watch an issue or follow a supported decision. The [newsroom briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) uses this browser’s watches. Alerts require Research to be open. No account, email delivery or cross-device sync. |
@@ -50,4 +50,12 @@ The [offline comparison](../scripts/compare_research.py) checks timestamps, reco
 
 An offline browser replay used the December 1 Salida briefing as a newly published agenda. The older listing produced a retry, and refreshing after the matching agenda arrived opened the exact record. A separate test disabled both copies of Research and verified the return to the filtered card.
 
-The transition decision remains open. Check a newly released agenda in normal use as one becomes available. Keep the original filters and the no-script route working before switching the default. [Roadmap](ROADMAP.md#phase-5--meetingwatch-pro-feasibility) · [Rollback](../README.md#research-rollback).
+## Research opens on Upcoming
+
+**December 20, 2026 · Phase 5.7D.** [Research](https://jysc-curator.github.io/MeetingWatch/research/) now opens the same schedule as [Upcoming](https://jysc-curator.github.io/MeetingWatch/research/?period=upcoming). The schedule groups meetings by agenda status and orders each group by date. Drafts and unconfirmed dates stay labeled. If there are no featured items yet, readers can still browse past topics.
+
+Select **Past meetings** below the search box to carry the search terms and jurisdiction into the [archive](https://jysc-curator.github.io/MeetingWatch/research/?period=history). Upcoming agenda status and future date limits drop away. The **Meeting dates** filter also provides **All dates**. Existing saved searches, links to officials and issues, and historical searches made before this change keep their original scope.
+
+**Homepage decision.** Research is the intended primary experience. The [original homepage](https://jysc-curator.github.io/MeetingWatch/) still opens the free cards. Retain this path for bookmarks, its 60-day search behavior, official links and access without JavaScript. No redirect is part of this release. A later move of the root URL must preserve these routes and rollback. The next work is coverage consistency across all eight jurisdictions.
+
+[Roadmap](ROADMAP.md#phase-5--meetingwatch-pro-feasibility) · [Rollback](../README.md#research-rollback).

@@ -1,7 +1,15 @@
 /* Schedule navigation and status filters */
 #upcoming-link,#coverage{font-size:14px;white-space:nowrap}
 nav a[aria-current=page]{color:var(--ink);text-decoration:underline;text-decoration-color:#bc732e;text-decoration-thickness:2px;text-underline-offset:7px}
-.upcoming-explorer .examples{display:none}
+.schedule-links,.upcoming-explorer .examples{display:none}
+.upcoming-explorer .schedule-links{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:13px}
+.schedule-links a{display:inline-flex;align-items:center;gap:5px;font-weight:650;font-size:14px;padding:3px 0}
+.schedule-links svg{width:15px;height:15px}
+@media(max-width:460px){
+ .upcoming-explorer .schedule-links{gap:4px 12px;justify-content:space-between;margin-top:9px}
+ .schedule-links a{font-size:13px}
+ .schedule-links svg{display:none}
+}
 .upcoming-explorer .hero .wrap,#coverage-view .hero .wrap{padding-block:32px}
 #agenda-stages{margin-bottom:22px}
 .stage-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));border:1px solid #c9d9d3;border-radius:11px;background:white;padding:4px;gap:3px}

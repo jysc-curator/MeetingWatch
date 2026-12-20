@@ -202,7 +202,7 @@ function renderCoverage(tools) {
   const view=$('coverage-view');
   view.innerHTML='<div class="hero"><div class="wrap"><div class="topic-label">Research · '+stamp(asOf)+'</div>'+
     '<h1>Coverage by jurisdiction</h1><p>Compare what you can search and verify in '+plural(cities.length,'jurisdiction')+'.</p>'+
-    '<div class="coverage-totals"><a href="./">'+plural(past,'past meeting')+icon('arrow')+'</a>'+
+    '<div class="coverage-totals"><a href="?period=history">'+plural(past,'past meeting')+icon('arrow')+'</a>'+
     '<a href="?period=upcoming">'+future+' upcoming listings'+icon('arrow')+'</a></div></div></div>'+
     '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools?'':collectionChecks())+
     '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools?' aria-current="page"':'')+'>Meeting records</a>'+

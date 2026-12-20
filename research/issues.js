@@ -281,7 +281,7 @@ function renderIssue(s) {
   const item=issueIndex.get(s.area+'/'+s.issue);
   const root=$('issue-view');
   document.title=(item?item.name+' · '+areaName(item.area):'Issue')+' · MeetingWatch Research';
-  const back='<div class="issue-nav bar"><a href="./">← Search meetings</a><button data-browse>Browse issues '+icon('arrow')+'</button></div>';
+  const back='<div class="issue-nav bar"><a href="?period=history">← Search meetings</a><button data-browse>Browse issues '+icon('arrow')+'</button></div>';
   if (!item) {
     root.innerHTML='<div class="wrap">'+back+'<p class="note">This reference has no matching excerpts in the current index. Check the original source or return to search.</p></div>';
     return;
