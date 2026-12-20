@@ -358,9 +358,30 @@ The archive reuses the existing briefings without generating new text. Optional 
 
 Pueblo and Salida have independently indexed agenda excerpts. Match the city, meeting, date, official agenda file, item number and wording before adding an explanation. Keep longer passages intact and withhold ambiguous matches. For a Salida item skipped at a page break, a verified numbered quote from the same agenda can restore the missing text. Exclude contact information and avoid splicing fragments. Two older work-session cards quote a meeting header, so the entire headline must match the numbered item in the official transcript. The browser checks the linked passage before showing the topic. An explanation never supplies a decision or vote.
 
+### Meeting recordings
+
+Open [Recordings](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings) from Research and search a topic, agenda number or date. Try [Barnes & Powers](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings&q=Barnes+Powers) or [joint planning map](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings&q=Updated+Joint+Planning+Map). The index searches the words in linked agenda items, motions and publisher chapters. It does not transcribe audio. Open the full meeting record for documents and any verified decision. If a player opens at the beginning, use the time shown.
+
+**What a timestamp means** · An item link goes to a publisher marker matched to that agenda entry or motion. A chapter is a publisher’s section label. A group marker covers a consent calendar or its approval. An item can be removed from consent for separate consideration. A marker alone cannot establish what passed, how someone voted or why. Reviewed guides retain their own sources for specific remarks. Counts may overlap.
+
+The [existing archive job](scripts/recordings.py) rebuilds these links after meeting collection. The December 20, 2026 source check found the following.
+
+| Jurisdiction | Matched recordings | Basis and limits |
+| --- | ---: | --- |
+| [Pueblo](https://www.pueblo.us/623/Regular-Meetings) | 9 | Match the regular session date, player and at least two distinct numbered agenda passages. Show the shared consent approval separately. Conflicting listing dates, including the December 14 guide example, do not qualify automatically. |
+| [El Paso County](https://www.agendasuite.org/iip/elpaso/meeting/details/2674) | 22 | Follow a single media link on the checked meeting page. Verify the board, session, local clock, event and published recording. Match agenda titles to motions. Stop before a second board. Exclude informal, special and combined sessions. |
+| [Colorado Springs](https://coloradosprings.granicus.com/ViewPublisher.php?view_id=1) | 19 | Match the embedded meeting date, time and session in the video title. Check that the player includes a stream. Require matching wording for item links. Calendar failures and unconfirmed dates remain separate. |
+| [Salida](https://www.youtube.com/channel/UCmmG6TTREbWPiGhQK_Jy1Ig) | 5 | Match the city channel, session, date, CivicClerk event and agenda file. Use the city's chapter times. Withhold duplicate uploads and combined sessions. |
+| [Chaffee County](https://chaffeecoco.portal.civicclerk.com/event/1699/media) | 10 | Match the current event and hosted media metadata. Open the official meeting player for chapter navigation. Exclude external shares. |
+| [Manitou Springs](https://www.manitouspringsco.gov/129/Agendas-Minutes-Packets) | 0 | The 12 council calendar records checked lacked CivicClerk media. Check an official channel against session details before adding links. |
+| [Alamosa](https://cityofalamosa.community.diligentoneplatform.com/Portal/MeetingInformation.aspx?Org=Cal&id=179) | 0 | The December 16 meeting page did not expose a direct video link in the listing checked. A separate channel needs a reliable meeting match. |
+| [Trinidad](https://www.trinidad.co.gov/government/agendas___minutes/2026.php) | 0 | The annual page linked a channel. A general channel link does not identify a specific council recording. |
+
+**Refresh and recovery** · These are rolling checks. They look back up to 210 days, subject to the municipal feeds and shorter calendar windows. Limit the scan to the newest 16 Pueblo, 20 Colorado Springs, 28 El Paso County, 15 Salida and 20 Chaffee County candidates. Four workers have 65 seconds to start requests for metadata or player pages. No video files are stored. Each refresh rebuilds the matches and timestamps from current metadata. A replacement must pass again. Missing or conflicting records lose the automatic link. The browser suppresses these links on the backup, after two days or when the meeting no longer matches. Undisclosed edits within the same stream may escape detection.
+
 ### Full meeting packets
 
-In [Coverage → Sources & gaps](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=gaps), open **full packets** to choose a meeting by date and time or select **Full packet** beside an agenda. Some PDFs are large. A packet covers the whole meeting. Only separately matched item links identify relevant pages. Open **video timestamps** to find reviewed passages in the guides. No timestamps here means no reviewed jump links in the current index. A recording may exist elsewhere.
+In [Coverage → Sources & gaps](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=gaps), open **full packets** to choose a meeting by date and time or select **Full packet** beside an agenda. Some PDFs are large. A packet covers the whole meeting. Only separately matched item links identify relevant pages. Open **guide timestamps** for reviewed passages or [Recordings](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings) for automatic matches. A recording may exist elsewhere even if neither list has a link.
 
 During the existing archive job, `scripts/meeting_packets.py` checks the last 64 days and up to 45 days ahead. Chaffee County and Manitou Springs require a published event with matching identity, time, readable agenda, unique agenda and packet listings, and matching file dates. El Paso County requires a public Agenda package on a meeting page matched during the current minutes check. Salida and Pueblo reuse PDFs already checked for item links, with the original collection windows.
 
@@ -437,6 +458,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-research-recordings-20261220 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-recordings-20261220) preserves the public site before Phase 5.9. Revert the recording release with `[no-paid-ai]` in the message and verify the regular deployment and archive refresh. No migration is needed. Earlier readers ignore the optional recording data.
 
 The [pre-jurisdiction-coverage-20261220 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-jurisdiction-coverage-20261220) preserves the public site before Phase 5.8. Revert the Phase 5.8 commit on the public branch with `[no-paid-ai]` in the message. Verify the normal site and archive refresh. No archive or browser storage migration is needed.
 

@@ -105,7 +105,7 @@ function proposalOutcome(m,e,detail) {
   if (!detail) return '<a class="decision-path" href="'+url+'">'+esc(d.item)+' · '+label+icon('arrow')+'</a>';
   return '<section class="proposal-result"><div class="vote-meta"><b>'+label+'</b>'+
     '<a href="'+url+'">View decision and votes'+icon('arrow')+'</a></div>'+
-    '<p>'+esc(d.summary)+'</p>'+decisionPages(m,d)+
+    '<p>'+esc(d.summary)+'</p>'+decisionPages(m,d,false)+
     (puebloFile(m.decisionReview.files.Agenda)!==m.agenda?
       '<small>Page links use the city’s updated agenda. This item matches the original wording.</small>':'')+'</section>';
 }
@@ -208,9 +208,10 @@ function relatedDecisions(s,tokens) {
       'See matching '+esc(areaName(area))+' decisions ('+list.length+')'+icon('arrow')+'</a>';
   }).join(' ');
 }
-function decisionPages(m,d) {
-  if (m.area===commissionerArea) return '<div class="source-links">'+countySources(m,d).map(([label,url])=>link(label,url)).join('')+'</div>';
-  return '<div class="source-links">'+['agenda','minutes'].map(role=>
+function decisionPages(m,d,includeVideo=true) {
+  const video=includeVideo?decisionRecording(m,d):'';
+  if (m.area===commissionerArea) return '<div class="source-links">'+video+countySources(m,d).map(([label,url])=>link(label,url)).join('')+'</div>';
+  return '<div class="source-links">'+video+['agenda','minutes'].map(role=>
     d[role+'Pages'].map(n=>link((role==='agenda'?'Agenda':'Minutes')+' p. '+n,
       (role==='minutes'?m.minutes:m.area===salidaCouncil?salidaFile(m.salidaReview.files.Agenda):puebloFile(m.decisionReview.files.Agenda))+'#page='+n,'file')).join('')
   ).join('')+'</div>';

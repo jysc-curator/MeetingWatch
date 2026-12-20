@@ -17,7 +17,7 @@ from scraper.utils import now_mt
 from scripts.archive_history import capture, fetch_minutes
 from scripts.card_links import card_key
 from scripts import (alamosa_minutes, alamosa_votes, chaffee, county_minutes, county_votes, manitou, meeting_packets,
-                     pueblo_decisions, pueblo_packets, regions, rollcalls, salida_decisions, salida_packets, springs_votes,
+                     pueblo_decisions, pueblo_packets, recordings, regions, rollcalls, salida_decisions, salida_packets, springs_votes,
                      supporting_documents, trinidad_minutes, trinidad_votes)
 
 SCHEMA = """
@@ -443,7 +443,6 @@ def main():
                 meeting_packets.attach(result, now, checks["regional"], county_pages, checks=checks["packets"])
             except Exception as exc:
                 print(f"::warning::Full packet checks incomplete ({type(exc).__name__})")
-            county_pages.clear()
             for city, packets in (("Salida", salida_packets), ("Pueblo", pueblo_packets)):
                 try:
                     packets.attach(db, result, now)
@@ -499,6 +498,11 @@ def main():
                             m.pop("votes", None)
                             m.pop(field, None)
                     print(f"::warning::{collector.AREA} votes unavailable ({type(exc).__name__})")
+            try:
+                recordings.attach(result, now, county_pages, checks["regional"])
+            except Exception as exc:
+                print(f"::warning::Recording lookup incomplete ({type(exc).__name__})")
+            county_pages.clear()
         if args.regions and args.active:
             # A reporting problem must never prevent publication of the archive.
             try:

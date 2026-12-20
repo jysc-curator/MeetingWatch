@@ -158,13 +158,13 @@ const sourceScope={
     'Confirm council dates and match official minutes.'],
   'co-county-el-paso-county':['Commission agendas and online minutes',
     'A named vote can be clear even when the reported outcome conflicts with the tally. We withhold conflicting results.',
-    'Connect decisions to the county’s recording markers.'],
+    'Check for separate discussion of items pulled from consent.'],
   'co-city-manitou-springs':['Council meeting files',
     'Only dissents named in the minutes count as individual votes. Full packets can cover several proposals.',
     'Connect individual proposals to packet pages.'],
   'co-city-pueblo':['Council agendas, packets and minutes',
     'Automatic packet page matching covers airport hangar leases. Other items may have only a meeting link.',
-    'Connect the city’s video chapters to agenda items.'],
+    'Resolve conflicting dates in the city’s video index.'],
   'co-city-salida':['Council agendas, packets and minutes',
     'Packet pages and decisions cover selected council business. A first reading does not establish final passage.',
     'Connect more ordinance readings to hearing recordings.'],
@@ -217,6 +217,7 @@ function sourceGaps(rows) {
     const query='?area='+encodeURIComponent(r.id);
     const local=meetings.filter(m=>m.area===r.id);
     const past=local.filter(m=>!m.upcoming);
+    const videos=past.map(recordingFor).filter(Boolean);
     const sample=past.find(m=>m.source && m.status==='Scheduled' && !m.unconfirmed);
     const [source,scope,next]=sourceScope[r.id]||['Meeting records','Coverage varies by record.','Check the official listing.'];
     const notices=[];
@@ -260,14 +261,16 @@ function sourceGaps(rows) {
       metric(r.motions,'with motions',query+'&motions=1')+metric(r.votes,'named votes','votes')+
       metric(r.decisions,'verified decisions',decisionHome(r.id))+metric(r.documents,'item links',query+'&view=documents')+
       metric(packetList(r.id).length,'full packets','packets')+metric(r.guides.length,'guides','guides')+
-      metric(recordingLinks(r.guides).size,'video timestamps','recordings')+metric(r.officials,'officials','officials')+
+      metric(r.officials,'officials','officials')+metric(videos.length,'recordings',query+'&view=recordings')+
+      metric(videos.reduce((n,v)=>n+v.points.length,0),'video markers',query+'&view=recordings')+
+      metric(recordingLinks(r.guides).size,'guide timestamps','recordings')+
       '</div><div class="source-scope"><p>'+plural(agendas,'past agenda link')+'. '+scope+'</p>'+
       (sample?link('Official source · '+stamp(sample.date),sample.source):'')+'</div>'+
       (notices.length?'<ul>'+notices.map(n=>'<li>'+n+'</li>').join('')+'</ul>':'')+
       '<p class="source-next"><b>Next priority</b> '+next+'</p></article>';
   }
   return '<p class="coverage-note">Open a count to explore the evidence. Agenda text, minutes and motions count past meetings. '+
-    'A full packet covers the meeting. Item links point to individual files or pages. Video timestamps come from reviewed guides. '+
+    'A full packet covers the meeting. Item links point to individual files or pages. Video markers come from publishers. Guide timestamps are reviewed separately and may overlap. '+
     'Zero means no matching records here. The jurisdiction may publish more.</p>'+
     '<div class="source-grid">'+rows.map(card).join('')+'</div>';
 }
@@ -331,7 +334,8 @@ function renderCoverage(tools,gaps) {
   view.innerHTML='<div class="hero"><div class="wrap"><div class="topic-label">Research · '+stamp(asOf)+'</div>'+
     '<h1>Coverage by jurisdiction</h1><p>Compare what you can search and verify in '+plural(cities.length,'jurisdiction')+'.</p>'+
     '<div class="coverage-totals"><a href="?period=history">'+plural(past,'past meeting')+icon('arrow')+'</a>'+
-    '<a href="?period=upcoming">'+future+' upcoming listings'+icon('arrow')+'</a></div></div></div>'+
+    '<a href="?period=upcoming">'+future+' upcoming listings'+icon('arrow')+'</a>'+
+    '<a href="?view=recordings">Recordings'+icon('play')+'</a></div></div></div>'+
     '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools||gaps?'':collectionChecks())+
     '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools&&!gaps?' aria-current="page"':'')+'>Meeting records</a>'+
     '<a href="?view=coverage&amp;show=tools"'+(tools?' aria-current="page"':'')+'>Research tools</a>'+

@@ -202,3 +202,36 @@ nav a[aria-current=page]{color:var(--ink);text-decoration:underline;text-decorat
  .coverage-tabs a{display:grid;align-items:center;font-size:14px;line-height:1.25;padding-inline:5px;align-self:stretch;text-wrap:balance}
  .source-counts{font-size:13px}
 }
+
+/* Official recording directory and meeting jumps */
+.video-search{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;max-width:755px;margin-top:20px}
+.video-search input,.video-search select{min-width:0;background:white;border:1px solid #98ada7;border-radius:6px;padding:11px 13px;font:inherit;color:var(--ink)}
+.video-search button{background:var(--teal);color:white;padding:11px 21px;border-radius:6px}
+.video-body{max-width:970px}
+.video-total,.video-card .bar,.video-actions{flex-wrap:wrap}
+.video-total a,.video-actions,.video-jump a,.video-index a span:first-child{display:inline-flex;align-items:center;gap:6px}
+.video-total a,.video-actions,.video-jump{font-size:14px;font-weight:600}
+.video-card time,.video-only{font-size:14px;color:var(--quiet)}
+.video-card h2{font-size:20px;margin-top:3px;letter-spacing:-.3px}
+.video-actions{gap:10px 18px}
+.video-actions a{display:inline-flex;align-items:center;gap:6px}
+.video-actions a:first-child,.video-jump a{color:#05564f;background:#e6f2ed;border-radius:6px;padding:8px 12px}
+.video-jump,.video-only,.video-index{margin-top:12px}
+.video-index{border-top:1px solid var(--line);font-size:14px}
+.video-index summary{color:var(--teal);font-weight:650;padding:13px 0 2px;cursor:pointer}
+.video-index p{color:var(--quiet);margin:8px 0;font-size:14px}
+.video-index a{display:grid;grid-template-columns:98px minmax(0,1fr);gap:9px;align-items:start;padding:12px 0;border-top:1px solid var(--line);line-height:1.45;overflow-wrap:anywhere}
+.video-index a span:first-child{font-variant-numeric:tabular-nums;font-weight:650}
+.video-index a span:last-child{color:var(--ink)}
+.video-index svg,.video-jump svg,.video-actions svg{width:16px;height:16px}
+@media(max-width:680px){
+ .video-search{grid-template-columns:minmax(0,1fr) auto}
+ .video-search input{grid-column:1/-1}
+ .video-search select,.video-search button{padding:10px}
+ .video-card h2{font-size:18px}
+ .video-index a{grid-template-columns:minmax(0,1fr);gap:4px}
+ .video-card .bar{align-items:flex-start;flex-direction:column}
+ .video-actions{font-size:13px;gap:8px 12px}
+ .video-actions a:first-child{padding:8px}
+ .video-total b{width:100%}
+}

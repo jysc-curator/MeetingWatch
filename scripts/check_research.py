@@ -48,7 +48,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
+        if name not in {"research.js", "recordings.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
                         "zoning.js", "spending.js", "county-decisions.js", "salida-decisions.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
@@ -128,6 +128,7 @@ def check(browser, width):
     check_springs(page, payload)
     check_chaffee(page, payload)
     check_trinidad_profiles(page, payload)
+    check_recordings(page, payload)
     check_documents(page, payload)
     check_issues(page, payload)
     check_explanation(page, payload)
@@ -559,6 +560,41 @@ def check_trinidad_profiles(page, payload):
     assert "January 2028" in page.inner_text("#profile")
     assert "No named votes indexed" in page.inner_text("#profile")
     assert not page.locator("#profile [data-choice]").count()
+    payload.update(before)
+
+
+def check_recordings(page, payload):
+    from datetime import datetime, timezone
+
+    before = payload.copy()
+    now = datetime.now(timezone.utc).isoformat()
+    binding = dict(area=CO, id="c"*16, session="Board of County Commissioners", countySession="Land use",
+                   source="https://www.agendasuite.org/iip/elpaso/meeting/details/17",
+                   agenda="https://www.agendasuite.org/iip/elpaso/file/getfile/10", time="9:00 AM", date="2026-12-10")
+    passage = "7. Rezoning on the east side MOTION CARRIED"
+    media = dict(binding, media=179, checkedAt=now, points=[
+        dict(at=469, group="Land Use Consent Calendar"), dict(at=521, motion=0, passage=passage, label="7")])
+    record = dict(binding, city="El Paso County", countyChecked=payload["asOf"], status="Scheduled",
+                  recording=media, motions=[[None, passage]], agendaItems=[])
+    payload.update(meetings=[record], upcoming=[], indexedAt=now)
+    page.goto(SITE)
+    page.click('.schedule-links a[href="?view=recordings"]')
+    page.wait_for_selector(".video-card")
+    assert "2 timestamps" in page.inner_text(".video-total")
+    page.click(".video-index summary")
+    assert "Group · Land Use Consent Calendar" in page.inner_text(".video-index")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.fill('.video-search input[type="search"]', "rezoning")
+    page.click(".video-search button")
+    page.wait_for_selector(".video-index[open]")
+    assert page.locator(".video-index a").get_attribute("href") == "https://play.champds.com/elpasococo/event/179/s/521"
+    page.click(".video-actions a:last-child")
+    page.wait_for_selector("#content .video-jump")
+    assert "8:41" in page.inner_text("#content .video-jump")
+    record["time"] = "10:00 AM"
+    page.reload()
+    page.wait_for_selector("#content #heading")
+    assert not page.locator('#content a[href*="champds"]').count()
     payload.update(before)
 
 

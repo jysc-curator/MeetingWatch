@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal,URL});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','salida-decisions','decisions','documents','briefing','coverage','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','salida-decisions','decisions','documents','briefing','recordings','coverage','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -1195,4 +1195,46 @@ test('full packets stay bound to a current meeting and outside item evidence',()
   fresh.hidden=true;
   vm.runInContext('indexedAt-=3*86400000',e);
   assert.equal(e.meetingPacket(row),'');
+});
+
+test('recordings bind the item, meeting and date, and hide stale or offline markers',()=>{
+  const e=setup(), fresh={hidden:true};
+  e.document={getElementById:()=>fresh};
+  vm.runInContext("indexedAt=Date.now();asOf='2026-12-20'",e);
+  const b={area:'co-city-colorado-springs',id:'a'.repeat(16),date:'2026-11-09',time:'9:00 AM',
+    session:'City Council Work Session',source:'https://coloradosprings.legistar.com/Calendar.aspx',agenda:null,countySession:null};
+  const passage='7.A. An ordinance to dissolve the district';
+  const video={...b,checkedAt:new Date().toISOString(),media:2735,points:[{at:3459,label:'7.A',position:0,passage}]};
+  const m={...b,status:'Scheduled',recording:video,agendaItems:[passage]};
+  const entry={type:'agenda',text:passage};
+  assert.match(e.itemRecording(m,entry),/entrytime=3459.*57:39/);
+  assert.equal(e.videoTime(3729),'1:02:09');
+  assert.equal(e.itemRecording(m,{...entry,topic:{shared:true}}),'');
+  assert.equal(e.itemRecording({...m,agendaItems:['withdrawn']},entry),'');
+  assert.equal(e.fullRecording({...m,time:'5:30 PM'}),'');
+  assert.equal(e.fullRecording({...m,unconfirmed:true}),'');
+  assert.equal(e.fullRecording({...m,recording:{...video,media:'javascript:test'}}),'');
+  assert.equal(e.fullRecording({...m,recording:{...video,checkedAt:'2020-01-01'}}),'');
+  assert.equal(e.itemRecording({...m,recording:{...video,points:[...video.points,{at:3459,group:'Consent calendar'}]}},entry),'');
+  fresh.hidden=false;
+  assert.equal(e.fullRecording(m),'');
+  fresh.hidden=true;
+  vm.runInContext('indexedAt-=3*86400000',e);
+  assert.equal(e.fullRecording(m),'');
+});
+
+test('a group marker is never a jump to an individual county decision',()=>{
+  const e=setup();
+  e.document={getElementById:()=>({hidden:true})};
+  vm.runInContext("indexedAt=Date.now();asOf='2026-12-20'",e);
+  const b={area:'co-county-el-paso-county',id:'a'.repeat(16),date:'2026-12-10',time:'9:00 AM',agenda:null,
+    session:'Board of County Commissioners',source:'https://www.agendasuite.org/iip/elpaso/meeting/details/1',countySession:'Land use'};
+  const passage='7. Land use application MOTION CARRIED';
+  const m={...b,countyChecked:'2026-12-20',status:'Scheduled',motions:[[null,passage]],
+    recording:{...b,media:179,checkedAt:new Date().toISOString(),points:[
+      {at:469,group:'Land Use Consent Calendar'},{at:521,label:'7',motion:0,passage}]}};
+  assert.match(e.recordingIndex(e.recordingFor(m)),/Group · Land Use Consent Calendar/);
+  assert.match(e.decisionRecording(m,{item:'5.a',rollCall:{motion:1}}),/Full recording/);
+  assert.match(e.decisionRecording(m,{item:'7',rollCall:{motion:0}}),/event\/179\/s\/521/);
+  assert.equal(e.fullRecording({...m,countyRetained:true}),'');
 });

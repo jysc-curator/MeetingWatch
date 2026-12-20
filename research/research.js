@@ -25,7 +25,7 @@ function countyCheckLabel(m) {
 }
 function sources(m) {
   return '<div class="source-links">'+link('Agenda',m.agenda,'file')+link('Full packet',meetingPacket(m),'file')+
-    link('City recap',m.springsRecap?.source)+
+    fullRecording(m)+link('City recap',m.springsRecap?.source)+
     link(m.minutesDraft?'Draft minutes':m.countySession?'County minutes':m.trinidadChecked?'Council minutes':m.signedMinutes?'Signed minutes':'Minutes',m.minutes,'file')+
     (m.archive && m.archived ? link('MyTown',m.archive) : '')+
     (!m.agenda || m.unconfirmed || m.status==='Canceled' ? link('Official source',m.source) : '')+countyCheckLabel(m)+'</div>';
@@ -346,6 +346,8 @@ function read() {
       record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
   if (p.get('view')==='briefing') return {mode:'briefing',q:'',period:'history'};
+  if (p.get('view')==='recordings') return {mode:'coverage',videos:true,period:'history',
+    area:cities.includes(p.get('area'))?p.get('area'):'',q:(p.get('q')||'').slice(0,120)};
   if (p.get('view')==='coverage') return {mode:'coverage',tools:p.get('show')==='tools',gaps:p.get('show')==='gaps',q:'',period:'history'};
   if (p.get('view')==='documents') return {mode:'documents',period:'history',q:'',
     area:cities.includes(p.get('area'))?p.get('area'):''};
@@ -552,7 +554,7 @@ function story(m,item, tokens, length) {
     '</strong>'+(title && (!tokens.length || m.area===trinidadArea)?marked(title,tokens):excerpt(item.text,tokens,length))+'</p>';
 }
 function contextLink(m,entry,detail=false) {
-  const decision=motionDecision(m,entry)+proposalOutcome(m,entry,detail);
+  const decision=itemRecording(m,entry)+motionDecision(m,entry)+proposalOutcome(m,entry,detail);
   if (!entry?.issue || entry.issue===current.issue) return decision;
   const item=issueIndex.get(m.area+'/'+entry.issue);
   if (item?.guide?.indexedVotes && current.member && entry.type==='minutes') return decision+guideVote(item,m,current.member);
@@ -602,7 +604,7 @@ function topicList(m,entries,tokens) {
       return '<li><button data-open="'+m.id+'" data-topic="'+t.key+'">'+
         (t.agenda_item?'<span class="item-number">'+esc(t.agenda_item)+'</span>':'')+
         '<span>'+marked(t.headline,tokens)+'</span>'+icon('arrow')+'</button>'+
-        topicSummary(t,tokens)+supportingPanel(m,e)+topicPath(m,e)+'</li>';
+        topicSummary(t,tokens)+itemRecording(m,e)+supportingPanel(m,e)+topicPath(m,e)+'</li>';
     }).join('')+'</ul></div>';
 }
 function card({m,hits,needed},tokens) {
@@ -614,7 +616,7 @@ function card({m,hits,needed},tokens) {
   if (featured.length) {
     sample=cardBriefing(m)+topicList(m,featured,needed);
     const motion=hits.find(e=>e.type==='minutes');
-    if (motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
+    if (motion && needed.length) sample+=story(m,motion,needed,timeline?390:160)+itemRecording(m,motion);
   } else if (m.upcoming && !m.featured && hits.length>1 && !m.unconfirmed && m.status==='Scheduled') {
     // Earlier snapshots and regional calendars may have passages without briefings.
     sample=hits.slice(0,5).map(e=>story(m,e,needed,205)+contextLink(m,e)).join('');
@@ -625,7 +627,7 @@ function card({m,hits,needed},tokens) {
     if (stage) sample='<span class="stage">Agenda mentions '+esc(stage[0].toLowerCase())+'</span>';
     sample+=story(m,primary,needed,timeline?490:205)+supportingPanel(m,primary)+contextLink(m,primary);
     const motion=hits.find(e=>e.type==='minutes');
-    if (primary!==motion && motion && needed.length) sample+=story(m,motion,needed,timeline?390:160);
+    if (primary!==motion && motion && needed.length) sample+=story(m,motion,needed,timeline?390:160)+itemRecording(m,motion);
   } else if (m.upcoming) {
     const note=stageNote(m);
     if (note && (m.agenda || m.agendaUnavailable || m.status==='Canceled')) sample='<p class="story">'+esc(note)+'</p>';
@@ -865,7 +867,8 @@ function render() {
   if (coverage) {
     if ($('detail').open) $('detail').close();
     for (const id of ['decision-view','issue-view','briefing-view','documents-view']) $(id).replaceChildren();
-    renderCoverage(s.tools,s.gaps);
+    if (s.videos) renderRecordings(s);
+    else renderCoverage(s.tools,s.gaps);
     $('coverage-view').querySelector('.coverage-body').prepend(warning);
     return;
   }
@@ -982,7 +985,7 @@ function showRecord(m,tokens) {
     (!e.topic || matchesText(e.topic.search,matched.needed))):[];
   const entries=active.concat(displayed.filter(e=>!active.includes(e)));
   let html='<time>'+esc(when(m))+'</time><h2 id="heading">'+esc(title(m))+'</h2>'+timing(m)+badges(m)+sources(m);
-  html+=decisionPath(m);
+  html+=recordingIndex(recordingFor(m))+decisionPath(m);
   if (m.agenda && m.source && !m.unconfirmed && m.minutes!==m.source+'#minutes') html+='<div class="source-links">'+link('Official source',m.source)+'</div>';
   if (m.upcoming && stageNote(m)) html+='<p class="note">'+esc(stageNote(m))+'</p>';
   else if (m.unconfirmed || m.status==='Canceled') html+='<p class="note">'+(m.unconfirmed?'The schedule could not be reconfirmed.':'The meeting was marked canceled.')+'</p>';

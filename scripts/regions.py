@@ -281,6 +281,8 @@ def refresh(db, area, now, cache=None, *, checks=None):
             # Keep current listings in memory only. An old snapshot cannot renew a packet.
             if not cache and any(f.get("type") == "Agenda Packet" for f in event.get("publishedFiles") or []):
                 checks[row["id"]]["packetEvent"] = event
+            if not cache and area == CHAFFEE and event.get("hasMedia"):
+                checks[row["id"]]["mediaEvent"] = event
         for kind, field in (("agenda", "agendaItems"), ("minutes", "motions")):
             if not row[kind]:
                 continue
