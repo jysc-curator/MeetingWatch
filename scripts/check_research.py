@@ -48,6 +48,9 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
+        if name in {f"terrain/{state}.webp" for state in ("CO", "TX", "IL", "FL")}:
+            request.fulfill(body=(ROOT / name).read_bytes(), content_type="image/webp")
+            return
         if name not in {"places.css", "places.js", "places-map.js", "research.js", "recordings.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
                         "zoning.js", "spending.js", "county-decisions.js", "salida-decisions.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
@@ -162,6 +165,29 @@ def check_places(page, payload, row, county):
     page.wait_for_selector(".atlas")
     assert page.locator("#place-state option").count() == 5
     assert page.locator("#place-area option").count() == 15
+    assert not page.locator(".atlas image, #map-focus").count()
+    for state, name in (("CO", "Arkansas River"), ("IL", "Lake Michigan"),
+                        ("TX", "I-35"), ("FL", "Lake Okeechobee")):
+        page.select_option("#place-state", state)
+        assert page.get_attribute(".atlas image", "href") == f"terrain/{state}.webp"
+        assert page.evaluate("""async () => {
+            const img=new Image();
+            img.src=document.querySelector('.atlas image').getAttribute('href');
+            await img.decode();
+            return img.naturalWidth===1520 && img.naturalHeight===960;
+        }""")
+        page.locator(".atlas-pin").first.click()
+        selected, url = page.input_value("#place-area"), page.url
+        page.focus("#map-focus")
+        page.keyboard.press("Enter")
+        assert page.is_visible(".map-labels") and not page.is_visible(".atlas-pin")
+        assert name in page.get_attribute("#state-map", "aria-label")
+        assert page.is_visible(".place-source a")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.keyboard.press("Enter")
+        assert page.is_visible(".atlas-pin[aria-current]") and not page.is_visible(".map-labels")
+        assert page.input_value("#place-area") == selected and page.url == url
+    page.select_option("#place-state", "")
     page.focus('.atlas-key[aria-label^="Colorado"]')
     page.keyboard.press("Enter")
     assert page.input_value("#place-state") == "CO"

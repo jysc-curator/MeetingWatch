@@ -66,6 +66,37 @@ function placeHealth(p) {
 function placeAnchor(state,id,content,attrs='') {
   return '<a data-explore href="'+esc(placeURL(state,id))+'" '+attrs+'>'+content+'</a>';
 }
+// Positions in the same 760 × 480 Albers frame as the place flags. Only a few
+// route shields stay visible with the flags. The larger view adds geographic labels.
+const stateContext={
+  CO:{frame:'96 22 568 435',roads:[[298,175,70],[419,97,25],[440,376,25],[488,123,76]],
+    labels:[[236,168,'Colorado River',-21],[202,307,'Blue Mesa Res.',-10],
+      [535,348,'Arkansas River',6],[302,388,'Rio Grande',18],[495,89,'South Platte',-7]],
+    terrain:[[320,232,'Rocky Mountains',-51],[549,253,'Great Plains',0]]},
+  TX:{frame:'121 7 520 464',roads:[[325,82,40],[350,194,20],[322,255,10],[464,251,35],[513,228,45]],
+    labels:[[298,332,'Rio Grande',9],[407,127,'Red River',10],[508,279,'Brazos',48],[486,116,'Lake Texoma',0]],
+    terrain:[[330,58,'High Plains',0],[411,283,'Hill Country',-7]]},
+  IL:{frame:'172 0 420 480',roads:[[394,116,80],[367,245,55],[452,208,57],[345,154,74]],
+    labels:[[256,221,'Mississippi River',64],[354,216,'Illinois River',-55],[442,422,'Ohio River',-18],[516,36,'Lake Michigan',0]],
+    terrain:[]},
+  FL:{frame:'99 0 585 479',roads:[[274,49,10],[469,159,75],[560,230,95],[487,304,75]],
+    labels:[[633,290,'Lake Okeechobee',0],[537,140,'St. Johns River',65]],
+    terrain:[[535,369,'Everglades',0]]}
+};
+
+function geographicLayer(state) {
+  const {roads,labels,terrain}=stateContext[state];
+  const names=(rows,type)=>rows.map(([x,y,name,angle])=>
+    '<text class="'+type+'" transform="translate('+x+' '+y+') rotate('+angle+')">'+
+      (name.startsWith('Lake ') && state!=='TX'?'Lake<tspan x="0" dy="16">'+name.slice(5)+'</tspan>':name)+'</text>').join('');
+  return '<image width="760" height="480" href="terrain/'+state+'.webp"/>'+
+    '<g class="map-labels">'+names(labels,'water-name')+names(terrain,'land-name')+
+    (state==='FL'?'<path d="M553 293h50" stroke="#236184" stroke-width="1.3"/>':'')+
+    (state==='CO'?'<path d="M247 296l15 -6" stroke="#236184" stroke-width="1.3"/>':'')+'</g>'+
+    '<g class="map-routes">'+roads.map(([x,y,n])=>'<g transform="translate('+x+' '+y+')">'+
+      '<rect x="-17" y="-10" width="34" height="20" rx="5"/><text y="4.5">I-'+n+'</text></g>').join('')+'</g>';
+}
+
 function placeMap(s,list) {
   const geo=placeMaps[s.state||'US'];
   const overview=!s.state;
@@ -92,10 +123,11 @@ function placeMap(s,list) {
         'aria-label="'+esc(p.name+', '+placeLabels[status])+'"'+(selected?' aria-current="location"':'')));
     }
   }
-  return '<div class="atlas" role="group" aria-label="'+(overview?'Select a state':'Select a jurisdiction')+'">'+
+  return '<div class="atlas" id="state-map" role="group" aria-label="'+(overview?'Select a state':'Select a jurisdiction')+'">'+
     '<svg class="atlas-land" viewBox="0 0 760 480" aria-hidden="true"><path class="land" d="'+geo.land+'"/>'+
     (overview?Object.keys(placeStates).map(st=>'<path class="featured-state" data-region="'+st+'" d="'+geo[st]+'"/>').join(''):'')+
-    lines.join('')+'</svg>'+targets.join('')+'</div>';
+    (overview?'':geographicLayer(s.state))+
+    '<g class="flag-lines">'+lines.join('')+'</g></svg>'+targets.join('')+'</div>';
 }
 
 // The map keeps its proportions on phones. The labels can spread into the extra vertical space.
@@ -180,15 +212,37 @@ function renderPlaces(s) {
     '<div class="wrap coverage-body places-body">'+unavailable+'<div class="place-layout">'+
     '<div class="map-card"><div class="map-toolbar"><strong>'+state+'</strong><span>'+plural(list.length,'place')+'</span>'+
     (chosen?'<a class="place-mobile" href="#place-panel">Details ↓</a>':'')+
-    (s.state?placeAnchor('','','‹ All states'):'<span>Choose a state</span>')+'</div>'+placeMap(s,list)+
+    (s.state?'<button id="map-focus" type="button" aria-controls="state-map">'+icon('map')+'Geography</button>'+
+      placeAnchor('','','‹ All states'):'<span>Choose a state</span>')+'</div>'+placeMap(s,list)+
+    (s.state?'<div class="map-key"><span>Major highways</span><span>Rivers &amp; lakes</span></div>':'')+
     '<div class="place-legend">'+Object.entries(placeLabels).map(([key,name])=>
       '<span>'+placeFlag(key)+name+'</span>').join('')+'</div></div>'+
     '<section class="place-panel" id="place-panel" tabindex="-1" aria-labelledby="place-heading">'+
     (chosen?placeDetails(chosen):placeList(s,list))+'</section></div>'+
     '<div class="place-foot"><span>Approximate locations · U.S. Census Bureau, 2024</span>'+
-    '<a href="?view=coverage">Compare coverage '+icon('arrow')+'</a></div></div>';
+    '<a href="?view=coverage">Compare coverage '+icon('arrow')+'</a></div>'+
+    (s.state?'<p class="map-credits">Shading varies by state. Selected features are for orientation. '+
+      '<a href="https://www.mapzen.com/data/elevation/">Mapzen</a> terrain courtesy of the '+
+      '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">U.S. Geological Survey and NOAA</a>. '+
+      'Roads and water by <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</p>':'')+'</div>';
   view.querySelector('.place-panel h2').id='place-heading';
   if (typeof ResizeObserver!=='undefined') fitLeaders(view.querySelector('.atlas'));
+  if (s.state) $('map-focus').onclick=()=>{
+    const open=view.querySelector('.map-card').classList.toggle('map-only');
+    const toggle=$('map-focus');
+    toggle.innerHTML=icon('map')+(open?'Show flags':'Geography');
+    const atlas=view.querySelector('.atlas'), {roads,labels,terrain}=stateContext[s.state];
+    const names=[...new Set(roads.map(r=>'I-'+r[2])),...labels.map(l=>l[2].replace('Res.','Reservoir')),...terrain.map(t=>t[2])];
+    const key=view.querySelector('.map-key');
+    if (open) {
+      const summary=document.createElement('small');
+      summary.textContent=names.join(' · ');
+      key.append(summary);
+    } else key.querySelector('small')?.remove();
+    atlas.setAttribute('role',open?'img':'group');
+    atlas.setAttribute('aria-label',open?state+' relief map with '+names.join(', '):'Select a jurisdiction');
+    view.querySelector('.atlas-land').setAttribute('viewBox',open?stateContext[s.state].frame:'0 0 760 480');
+  };
   $('place-state').value=s.state;
   $('place-area').value=s.area;
   function choose(href,focus) {

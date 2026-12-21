@@ -370,6 +370,14 @@ The map runs locally in the browser without a tile service, geolocation, sign-in
 
 To reproduce the [map data](research/places-map.js), place the [national 1:20 million state KML zip](https://www2.census.gov/geo/tiger/GENZ2024/kml/cb_2024_us_state_20m.zip) and the [Gazetteer text files](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/) named `2024_gaz_counties_08.txt` and `2024_gaz_place_NN.txt` for 08, 12, 17 and 48 together in a folder. Run `python -m scripts.build_places_map <folder>` with standard Python. This manual build is independent of the scheduled meeting refresh.
 
+#### State geography
+
+Choose **Geography** on a state map to enlarge the terrain and see selected road and water names. **Show flags** restores the jurisdiction controls without changing the selected place. The background is a static illustration for orientation. Colors and shading vary with each state's elevation range. The roads are generalized and do not show current conditions.
+
+The four local WebP files use [Mapzen terrain data](https://www.mapzen.com/data/elevation/) with USGS 3DEP, GMTED2010 and SRTM elevation and NOAA ETOPO1 bathymetry. See the [terrain source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). [Natural Earth](https://www.naturalearthdata.com/) supplies the 1:10 million roads, rivers and lakes, including North American water features. The browser requests only the selected state's file from MeetingWatch.
+
+Only a manual rebuild needs the GIS packages. In a separate Python environment with NumPy, Pillow and pyshp (tested with 2.5.5, 12.3.0 and 2.4.2 respectively), put the Census KML zip from the preceding section in a folder. Run `python -m scripts.build_place_relief <folder> --list-inputs` for the required filenames and public download URLs. Save those files under the listed names in that folder, then run `python -m scripts.build_place_relief <folder>`. The script reuses the map projection. Check each route badge and label against the result whenever source geometry changes.
+
 ### Meeting recordings
 
 Open [Recordings](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings) from Research and search a topic, agenda number or date. Try [Barnes & Powers](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings&q=Barnes+Powers) or [joint planning map](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings&q=Updated+Joint+Planning+Map). The index searches the words in linked agenda items, motions and publisher chapters. It does not transcribe audio. Open the full meeting record for documents and any verified decision. If a player opens at the beginning, use the time shown.

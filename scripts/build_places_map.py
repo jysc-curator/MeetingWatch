@@ -31,7 +31,7 @@ def locations(folder):
                 yield fields[1], (float(fields[-1]), float(fields[-2]))
 
 
-def projection(rings, national):
+def projection_frame(rings, national):
     # Spherical Albers with US standard parallels. Recenter at each state's meridian.
     west = min(x for ring in rings for x, _ in ring)
     east = max(x for ring in rings for x, _ in ring)
@@ -48,6 +48,12 @@ def projection(rings, national):
     scale = min((708 if national else 510) / (max(xs) - min(xs)), 422 / (max(ys) - min(ys)))
 
     mid_x, mid_y = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+
+    return project, center, n, 1 + a * b, scale, mid_x, mid_y
+
+
+def projection(rings, national):
+    project, _, _, _, scale, mid_x, mid_y = projection_frame(rings, national)
 
     def transform(pt):
         x, y = project(*pt)
