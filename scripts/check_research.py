@@ -48,7 +48,7 @@ def check(browser, width):
             request.fulfill(json=payload)
             return
         name = url.split("?")[0].removeprefix(SITE) or "index.html"
-        if name not in {"research.js", "recordings.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
+        if name not in {"places.css", "places.js", "places-map.js", "research.js", "recordings.js", "coverage.js", "coverage.css", "watchlist.js", "briefing.js", "documents.js", "issues.js", "explainers.js", "housing.js",
                         "zoning.js", "spending.js", "county-decisions.js", "salida-decisions.js", "decisions.js", "research.css", "range.svg", "index.html"}:
             request.abort()
             return
@@ -145,9 +145,70 @@ def check(browser, width):
     offline = False
     payload.update(meetings=[row], areas={CO: dict(county, state="CO")}, people={})
     check_card_links(page, payload)
+    check_places(page, payload, row, county)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
+
+
+def check_places(page, payload, row, county):
+    """Use a real directory id, an interrupted calendar and a separate unavailable archive."""
+    payload.update(areas={CO: dict(county, state="CO", calendarCheck="error")}, upcoming=[],
+                   meetings=[row], indexedAt=page.evaluate("new Date().toISOString()"), people={})
+    page.goto(SITE)
+    page.wait_for_selector(".stage-options")
+    stored = page.evaluate("JSON.stringify(localStorage)")
+    page.click('.schedule-links a[href="?view=places"]')
+    page.wait_for_selector(".atlas")
+    assert page.locator("#place-state option").count() == 5
+    assert page.locator("#place-area option").count() == 15
+    page.focus('.atlas-key[aria-label^="Colorado"]')
+    page.keyboard.press("Enter")
+    assert page.input_value("#place-state") == "CO"
+    assert page.evaluate("document.activeElement.id") == "place-area"
+    assert page.locator(".atlas-pin").count() == 10
+    page.focus('.atlas-pin[aria-label^="El Paso County"]')
+    page.keyboard.press("Enter")
+    assert page.input_value("#place-area") == CO
+    assert page.evaluate("document.activeElement.id") == "place-panel"
+    assert page.locator(".place-status .active").count()
+    assert "Calendar check failed" in page.inner_text("#place-panel")
+    assert "1 past meeting" in page.inner_text("#place-panel")
+    assert page.get_attribute(".place-source a", "href").endswith("/iip/elpaso")
+    page.select_option("#place-state", "TX")
+    assert not page.input_value("#place-area")
+    assert page.locator(".atlas-pin").count() == 2
+    page.select_option("#place-area", "tx-city-bellaire")
+    bellaire = page.url
+    assert "Bellaire" in page.inner_text(".atlas-pin[aria-current]")
+    assert "bellairetx.gov" in page.get_attribute(".place-source a", "href")
+    page.click('.atlas-pin[aria-label^="Houston"]')
+    assert page.input_value("#place-area") == "tx-city-houston"
+    assert not page.locator(".place-next, .place-tools, #place-panel button").count()
+    assert "houstontx.gov" in page.get_attribute(".place-source a", "href")
+    page.go_back()
+    page.wait_for_url(bellaire)
+    assert page.input_value("#place-area") == "tx-city-bellaire"
+    page.reload()
+    page.wait_for_selector(".atlas-pin[aria-current]")
+    assert page.input_value("#place-state") == "TX" and page.input_value("#place-area") == "tx-city-bellaire"
+    page.click(".map-toolbar a[href='?view=places']")
+    page.select_option("#place-area", "fl-city-miami-beach")
+    assert page.input_value("#place-state") == "FL"
+    assert "Not yet monitored" in page.inner_text(".place-status")
+    page.select_option("#place-state", "IL")
+    page.click(".place-rows a")
+    assert "Highland Park, IL" in page.inner_text("#place-panel")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("JSON.stringify(localStorage)") == stored
+    # Both the main index and its bundled backup are unavailable.
+    payload["meetings"] = []
+    page.goto(SITE+"?view=places&area="+CO)
+    page.wait_for_selector(".place-status .paused")
+    assert page.is_visible(".place-source a") and not page.locator(".place-next").count()
+    page.select_option("#place-state", "TX")
+    assert page.locator(".atlas-pin .candidate").count() == 2
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def check_landing(page, past):

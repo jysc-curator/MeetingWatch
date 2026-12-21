@@ -13,13 +13,13 @@ MeetingWatch helps readers find an upcoming decision, follow its history, and ve
 | 4.5. Understanding local government | Four guides live · [automation evaluated](AUTOMATION_EVALUATION.md) | Understand a decision, check the debate and look up an official’s recorded votes |
 | 4.6. On-demand research and shared knowledge | Evaluation complete · [public requests deferred](ON_DEMAND_DECISION.md) | Follow [Pueblo outcomes](https://jysc-curator.github.io/MeetingWatch/research/?period=all&record=172d5997ac201232&item=R11), read existing guides and copy a [newsroom briefing](https://jysc-curator.github.io/MeetingWatch/research/?view=briefing) |
 | 5. Research and newsroom coverage | 5.9 complete · [recordings](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings) · [sources and gaps](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=gaps) | Compare [Salida readings](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-city-salida), [El Paso County results](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions&area=co-county-el-paso-county) and [Pueblo approvals](https://jysc-curator.github.io/MeetingWatch/research/?view=decisions), explore [officials in all eight jurisdictions](https://jysc-curator.github.io/MeetingWatch/research/?view=coverage&show=tools) and follow decisions |
-| 5.10–5.12. Places and free accounts | 5.10 next | Explore coverage on a map and use the same saved places and watchlist on a phone or computer |
+| 5.10–5.12. Places and free accounts | [5.10 complete](https://jysc-curator.github.io/MeetingWatch/research/?view=places) · 5.11A next | Explore coverage on a map and use the same saved places and watchlist on a phone or computer |
 | 6. Shared research and newsroom evaluation | Planned after 5.12 | Request coverage or research, reuse verified results and explore story leads |
 | 7. MeetingWatch Pro | Future evaluation | Assess professional tools while keeping meeting cards free |
 
-**Next milestone** · Phase 5.10 — Make the 14-place directory and map work together. Start with the eight monitored jurisdictions and six candidates. Verify keyboard and mobile navigation, preserve shared links and distinguish coverage from a temporary source failure. Keep both January county roster checks, the December 8 appointment follow-up and the unresolved Colorado Springs dates active.
+**Next milestone** · Phase 5.11A — Establish free reader accounts before saving My Places. Confirm that managed sign-in, account recovery, data storage and export can operate within free limits. Demonstrate sign-in across a phone and computer, isolation between accounts, deletion and a safe pause for registrations. Keep public links and existing local watches working. Keep both January county roster checks, the December 8 appointment follow-up and the unresolved Colorado Springs dates active.
 
-**Following milestones** · Introduce free registration and cross-device sync in 5.11 before the personalized homepage and public requests. Prepare for expansion in 5.12.
+**Following milestones** · Offer opt-in watchlist import, a synced My Places homepage and mobile installation in 5.11B–D. Prepare for additional jurisdictions in 5.12 before opening public requests.
 
 ## Phase 1 · Reliable meeting cards and history
 
@@ -238,9 +238,9 @@ Focus development on Research and consistent Southern Colorado coverage before g
 
 ### 5.10 · Explore places
 
-- [ ] **Start with 14 jurisdictions.** Show the eight places already in Research and six candidates. Include Denver and Winter Park in Colorado, Houston and Bellaire as separate Texas cities, Highland Park in Illinois and Miami Beach in Florida. Start with this directory and expand in stages.
-- [ ] **Connect an interactive map to state and jurisdiction selectors.** Choosing a place in either updates both. Provide the same options by keyboard and on phones. Pair flags with labels for monitoring (green), integration underway (yellow), available to request (red) and temporarily interrupted (gray). Show current source warnings, history and available features separately. Keep official links accessible during an outage.
-- [ ] **Keep exploration public.** Browsing another place or following a shared link leaves saved places unchanged. Show what is already covered before offering a request. Enable submissions in 6.0.
+- [x] **Browse [14 places in four states](https://jysc-curator.github.io/MeetingWatch/research/?view=places).** The eight monitored jurisdictions link to their available meetings, records and tools. Denver, Winter Park, [Houston and Bellaire](https://jysc-curator.github.io/MeetingWatch/research/?view=places&state=TX), Highland Park and Miami Beach have separate official sources. These six are candidates for requests in 6.0.
+- [x] **Choose a flag, state or jurisdiction.** The map, directory and selectors stay in sync. Green indicates monitoring, yellow an integration underway, red a place not monitored yet and gray a temporary interruption. Calendar warnings stay separate from coverage. [Colorado Springs](https://jysc-curator.github.io/MeetingWatch/research/?view=places&state=CO&area=co-city-colorado-springs) retains history and official links even when the calendar check fails.
+- [x] **Keep exploration public.** Verified keyboard navigation, phone and desktop layouts, shared links, browser history, interrupted data and watchlist preservation. Choosing a place does not change saved preferences or start monitoring. The [self-hosted Census map](../README.md#explore-places) needs no paid service, key, geolocation permission or new scheduled job.
 
 ### 5.11 · Free accounts, My Places and mobile access
 

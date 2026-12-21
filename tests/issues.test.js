@@ -8,7 +8,7 @@ const vm=require('node:vm');
 // Load the same deferred scripts as the static page, blocking network access.
 function setup() {
   const env=vm.createContext({fetch:()=>new Promise(()=>{}),AbortSignal,URL});
-  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','salida-decisions','decisions','documents','briefing','recordings','coverage','research']) {
+  for (const file of ['explainers','housing','zoning','spending','issues','watchlist','county-decisions','salida-decisions','decisions','documents','briefing','recordings','places-map','places','coverage','research']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../research',file+'.js'),'utf8'),env);
   }
   return env;
@@ -1237,4 +1237,48 @@ test('a group marker is never a jump to an individual county decision',()=>{
   assert.match(e.decisionRecording(m,{item:'5.a',rollCall:{motion:1}}),/Full recording/);
   assert.match(e.decisionRecording(m,{item:'7',rollCall:{motion:0}}),/event\/179\/s\/521/);
   assert.equal(e.fullRecording({...m,countyRetained:true}),'');
+});
+
+test('the place directory separates monitored bodies from candidates and has all map points',()=>{
+  const e=setup();
+  const rows=vm.runInContext('placeDirectory',e), maps=vm.runInContext('placeMaps',e);
+  assert.equal(rows.length,14);
+  assert.equal(rows.filter(p=>p.status==='active').length,8);
+  assert.equal(new Set(rows.map(p=>p.id)).size,14);
+  assert.equal(new Set(rows.map(p=>p.code)).size,14);
+  for (const p of rows) {
+    const point=maps[p.state][p.code];
+    assert.ok(maps.US[p.state] && point[0]>0 && point[0]<760 && point[1]>0 && point[1]<480);
+    assert.equal(new URL(p.source).protocol,'https:');
+    const params=new URL(e.placeURL(p.state,p.id),'https://example.org').searchParams;
+    params.set('state','ZZ');
+    const scope=e.placeScope(params);
+    assert.equal(scope.state,p.state);
+    assert.equal(scope.area,p.id);
+    assert.equal(scope.mode,'coverage');
+    if (p.status==='candidate') assert.equal(e.placeHealth(p),'candidate');
+  }
+  const input=new URL('https://example.org?view=places&state=constructor&area=__proto__');
+  assert.equal(e.placeScope(input.searchParams).state,'');
+  assert.equal(e.placeScope(input.searchParams).area,'');
+});
+
+test('calendar warnings preserve monitoring and backups mark updates interrupted without erasing history',()=>{
+  const e=setup(), freshness={hidden:true};
+  e.document={getElementById:()=>freshness};
+  const p=vm.runInContext("placeDirectory.find(p=>p.id==='co-city-colorado-springs')",e);
+  e.source={state:'CO',city:p.name,calendarCheck:'error'};
+  vm.runInContext("loaded=true;indexedAt=Date.now();areas={'co-city-colorado-springs':source}",e);
+  assert.equal(e.placeHealth(p),'active');
+  assert.match(e.placeDetails(p),/Calendar check failed/);
+  freshness.hidden=false;
+  assert.equal(e.placeHealth(p),'paused');
+  assert.ok(e.placeDetails(p).includes(p.source));
+  freshness.hidden=true;
+  vm.runInContext('indexedAt-=3*86400000',e);
+  assert.equal(e.placeHealth(p),'paused');
+  vm.runInContext('indexedAt=Date.now();source.state="TX"',e);
+  assert.equal(e.placeHealth(p),'paused');
+  assert.doesNotMatch(e.placeDetails(p),/period=upcoming/);
+  assert.equal(e.placeHealth({...p,status:'building'}),'building');
 });

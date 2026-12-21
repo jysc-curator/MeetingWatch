@@ -346,6 +346,7 @@ function read() {
       record:p.get('record')||'',compare:p.get('compare')||'',guide:p.get('guide')||''};
   }
   if (p.get('view')==='briefing') return {mode:'briefing',q:'',period:'history'};
+  if (p.get('view')==='places') return placeScope(p);
   if (p.get('view')==='recordings') return {mode:'coverage',videos:true,period:'history',
     area:cities.includes(p.get('area'))?p.get('area'):'',q:(p.get('q')||'').slice(0,120)};
   if (p.get('view')==='coverage') return {mode:'coverage',tools:p.get('show')==='tools',gaps:p.get('show')==='gaps',q:'',period:'history'};
@@ -867,7 +868,8 @@ function render() {
   if (coverage) {
     if ($('detail').open) $('detail').close();
     for (const id of ['decision-view','issue-view','briefing-view','documents-view']) $(id).replaceChildren();
-    if (s.videos) renderRecordings(s);
+    if (s.places) renderPlaces(s);
+    else if (s.videos) renderRecordings(s);
     else renderCoverage(s.tools,s.gaps);
     $('coverage-view').querySelector('.coverage-body').prepend(warning);
     return;
@@ -1264,6 +1266,12 @@ function openCard(key) {
 async function init() {
   const key=cardOrigin();
   if (!await loadIndex()) {
+    if (new URL(location.href).searchParams.get('view')==='places') {
+      for (const button of all('header nav button')) button.hidden=true;
+      window.addEventListener('popstate',render);
+      render();
+      return;
+    }
     $('count').textContent='Archive unavailable';
     $('results').innerHTML='<p class="note">The archive could not load. <a href="">Retry</a> or <a id="live-cards" href="../">return to meeting cards</a>.</p>';
     $('live-cards').href=$('cards').href;
@@ -1279,6 +1287,7 @@ async function init() {
       '<p>The archive may still be updating, or the meeting details may have changed. Check the official links on the meeting card.</p>'+
       '<p><a href="">Try again</a> · <a href="'+esc($('cards').href)+'">Return to meeting cards</a></p>');
   }
+  if (current.gaps && location.hash.startsWith('#source-')) $(location.hash.slice(1))?.scrollIntoView();
   if (!current.record && (current.guide || (location.hash==='#profile' && current.member))) jump();
 }
 // The offline guide checker also imports the evidence and indexing functions.

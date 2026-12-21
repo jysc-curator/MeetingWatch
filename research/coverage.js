@@ -253,7 +253,7 @@ function sourceGaps(rows) {
       if (action.startsWith('?')) return '<a href="'+esc(action)+'">'+text+'</a>';
       return '<button data-metric="'+action+'" data-place="'+esc(r.id)+'">'+text+'</button>';
     };
-    return '<article class="source-card"><header><h2><a href="'+query+'">'+esc(areaName(r.id))+icon('arrow')+'</a></h2>'+
+    return '<article class="source-card" id="source-'+esc(r.id)+'"><header><h2><a href="'+query+'">'+esc(areaName(r.id))+icon('arrow')+'</a></h2>'+
       '<span>'+source+'</span></header>'+
       '<div class="source-counts">'+
       metric(r.past,'past meetings',query)+metric(r.topics,'featured topics',query+'&period=all&featured=1')+
@@ -335,7 +335,8 @@ function renderCoverage(tools,gaps) {
     '<h1>Coverage by jurisdiction</h1><p>Compare what you can search and verify in '+plural(cities.length,'jurisdiction')+'.</p>'+
     '<div class="coverage-totals"><a href="?period=history">'+plural(past,'past meeting')+icon('arrow')+'</a>'+
     '<a href="?period=upcoming">'+future+' upcoming listings'+icon('arrow')+'</a>'+
-    '<a href="?view=recordings">Recordings'+icon('play')+'</a></div></div></div>'+
+    '<a href="?view=recordings">Recordings'+icon('play')+'</a>'+
+    '<a href="?view=places">Explore places'+icon('map')+'</a></div></div></div>'+
     '<div class="wrap coverage-body">'+archiveNotice()+calendarWarning(cities)+(tools||gaps?'':collectionChecks())+
     '<div class="coverage-tabs" aria-label="Compare coverage"><a href="?view=coverage"'+(!tools&&!gaps?' aria-current="page"':'')+'>Meeting records</a>'+
     '<a href="?view=coverage&amp;show=tools"'+(tools?' aria-current="page"':'')+'>Research tools</a>'+

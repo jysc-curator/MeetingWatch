@@ -8,6 +8,7 @@
 <title>MeetingWatch Research · Public meetings</title>
 <link rel="stylesheet" href="research.css?v=57a">
 <link rel="stylesheet" href="coverage.css?v=59">
+<link rel="stylesheet" href="places.css?v=510">
 <script defer src="explainers.js?v=454"></script>
 <script defer src="housing.js?v=452"></script>
 <script defer src="zoning.js?v=453"></script>
@@ -20,11 +21,14 @@
 <script defer src="documents.js?v=58"></script>
 <script defer src="briefing.js?v=55b"></script>
 <script defer src="recordings.js?v=59"></script>
-<script defer src="coverage.js?v=59"></script>
-<script defer src="research.js?v=59"></script>
+<script defer src="places-map.js?v=510"></script>
+<script defer src="places.js?v=510"></script>
+<script defer src="coverage.js?v=510"></script>
+<script defer src="research.js?v=510"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="map" viewBox="0 0 24 24"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></symbol>
   <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
@@ -66,6 +70,7 @@
       <button type="submit">Search</button>
     </form>
     <div class="schedule-links">
+      <a href="?view=places"><svg><use href="#map"/></svg>Explore places</a>
       <a id="past-link" href="?period=history">Past meetings <svg><use href="#arrow"/></svg></a>
       <a href="?view=decisions">Decisions <svg><use href="#arrow"/></svg></a>
       <a href="?view=recordings">Recordings <svg><use href="#arrow"/></svg></a>
@@ -80,6 +85,7 @@
       <a class="decision-example" href="?view=decisions">Pueblo council decisions <svg><use href="#arrow"/></svg></a>
       <a class="decision-example" href="?view=decisions&amp;area=co-county-el-paso-county">El Paso County decisions <svg><use href="#arrow"/></svg></a>
       <a class="decision-example" href="?view=decisions&amp;area=co-city-salida">Salida council decisions <svg><use href="#arrow"/></svg></a>
+      <a class="decision-example" href="?view=places">Explore places <svg><use href="#map"/></svg></a>
       <a class="decision-example" href="?view=recordings">Meeting recordings <svg><use href="#arrow"/></svg></a>
       <a class="decision-example" href="?view=documents">Supporting documents <svg><use href="#arrow"/></svg></a>
       <button id="zoning-example" data-area="co-city-salida" data-issue="ordinance-2026-18" data-guide="map" hidden>Salida zoning explained</button>

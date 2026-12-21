@@ -358,6 +358,18 @@ The archive reuses the existing briefings without generating new text. Optional 
 
 Pueblo and Salida have independently indexed agenda excerpts. Match the city, meeting, date, official agenda file, item number and wording before adding an explanation. Keep longer passages intact and withhold ambiguous matches. For a Salida item skipped at a page break, a verified numbered quote from the same agenda can restore the missing text. Exclude contact information and avoid splicing fragments. Two older work-session cards quote a meeting header, so the entire headline must match the numbered item in the official transcript. The browser checks the linked passage before showing the topic. An explanation never supplies a decision or vote.
 
+### Explore places
+
+Open [Explore places](https://jysc-curator.github.io/MeetingWatch/research/?view=places) from Upcoming, Past meetings or Coverage. Select a state and a labeled flag, or choose a jurisdiction directly from the full list. Share the address of a place such as [Salida](https://jysc-curator.github.io/MeetingWatch/research/?view=places&state=CO&area=co-city-salida) or [Bellaire](https://jysc-curator.github.io/MeetingWatch/research/?view=places&state=TX&area=tx-city-bellaire). Selection lives in the URL. It does not save a preference, start a collector or submit a request.
+
+- Green means monitored. Calendar warnings appear separately, so a failed check leaves the history and official links available. Counts reflect records readers can open in this index.
+- Gray means updates are interrupted for a monitored place. This includes an unavailable or mismatched jurisdiction, a backup index or data over two days old. The static directory keeps official links usable if neither index loads.
+- Red marks an unmonitored candidate for future requests. Yellow is reserved for integration underway. The [directory](research/places.js) includes six candidates and eight monitored places. The meeting filters continue to list only indexed jurisdictions.
+
+The map runs locally in the browser without a tile service, geolocation, sign-in or API key. It uses simplified [Census Bureau 2024 state outlines](https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html) for the contiguous states and [Gazetteer internal points](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2024.html) for places and counties. Points locate jurisdictions approximately. They do not identify meeting venues or establish boundaries.
+
+To reproduce the [map data](research/places-map.js), place the [national 1:20 million state KML zip](https://www2.census.gov/geo/tiger/GENZ2024/kml/cb_2024_us_state_20m.zip) and the [Gazetteer text files](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/) named `2024_gaz_counties_08.txt` and `2024_gaz_place_NN.txt` for 08, 12, 17 and 48 together in a folder. Run `python -m scripts.build_places_map <folder>` with standard Python. This manual build is independent of the scheduled meeting refresh.
+
 ### Meeting recordings
 
 Open [Recordings](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings) from Research and search a topic, agenda number or date. Try [Barnes & Powers](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings&q=Barnes+Powers) or [joint planning map](https://jysc-curator.github.io/MeetingWatch/research/?view=recordings&q=Updated+Joint+Planning+Map). The index searches the words in linked agenda items, motions and publisher chapters. It does not transcribe audio. Open the full meeting record for documents and any verified decision. If a player opens at the beginning, use the time shown.
@@ -458,6 +470,8 @@ Use `scripts/regions.py` for new jurisdictions. Register the state, authority ty
 Before considering a paid professional tier, test whether saved searches surface leads reliably and whether readers need a recurring digest, shared lists or exports. Keep the public meeting cards accessible. This release adds no billing, signups or paid inference.
 
 ### Research rollback
+
+The [pre-explore-places-20261221 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-explore-places-20261221) preserves the site before Phase 5.10. Revert the Explore places release on the public branch with `[no-paid-ai]` in the message and verify deployment, site checks and the archive. No storage or database migration is needed.
 
 The [pre-research-recordings-20261220 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-recordings-20261220) preserves the public site before Phase 5.9. Revert the recording release with `[no-paid-ai]` in the message and verify the regular deployment and archive refresh. No migration is needed. Earlier readers ignore the optional recording data.
 
