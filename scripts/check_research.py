@@ -149,6 +149,7 @@ def check(browser, width):
     payload.update(meetings=[row], areas={CO: dict(county, state="CO")}, people={})
     check_card_links(page, payload)
     check_places(page, payload, row, county)
+    check_reader_shortcut(page)
     assert not errors, errors
     page.close()
     print(width, "px preview checks passed")
@@ -237,6 +238,19 @@ def check_places(page, payload, row, county):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def check_reader_shortcut(page):
+    page.goto(SITE + "?period=upcoming#reader-tools")
+    page.wait_for_selector("#reader-settings")
+    assert page.url == SITE + "?period=upcoming"
+    assert page.get_attribute("#reader-settings", "href") == "https://meetingwatch-f422c.firebaseapp.com/?view=account"
+    assert page.get_attribute("#reader-settings", "rel") == "noreferrer"
+    assert abs(page.locator("#reader-settings").bounding_box()["y"] -
+               page.locator(".brief-tab").bounding_box()["y"]) < 10
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.reload()
+    page.wait_for_selector("#reader-settings")
+
+
 def check_landing(page, past):
     """The landing and explicit schedule agree, while existing archive URLs keep their meaning."""
     for path in ("", "?period=upcoming", "?view=upcoming", "?utm_source=newsletter"):
@@ -245,7 +259,7 @@ def check_landing(page, past):
         assert page.input_value("#period") == "upcoming" and page.input_value("#sort") == "stage"
         assert page.inner_text("#count") == "1 meeting" and "TX" in page.inner_text("#results")
         assert page.get_attribute("#upcoming-link", "aria-current") == "page"
-        assert page.is_visible("#past-link")
+        assert page.is_visible("#past-link") and page.is_hidden("#reader-settings")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.click("#past-link")
     page.wait_for_selector("article")

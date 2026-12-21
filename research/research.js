@@ -1263,7 +1263,23 @@ function openCard(key) {
   }
   return false;
 }
+// A navigation hint only. This page has no access to the Firebase session.
+function readerShortcut() {
+  const arrived = location.hash === '#reader-tools';
+  let show = arrived;
+  if (arrived) history.replaceState(history.state, '', location.pathname + location.search);
+  try {
+    if (arrived) sessionStorage.setItem('mw.readerShortcut', '1');
+    else show = sessionStorage.getItem('mw.readerShortcut') === '1';
+  } catch { /* The initial shortcut still works with storage disabled. */ }
+  if (show) {
+    $('reader-settings').hidden = false;
+    document.querySelector('header .badge').hidden = true;
+  }
+}
+
 async function init() {
+  readerShortcut();
   const key=cardOrigin();
   if (!await loadIndex()) {
     if (new URL(location.href).searchParams.get('view')==='places') {
