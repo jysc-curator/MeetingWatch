@@ -479,6 +479,8 @@ Before considering a paid professional tier, test whether saved searches surface
 
 ### Research rollback
 
+The [pre-state-geography-20261221 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-state-geography-20261221) preserves the first Explore places release. To restore it, revert the geography documentation and map commits in reverse order on the public branch. Include `[no-paid-ai]` in the commit message and verify the site and archive checks. No meeting data or saved preferences need to change.
+
 The [pre-explore-places-20261221 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-explore-places-20261221) preserves the site before Phase 5.10. Revert the Explore places release on the public branch with `[no-paid-ai]` in the message and verify deployment, site checks and the archive. No storage or database migration is needed.
 
 The [pre-research-recordings-20261220 tag](https://github.com/jysc-curator/MeetingWatch/tree/pre-research-recordings-20261220) preserves the public site before Phase 5.9. Revert the recording release with `[no-paid-ai]` in the message and verify the regular deployment and archive refresh. No migration is needed. Earlier readers ignore the optional recording data.
